@@ -1,2 +1,1 @@
-# metabreaker-ai
-MetaBreaker AI Cloud Bot &amp; Mini App
+# MetaBreaker AI Cloud Bot & Mini App v10.0

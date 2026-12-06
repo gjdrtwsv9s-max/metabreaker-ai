@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+temp/
+_backup/
+*.db-wal
+*.db-shm
+*.log

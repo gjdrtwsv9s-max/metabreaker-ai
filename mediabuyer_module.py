@@ -1,0 +1,1981 @@
+import base64
+import concurrent.futures
+import csv
+import glob
+import hashlib
+import io
+import json
+import os
+import random
+import re
+import time
+import urllib.parse
+import uuid
+import zipfile
+from datetime import datetime, timedelta, timezone
+
+import cv2
+import numpy as np
+import requests
+import yt_dlp
+from bs4 import BeautifulSoup
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+
+if not hasattr(Image, "ANTIALIAS"):
+    Image.ANTIALIAS = Image.Resampling.LANCZOS
+
+from config import (
+    AI_PERSONAS,
+    ask_pollinations,
+    ask_pollinations_vision,
+    generate_ai_image_bytes,
+    logger,
+    safe_remove,
+    temp_path,
+    whisper_client,
+)
+import image_gen
+import tools_module
+import video_gen
+
+
+# ==============================================================================
+# 1. AUTO-PACK РЕСАЙЗЕР (1 КРЕО -> 4 ПЛЕЙСМЕНТА В ZIP + УНИКАЛЬНЫЙ MD5)
+# ==============================================================================
+
+PLACEMENT_SPECS = [
+    ("1x1_feed", 1080, 1080),
+    ("4x5_ig_fb", 1080, 1350),
+    ("9x16_reels_tt", 1080, 1920),
+    ("16x9_native_yt", 1280, 720),
+]
+
+
+def _fit_on_blur_canvas(src: Image.Image, target_w: int, target_h: int) -> Image.Image:
+    rgb = src.convert("RGB")
+    sw, sh = rgb.size
+    # Размытый фон на весь холст
+    bg_scale = max(target_w / sw, target_h / sh)
+    bg = rgb.resize((max(1, int(sw * bg_scale)), max(1, int(sh * bg_scale))), Image.Resampling.LANCZOS)
+    bx0 = (bg.width - target_w) // 2
+    by0 = (bg.height - target_h) // 2
+    bg = bg.crop((bx0, by0, bx0 + target_w, by0 + target_h)).filter(ImageFilter.GaussianBlur(radius=28))
+    bg = ImageEnhance.Brightness(bg).enhance(0.55)
+
+    # Если аспект близок — заполняем почти целиком; иначе аккуратно вписываем без обрезки
+    src_ratio = sw / max(1, sh)
+    tgt_ratio = target_w / max(1, target_h)
+    if abs(src_ratio - tgt_ratio) < 0.25:
+        fg_scale = max(target_w / sw, target_h / sh)
+        fg = rgb.resize((max(1, int(sw * fg_scale)), max(1, int(sh * fg_scale))), Image.Resampling.LANCZOS)
+        fx0 = (fg.width - target_w) // 2
+        fy0 = (fg.height - target_h) // 2
+        return fg.crop((fx0, fy0, fx0 + target_w, fy0 + target_h))
+
+    fg_scale = min(target_w / sw, target_h / sh)
+    fg = rgb.resize((max(1, int(sw * fg_scale)), max(1, int(sh * fg_scale))), Image.Resampling.LANCZOS)
+    ox = (target_w - fg.width) // 2
+    oy = (target_h - fg.height) // 2
+    bg.paste(fg, (ox, oy))
+    return bg
+
+
+def build_autopack_zip(raw_bytes: bytes, uniq: bool = True) -> tuple[str, list[dict]]:
+    """Из 1 изображения собирает ZIP со всеми 4 рекламными плейсментами FB/IG/TT/YT."""
+    tag = uuid.uuid4().hex[:8]
+    zip_path = temp_path(f"mb_autopack_{tag}.zip")
+    items = []
+    with Image.open(io.BytesIO(raw_bytes)) as src:
+        base = src.convert("RGB")
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for name, w, h in PLACEMENT_SPECS:
+                canvas = _fit_on_blur_canvas(base, w, h)
+                if uniq:
+                    canvas = ImageEnhance.Contrast(canvas).enhance(random.uniform(0.98, 1.03))
+                    canvas = ImageEnhance.Color(canvas).enhance(random.uniform(0.98, 1.03))
+                buf = io.BytesIO()
+                canvas.save(buf, "JPEG", quality=93, optimize=True)
+                data = buf.getvalue()
+                md5 = hashlib.md5(data).hexdigest()[:10]
+                fname = f"{name}_{w}x{h}_{md5}.jpg"
+                zf.writestr(fname, data)
+                items.append({"name": name, "size": f"{w}x{h}", "md5": md5, "file": fname})
+    return zip_path, items
+
+
+# ==============================================================================
+# 2. МАТРИЦА ТЕСТОВ 3x3 (3 УГЛА x 3 ВИЗУАЛА = 9 КРЕАТИВОВ В ZIP + ТЕКСТЫ)
+# ==============================================================================
+
+def _fetch_ai_bg(prompt_en: str, width: int = 1024, height: int = 1024, idx: int = 0) -> Image.Image:
+    raw_img = generate_ai_image_bytes(prompt_en + ", no text, clean ad background", width=width, height=height, timeout=22)
+    if raw_img:
+        try:
+            return Image.open(io.BytesIO(raw_img)).convert("RGB")
+        except Exception as e:
+            logger.warning("Matrix bg %d decode fallback (%s)", idx, e)
+
+    # Стильный неоново-градиентный фон, если внешний сервер картинок занят
+    palettes = [
+        ((28, 22, 78), (110, 28, 140)),
+        ((12, 48, 86), (18, 128, 130)),
+        ((72, 20, 48), (175, 65, 32)),
+        ((20, 32, 60), (45, 95, 180)),
+        ((48, 16, 72), (185, 45, 110)),
+    ]
+    c1, c2 = palettes[idx % len(palettes)]
+    y_grid = np.linspace(0, 1, height)[:, None, None]
+    a1 = np.array([[c1]], dtype=np.float32)
+    a2 = np.array([[c2]], dtype=np.float32)
+    arr = (a1 * (1.0 - y_grid) + a2 * y_grid).astype(np.uint8)
+    img = Image.fromarray(np.repeat(arr, width, axis=1), "RGB")
+    d = ImageDraw.Draw(img, "RGBA")
+    d.ellipse([int(width * 0.55), -int(height * 0.1), int(width * 1.25), int(height * 0.55)], fill=(255, 255, 255, 28))
+    d.ellipse([-int(width * 0.25), int(height * 0.55), int(width * 0.45), int(height * 1.15)], fill=(0, 220, 255, 24))
+    return img
+
+
+def build_matrix_3x3_zip(offer: str, geo: str = "Россия / RU", ratio: str = "1:1") -> tuple[str, dict]:
+    """Генерирует 3 угла x 3 визуала = 9 готовых рекламных креативов + тексты в ZIP."""
+    w, h = (1080, 1080) if ratio == "1:1" else ((1080, 1920) if ratio == "9:16" else (1080, 1350))
+    prompt = (
+        f"You are an elite performance media buyer. Create a 3x3 ad testing matrix for offer: '{offer}', GEO/Language: '{geo}'.\n"
+        f"Return STRICT JSON (no markdown):\n"
+        f'{{"hooks": ["short 3-6 word pain hook in GEO language", "short 3-6 word benefit hook", "short 3-6 word curiosity hook"], '
+        f'"visuals_en": ["vivid ad background prompt 1 no text", "vivid ad background prompt 2 no text", "vivid ad background prompt 3 no text"], '
+        f'"primary_texts": ["short ad copy 1 in GEO language", "short ad copy 2", "short ad copy 3"], '
+        f'"headlines": ["headline 1", "headline 2", "headline 3"]}}'
+    )
+    raw = ask_pollinations(prompt, max_tokens=700, temperature=0.75)
+    m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
+    try:
+        plan = json.loads(m.group(0) if m else raw)
+    except Exception:
+        plan = {}
+
+    hooks = [str(x).strip() for x in (plan.get("hooks") or []) if str(x).strip()][:3]
+    while len(hooks) < 3:
+        hooks.append(f"{offer[:24]} — вариант #{len(hooks) + 1}")
+    visuals = [str(x).strip() for x in (plan.get("visuals_en") or []) if str(x).strip()][:3]
+    while len(visuals) < 3:
+        visuals.append(f"modern high-contrast commercial visual for {offer}, studio lighting, 8k")
+    primary_texts = [str(x).strip() for x in (plan.get("primary_texts") or [])][:3] or [f"Попробуй {offer} уже сегодня!"]
+    headlines = [str(x).strip() for x in (plan.get("headlines") or [])][:3] or hooks
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+        futs = [ex.submit(_fetch_ai_bg, visuals[i], w, h, i) for i in range(3)]
+        bgs = [f.result() for f in futs]
+
+    tag = uuid.uuid4().hex[:8]
+    zip_path = temp_path(f"mb_matrix3x3_{tag}.zip")
+    previews = []
+    csv_buf = io.StringIO()
+    cw = csv.writer(csv_buf)
+    cw.writerow(["ad_name", "angle_idx", "visual_idx", "hook", "headline", "primary_text", "md5"])
+
+    angle_names = ["PAIN", "BENEFIT", "CURIOSITY"]
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for ai, hook in enumerate(hooks):
+            for vi, bg in enumerate(bgs):
+                rendered = image_gen.draw_wrapped_caption(bg.copy(), hook, add_gradient=True, font_ratio=0.064)
+                rendered = ImageEnhance.Contrast(rendered).enhance(random.uniform(0.98, 1.04))
+                buf = io.BytesIO()
+                rendered.convert("RGB").save(buf, "JPEG", quality=92)
+                data = buf.getvalue()
+                md5 = hashlib.md5(data).hexdigest()[:10]
+                ad_name = f"A{ai+1}_{angle_names[ai]}_V{vi+1}_{md5}.jpg"
+                zf.writestr(f"creatives/{ad_name}", data)
+                cw.writerow([
+                    ad_name,
+                    angle_names[ai],
+                    f"V{vi+1}",
+                    hook,
+                    headlines[ai % len(headlines)],
+                    primary_texts[ai % len(primary_texts)],
+                    md5,
+                ])
+                if len(previews) < 3 and ai == vi:
+                    thumb = rendered.copy()
+                    thumb.thumbnail((420, 420))
+                    tb = io.BytesIO()
+                    thumb.convert("RGB").save(tb, "JPEG", quality=80)
+                    previews.append(f"data:image/jpeg;base64,{base64.b64encode(tb.getvalue()).decode()}")
+
+        txt_report = (
+            f"MetaBreaker AI — Матрица тестов 3x3\nОффер: {offer}\nГЕО: {geo}\nФормат: {ratio} ({w}x{h})\n\n"
+            + "=== ХУКИ ===\n" + "\n".join(f"{i+1}. {x}" for i, x in enumerate(hooks))
+            + "\n\n=== ЗАГОЛОВКИ ===\n" + "\n".join(f"{i+1}. {x}" for i, x in enumerate(headlines))
+            + "\n\n=== PRIMARY TEXTS ===\n" + "\n".join(f"{i+1}. {x}" for i, x in enumerate(primary_texts))
+        )
+        zf.writestr("ad_copy.txt", txt_report.encode("utf-8"))
+        zf.writestr("adsets_matrix.csv", csv_buf.getvalue().encode("utf-8-sig"))
+
+    return zip_path, {
+        "hooks": hooks,
+        "headlines": headlines,
+        "primary_texts": primary_texts,
+        "previews": previews,
+        "count": 9,
+    }
+
+
+# ==============================================================================
+# 3. МУЛЬТИ-ГЕО ЛОКАЛИЗАТОР (1 КРЕО -> ДО 5 СТРАН В ZIP + ВАЛЮТА/СЛЕНГ)
+# ==============================================================================
+
+GEO_LANG_LABELS = {
+    "DE": "German (Germany, EUR €)",
+    "ES": "Spanish (Spain, EUR €)",
+    "MX": "Spanish (Mexico, MXN $)",
+    "PL": "Polish (Poland, PLN zł)",
+    "BR": "Brazilian Portuguese (Brazil, BRL R$)",
+    "TR": "Turkish (Turkey, TRY ₺)",
+    "FR": "French (France, EUR €)",
+    "IT": "Italian (Italy, EUR €)",
+    "US": "English (USA, USD $)",
+    "ID": "Indonesian (Indonesia, IDR Rp)",
+    "KZ": "Russian/Kazakh (Kazakhstan, KZT ₸)",
+    "RU": "Russian (Russia, RUB ₽)",
+}
+
+
+def build_multigeo_zip(raw_bytes: bytes, geos: list[str]) -> tuple[str, list[dict]]:
+    """Локализует 1 креатив сразу на 1..5 ГЕО с адаптацией сленга и валюты."""
+    clean_geos = [g.strip().upper() for g in geos if g.strip().upper() in GEO_LANG_LABELS][:5]
+    if not clean_geos:
+        clean_geos = ["DE", "ES", "PL"]
+
+    bio = io.BytesIO()
+    with Image.open(io.BytesIO(raw_bytes)) as im:
+        src_rgb = im.convert("RGB")
+        thumb = src_rgb.copy()
+        thumb.thumbnail((800, 800))
+        thumb.save(bio, "JPEG", quality=84)
+    b64 = base64.b64encode(bio.getvalue()).decode("utf-8")
+
+    geo_desc = ", ".join(f"{g} ({GEO_LANG_LABELS[g]})" for g in clean_geos)
+    prompt = (
+        f"Read the ad headline/angle in this creative and adapt it natively (slang, local currency, local mentality) "
+        f"for each of these GEOs: {geo_desc}.\n"
+        f"Return STRICT JSON object keyed by GEO code (no markdown):\n"
+        f'{{"{clean_geos[0]}": {{"hook": "short 3-6 word caption for image", "primary_text": "2 sentence ad copy", "cta": "short CTA"}}}}'
+    )
+    ans = ask_pollinations_vision(prompt, b64, max_tokens=800, temperature=0.5)
+    m = re.search(r"\{.*\}", ans, flags=re.DOTALL)
+    try:
+        localized = json.loads(m.group(0) if m else ans)
+    except Exception:
+        localized = {}
+
+    tag = uuid.uuid4().hex[:8]
+    zip_path = temp_path(f"mb_multigeo_{tag}.zip")
+    results = []
+
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for geo in clean_geos:
+            entry = localized.get(geo) if isinstance(localized.get(geo), dict) else {}
+            hook = str(entry.get("hook") or f"Special Offer ({geo})!").strip()
+            ptxt = str(entry.get("primary_text") or hook).strip()
+            cta = str(entry.get("cta") or "Learn More").strip()
+
+            # Мягко затираем нижнюю зону и накладываем локализованный заголовок
+            canvas = image_gen.draw_wrapped_caption(src_rgb.copy(), hook, add_gradient=True, font_ratio=0.064)
+            buf = io.BytesIO()
+            canvas.convert("RGB").save(buf, "JPEG", quality=93)
+            data = buf.getvalue()
+            md5 = hashlib.md5(data).hexdigest()[:10]
+            zf.writestr(f"{geo}/creative_{geo}_{md5}.jpg", data)
+            zf.writestr(
+                f"{geo}/ad_copy_{geo}.txt",
+                f"GEO: {geo} ({GEO_LANG_LABELS[geo]})\nHOOK: {hook}\nCTA: {cta}\n\nPRIMARY TEXT:\n{ptxt}\n".encode("utf-8"),
+            )
+            results.append({"geo": geo, "hook": hook, "cta": cta, "primary_text": ptxt, "md5": md5})
+
+    return zip_path, results
+
+
+# ==============================================================================
+# 4. AI-КАРУСЕЛЬ ДЛЯ TIKTOK / INSTAGRAM (5 СЛАЙДОВ 9:16 В ZIP)
+# ==============================================================================
+
+def build_carousel_zip(topic: str, lang: str = "ru", slides_count: int = 5) -> tuple[str, list[dict]]:
+    """Генерирует фото-карусель 9:16 (5 слайдов: хук -> 3 слайда мяса -> CTA) в ZIP."""
+    slides_count = max(3, min(7, slides_count))
+    lang_name = "Russian" if lang == "ru" else "English"
+    prompt = (
+        f"Create a viral {slides_count}-slide TikTok/Instagram photo carousel about: '{topic}'. Language: {lang_name}.\n"
+        f"Slide 1: ultra-punchy curiosity cover hook. Slides 2-{slides_count-1}: actionable value points. Last slide: strong CTA.\n"
+        f"Return STRICT JSON array of {slides_count} objects (no markdown):\n"
+        f'[{{"title": "short bold 3-6 words", "body": "1-2 short sentences max 18 words", "visual_en": "dark aesthetic vertical background prompt no text"}}]'
+    )
+    raw = ask_pollinations(prompt, max_tokens=900, temperature=0.75)
+    m = re.search(r"\[.*\]", raw, flags=re.DOTALL)
+    try:
+        slides = json.loads(m.group(0) if m else raw)
+        if not isinstance(slides, list) or len(slides) < 3:
+            raise ValueError
+        slides = slides[:slides_count]
+    except Exception:
+        slides = [
+            {"title": f"СЕКРЕТ: {topic[:24]}", "body": "Листай, чтобы не сливать время и деньги →", "visual_en": f"cinematic dark neon vertical art {topic}"},
+            {"title": "Ошибка #1", "body": "Большинство начинают без чёткой стратегии и теряют фокус.", "visual_en": f"minimalist luxury dark aesthetic {topic}"},
+            {"title": "Рабочий приём", "body": "Тестируй 3 подхода параллельно и масштабируй только лучший.", "visual_en": f"futuristic neon dark abstract {topic}"},
+            {"title": "Главный рычаг", "body": "Первые 3 секунды решают 80% результата и охватов.", "visual_en": f"dramatic spotlight modern visual {topic}"},
+            {"title": "Сохрани и действуй!", "body": "Подписывайся и применяй прямо сегодня.", "visual_en": f"triumphant golden dark aesthetic {topic}"},
+        ][:slides_count]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+        futs = [
+            ex.submit(_fetch_ai_bg, str(s.get("visual_en") or f"cinematic dark vertical art {topic}"), 720, 1280, i)
+            for i, s in enumerate(slides)
+        ]
+        bgs = [f.result() for f in futs]
+
+    tag = uuid.uuid4().hex[:8]
+    zip_path = temp_path(f"mb_carousel_{tag}.zip")
+    out_slides = []
+
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for i, sc in enumerate(slides):
+            img = bgs[i].convert("RGBA")
+            w, h = img.size
+            # Тёмная виньетка для идеальной читаемости текста
+            overlay = Image.new("RGBA", (w, h), (6, 9, 20, 125))
+            img = Image.alpha_composite(img, overlay)
+            draw = ImageDraw.Draw(img)
+
+            # Бейдж номера слайда сверху
+            badge_font = image_gen.load_font(30)
+            badge_txt = f"{i+1} / {len(slides)}"
+            draw.rounded_rectangle([w - 150, 56, w - 40, 112], radius=24, fill=(99, 102, 241, 220))
+            draw.text((w - 125, 67), badge_txt, font=badge_font, fill=(255, 255, 255, 255))
+
+            title = str(sc.get("title") or "").strip().upper()
+            body = str(sc.get("body") or "").strip()
+
+            title_font = image_gen.load_font(62 if i == 0 else 54)
+            body_font = image_gen.load_font(38)
+
+            t_lines = image_gen._wrap_text_to_width(draw, title, title_font, int(w * 0.84))
+            b_lines = image_gen._wrap_text_to_width(draw, body, body_font, int(w * 0.82))
+
+            cy = int(h * 0.36)
+            for ln in t_lines:
+                bb = draw.textbbox((0, 0), ln, font=title_font)
+                lw = bb[2] - bb[0]
+                draw.text(((w - lw) // 2, cy), ln, font=title_font, fill=(255, 232, 85, 255) if i == 0 else (255, 255, 255, 255), stroke_width=3, stroke_fill=(0, 0, 0, 220))
+                cy += (bb[3] - bb[1]) + 18
+
+            cy += 28
+            # Полупрозрачная плашка под описание
+            if b_lines:
+                box_h = len(b_lines) * 52 + 44
+                draw.rounded_rectangle([48, cy - 20, w - 48, cy + box_h], radius=28, fill=(10, 15, 32, 185), outline=(129, 140, 248, 160), width=2)
+                for ln in b_lines:
+                    bb = draw.textbbox((0, 0), ln, font=body_font)
+                    lw = bb[2] - bb[0]
+                    draw.text(((w - lw) // 2, cy + 4), ln, font=body_font, fill=(235, 242, 255, 255))
+                    cy += 50
+
+            final_rgb = img.convert("RGB")
+            buf = io.BytesIO()
+            final_rgb.save(buf, "JPEG", quality=93)
+            data = buf.getvalue()
+            zf.writestr(f"slide_{i+1:02d}.jpg", data)
+
+            thumb = final_rgb.copy()
+            thumb.thumbnail((340, 600))
+            tb = io.BytesIO()
+            thumb.save(tb, "JPEG", quality=78)
+            out_slides.append({
+                "index": i + 1,
+                "title": title,
+                "body": body,
+                "preview": f"data:image/jpeg;base64,{base64.b64encode(tb.getvalue()).decode()}",
+            })
+
+    return zip_path, out_slides
+
+
+# ==============================================================================
+# 5. ИИ-ДОКТОР КАМПАНИЙ (ДИАГНОСТИКА СЛИВА ПО МЕТРИКАМ ВОРОНКИ)
+# ==============================================================================
+
+def diagnose_campaign(
+    source: str,
+    cpm: float,
+    ctr: float,
+    clicks: int,
+    leads: int,
+    approve_pct: float,
+    spend: float,
+    payout: float,
+) -> dict:
+    cpc = (spend / clicks) if clicks > 0 else ((cpm / 1000.0) / (ctr / 100.0) if ctr > 0 else 0.0)
+    cr = (leads / clicks * 100.0) if clicks > 0 else 0.0
+    approved = leads * (approve_pct / 100.0)
+    revenue = approved * payout
+    profit = revenue - spend
+    roi = (profit / spend * 100.0) if spend > 0 else 0.0
+    cpa = (spend / approved) if approved > 0 else 0.0
+
+    # Детерминированное определение узкого горлышка
+    if ctr < 1.0:
+        bottleneck = "Креатив / Хук (низкий CTR)"
+    elif cr < 1.2 and clicks >= 30:
+        bottleneck = "Преленд / Мисматч связки (низкий CR)"
+    elif approve_pct < 35 and leads >= 3:
+        bottleneck = "Колл-центр / Качество трафика (низкий Апрув)"
+    elif cpm > 22:
+        bottleneck = "Перегретый аукцион (высокий CPM)"
+    elif roi >= 25:
+        bottleneck = "Связка плюсовая — готова к масштабированию!"
+    else:
+        bottleneck = "Оптимизация ставки и докрутка CR/CTR"
+
+    verdict = "SCALE" if roi >= 25 else ("FIX" if roi >= -25 else "STOP")
+    health = int(max(10, min(98, 55 + roi * 0.45 + (ctr - 1.5) * 6 + (cr - 1.5) * 5)))
+
+    prompt = (
+        f"Ты сеньор-медиабайер. Проведи диагностику кампании ({source}):\n"
+        f"CPM=${cpm:.2f}, CTR={ctr:.2f}%, CPC=${cpc:.2f}, Клики={clicks}, Лиды={leads}, "
+        f"CR={cr:.2f}%, Апрув={approve_pct:.1f}%, Спенд=${spend:.2f}, Выплата=${payout:.2f}, "
+        f"Профит=${profit:.2f}, ROI={roi:.1f}%, Узкое место: {bottleneck}.\n"
+        f"Ответь СТРОГО валидным JSON на русском (без ```json):\n"
+        f'{{"summary": "чёткий диагноз в 2 предложения", "actions": ["шаг 1", "шаг 2", "шаг 3", "шаг 4"]}}'
+    )
+    ans = ask_pollinations(prompt, max_tokens=450, temperature=0.45)
+    m = re.search(r"\{.*\}", ans, flags=re.DOTALL)
+    try:
+        ai_part = json.loads(m.group(0) if m else ans)
+    except Exception:
+        ai_part = {
+            "summary": f"Главное узкое место: {bottleneck}. Текущий ROI: {roi:.1f}%, реальный CPA: ${cpa:.2f}.",
+            "actions": [
+                "Пересобери первые 3 секунды креатива (3 новых хука через Матрицу 3×3)",
+                "Проверь скорость загрузки преленда и соответствие заголовка креативу",
+                "Исключи дорогие плейсменты/возраста с высоким CPC",
+                "Перезапусти тест на свежем адсете с контролем CPA",
+            ],
+        }
+
+    return {
+        "metrics": {
+            "cpc": round(cpc, 3),
+            "cr": round(cr, 2),
+            "cpa": round(cpa, 2),
+            "revenue": round(revenue, 2),
+            "profit": round(profit, 2),
+            "roi": round(roi, 1),
+        },
+        "health_score": health,
+        "verdict": verdict,
+        "bottleneck": bottleneck,
+        "summary": ai_part.get("summary", ""),
+        "actions": ai_part.get("actions", []),
+    }
+
+
+# ==============================================================================
+# 6. POLICY SHIELD PRO (АНТИ-БАН СКАНЕР ТЕКСТОВ И ЛЕНДИНГОВ)
+# ==============================================================================
+
+def _assert_public_url(url: str) -> str:
+    """Базовая SSRF-защита: разрешает только публичные http/https URL."""
+    import ipaddress
+    import socket
+
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Разрешены только корректные http/https ссылки")
+    host = parsed.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
+        raise ValueError("Внутренние адреса запрещены")
+    try:
+        ip_str = socket.gethostbyname(host)
+        ip_obj = ipaddress.ip_address(ip_str)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+            raise ValueError("Запрещён доступ к приватным IP")
+    except ValueError:
+        raise
+    except Exception:
+        pass
+    return url
+
+
+def scan_policy_shield(text_or_url: str, platform: str = "Facebook Ads") -> dict:
+    raw_in = text_or_url.strip()
+    source_text = raw_in
+    if raw_in.lower().startswith(("http://", "https://")):
+        try:
+            _assert_public_url(raw_in)
+            r = requests.get(raw_in, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+            soup = BeautifulSoup(r.text, "html.parser")
+            for t in soup(["script", "style", "noscript"]):
+                t.decompose()
+            source_text = re.sub(r"\s+", " ", soup.get_text(" "))[:2200]
+        except Exception as e:
+            raise ValueError(f"Не удалось прочитать URL: {e}")
+
+    prompt = (
+        f"Ты эксперт по рекламной модерации {platform}. Проверь рекламный текст на триггеры отклонения и банов "
+        f"(личные атрибуты, гарантированный результат, мед-заявления, 'до/после', агрессивный кликбейт).\n"
+        f"Текст:\n{source_text[:1800]}\n\n"
+        f"Верни СТРОГО валидный JSON на русском (без ```json):\n"
+        f'{{"risk_score": 0-100, "risk_level": "LOW|MEDIUM|HIGH", '
+        f'"triggers": [{{"phrase": "опасная фраза", "reason": "почему триггерит модерацию"}}], '
+        f'"safe_rewrites": ["безопасный высококонверсионный рерайт 1", "рерайт 2", "рерайт 3"]}}'
+    )
+    ans = ask_pollinations(prompt, max_tokens=750, temperature=0.4)
+    m = re.search(r"\{.*\}", ans, flags=re.DOTALL)
+    try:
+        parsed = json.loads(m.group(0) if m else ans)
+    except Exception:
+        parsed = {
+            "risk_score": 52,
+            "risk_level": "MEDIUM",
+            "triggers": [{"phrase": "Прямые обещания результата", "reason": "Модерация часто отклоняет гарантии"}],
+            "safe_rewrites": [source_text[:280]],
+        }
+    return parsed
+
+
+# ==============================================================================
+# 7. ГЕНЕРАТОР ТЗ ДЛЯ UGC-АКТЁРОВ + ЖИВЫЕ КОММЕНТАРИИ ПОД ГЕО
+# ==============================================================================
+
+def generate_ugc_brief(offer: str, geo: str = "Россия / RU", duration_sec: int = 20) -> str:
+    prompt = (
+        f"Напиши профессиональное ТЗ для UGC-актёра на съёмку рекламного ролика ({duration_sec} сек).\n"
+        f"Оффер: {offer}\nГЕО/Язык: {geo}\n\n"
+        f"Оформи чётко по блокам:\n"
+        f"1. 🎣 3 ВАРИАНТА ХУКА (первые 0–3 сек, чтобы снять сразу 3 начала)\n"
+        f"2. 🎬 ПОСЕКУНДНАЯ РАСКАДРОВКА (0-3с / 3-8с / 8-14с / 14-{duration_sec}с: что в кадре + реплика + текст на экране)\n"
+        f"3. 🎥 ТРЕБОВАНИЯ К СЪЁМКЕ (свет, темп, одежда, эмоции, формат 9:16)\n"
+        f"4. 🚫 ЧЕГО ИЗБЕГАТЬ (чтобы не словить отклонение модерации)"
+    )
+    return ask_pollinations(prompt, max_tokens=850, system_prompt=AI_PERSONAS["arbitrage"][1])
+
+
+def generate_geo_comments(offer: str, geo: str = "Польша / PL", count: int = 10) -> dict:
+    count = max(5, min(15, count))
+    prompt = (
+        f"Сгенерируй {count} максимально естественных, живых комментариев и мини-ответов под рекламный пост / лендинг.\n"
+        f"Оффер: {offer}\nГЕО/Язык: {geo}\n"
+        f"Используй реалистичные местные имена, живой разговорный язык (без канцелярита), пару вопросов про доставку/опыт и ответы.\n"
+        f"Верни СТРОГО JSON массив (без ```json):\n"
+        f'[{{"name": "Местное имя", "time": "2 ч.", "text": "комментарий на языке ГЕО", "likes": 14}}]'
+    )
+    raw = ask_pollinations(prompt, max_tokens=850, temperature=0.8)
+    m = re.search(r"\[.*\]", raw, flags=re.DOTALL)
+    try:
+        comments = json.loads(m.group(0) if m else raw)[:count]
+    except Exception:
+        comments = [
+            {"name": "Alex", "time": "1 ч.", "text": f"Отличный вариант по {offer}, пользуюсь вторую неделю!", "likes": 19},
+            {"name": "Maria", "time": "3 ч.", "text": "Заказала вчера, пришло супер быстро, рекомендую 👍", "likes": 11},
+        ]
+
+    html_items = []
+    for c in comments:
+        nm = str(c.get("name", "User")).replace("<", "")
+        tm = str(c.get("time", "1 ч.")).replace("<", "")
+        tx = str(c.get("text", "")).replace("<", "")
+        lk = int(c.get("likes", random.randint(4, 38)))
+        html_items.append(
+            f'<div style="background:#f8fafc;border-radius:12px;padding:12px;margin-bottom:10px;font-family:sans-serif">'
+            f'<div style="font-weight:700;color:#0f172a;font-size:14px">{nm} <span style="color:#94a3b8;font-weight:400;font-size:12px">• {tm}</span></div>'
+            f'<div style="color:#334155;font-size:14px;margin:4px 0">{tx}</div>'
+            f'<div style="color:#64748b;font-size:12px">👍 {lk}</div></div>'
+        )
+    return {"comments": comments, "html_snippet": "\n".join(html_items)}
+
+
+# ==============================================================================
+# 8. SPEED & PIXEL АУДИТОР + SPY-РАЗБОР ЛЕНДА + WEBP-СЖИМАТЕЛЬ ZIP
+# ==============================================================================
+
+def audit_landing_speed_and_spy(url: str) -> dict:
+    clean_url = url.strip()
+    if not clean_url.startswith(("http://", "https://")):
+        clean_url = "https://" + clean_url
+    _assert_public_url(clean_url)
+
+    t0 = time.perf_counter()
+    r = requests.get(clean_url, timeout=12, headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"}, allow_redirects=True)
+    elapsed_ms = int((time.perf_counter() - t0) * 1000)
+    html_text = r.text
+    size_kb = round(len(r.content) / 1024.0, 1)
+
+    soup = BeautifulSoup(html_text, "html.parser")
+    title = (soup.title.string or "").strip() if soup.title else "Без заголовка"
+    imgs = soup.find_all("img")
+    scripts = soup.find_all("script")
+    has_viewport = bool(soup.find("meta", attrs={"name": re.compile("viewport", re.I)}))
+
+    pixels = []
+    if re.search(r"fbq\(|connect\.facebook\.net", html_text, re.I):
+        pixels.append("Facebook Pixel")
+    if re.search(r"ttq\.|analytics\.tiktok\.com", html_text, re.I):
+        pixels.append("TikTok Pixel")
+    if re.search(r"googletagmanager\.com|GTM-", html_text, re.I):
+        pixels.append("Google Tag Manager")
+    if re.search(r"gtag\(|google-analytics\.com", html_text, re.I):
+        pixels.append("Google Analytics")
+    if re.search(r"mc\.yandex\.ru|ym\(", html_text, re.I):
+        pixels.append("Яндекс.Метрика")
+
+    speed_score = 100
+    if elapsed_ms > 2500:
+        speed_score -= 35
+    elif elapsed_ms > 1200:
+        speed_score -= 18
+    if size_kb > 350:
+        speed_score -= 20
+    if len(imgs) > 25:
+        speed_score -= 12
+    if not has_viewport:
+        speed_score -= 20
+    speed_score = max(15, min(100, speed_score))
+
+    for t in soup(["script", "style", "noscript"]):
+        t.decompose()
+    visible_txt = re.sub(r"\s+", " ", soup.get_text(" "))[:1500]
+
+    spy_prompt = (
+        f"Разбери этот лендинг/преленд глазами сеньор-медиабайера.\n"
+        f"URL: {r.url}\nЗаголовок: {title}\nСкорость: {elapsed_ms}мс, Вес HTML: {size_kb}КБ, Пиксели: {', '.join(pixels) or 'не найдены'}.\n"
+        f"Текст страницы:\n{visible_txt}\n\n"
+        f"Кратко и по делу на русском (4 блока): 1) Главный угол/оффер, 2) Триггеры доверия, 3) Слабые места (почему теряет CR), 4) 3 идеи как сделать сильнее."
+    )
+    ai_teardown = ask_pollinations(spy_prompt, max_tokens=650, temperature=0.5)
+
+    return {
+        "final_url": r.url,
+        "status_code": r.status_code,
+        "redirects": len(r.history),
+        "ttfb_ms": elapsed_ms,
+        "html_kb": size_kb,
+        "images_count": len(imgs),
+        "scripts_count": len(scripts),
+        "mobile_ready": has_viewport,
+        "pixels": pixels,
+        "speed_score": speed_score,
+        "title": title[:120],
+        "ai_teardown": ai_teardown,
+    }
+
+
+def compress_landing_zip(raw_zip_bytes: bytes) -> tuple[str, dict]:
+    """Сжимает картинки в загруженном ZIP лендинга в WebP + чистит HTML/CSS для ускорения загрузки."""
+    tag = uuid.uuid4().hex[:8]
+    out_zip = temp_path(f"mb_fastland_{tag}.zip")
+    orig_total = len(raw_zip_bytes)
+    img_converted = 0
+    replacements = {}
+
+    with zipfile.ZipFile(io.BytesIO(raw_zip_bytes), "r") as zin:
+        entries = [(info, zin.read(info.filename)) for info in zin.infolist() if not info.is_dir()]
+
+    processed = []
+    for info, data in entries:
+        fn = info.filename
+        low = fn.lower()
+        if low.endswith((".png", ".jpg", ".jpeg")) and len(data) > 4096:
+            try:
+                with Image.open(io.BytesIO(data)) as im:
+                    if im.width > 1440:
+                        im.thumbnail((1440, 1440), Image.Resampling.LANCZOS)
+                    out_buf = io.BytesIO()
+                    im.save(out_buf, "WEBP", quality=78, method=4)
+                    webp_bytes = out_buf.getvalue()
+                    if len(webp_bytes) < len(data):
+                        new_fn = re.sub(r"\.(png|jpe?g)$", ".webp", fn, flags=re.I)
+                        replacements[os.path.basename(fn)] = os.path.basename(new_fn)
+                        processed.append((new_fn, webp_bytes))
+                        img_converted += 1
+                        continue
+            except Exception:
+                pass
+        processed.append((fn, data))
+
+    with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
+        for fn, data in processed:
+            low = fn.lower()
+            if low.endswith((".html", ".htm", ".css")):
+                try:
+                    txt = data.decode("utf-8", errors="ignore")
+                    for old_b, new_b in replacements.items():
+                        txt = txt.replace(old_b, new_b)
+                    # Мягкая минификация комментариев и лишних пробелов
+                    txt = re.sub(r"<!--.*?-->", "", txt, flags=re.DOTALL)
+                    txt = re.sub(r"\n\s+\n", "\n", txt)
+                    data = txt.encode("utf-8")
+                except Exception:
+                    pass
+            zout.writestr(fn, data)
+
+    new_total = os.path.getsize(out_zip)
+    saved_pct = round(max(0.0, (1.0 - new_total / max(1, orig_total)) * 100.0), 1)
+    return out_zip, {
+        "orig_kb": round(orig_total / 1024.0, 1),
+        "new_kb": round(new_total / 1024.0, 1),
+        "saved_pct": saved_pct,
+        "images_optimized": img_converted,
+    }
+
+
+# ==============================================================================
+# 9. БОЕВОЙ КОНСТРУКТОР ПРЕЛЕНДОВ 2.0 (4 ШАБЛОНА В ZIP + UTM-ПРОБРОС + PIXEL)
+# ==============================================================================
+
+def generate_battle_presell_zip(
+    template: str,
+    offer: str,
+    geo: str = "RU",
+    offer_url: str = "https://your-offer-link.com",
+    pixel_id: str = "",
+) -> tuple[str, dict]:
+    """Собирает 1 из 4 боевых прелендов (quiz | wheel | news | offer) в ZIP с пробросом UTM и Pixel."""
+    prompt = (
+        f"Create high-converting landing page copy for template='{template}', offer='{offer}', GEO/Language='{geo}'.\n"
+        f"Return STRICT JSON (no markdown):\n"
+        f'{{"h1": "bold headline max 8 words", "sub": "2 sentence subheadline", "cta": "short action button text", '
+        f'"q1": "quiz question 1", "q2": "quiz question 2", "q3": "quiz question 3", '
+        f'"body_p1": "engaging paragraph 1", "body_p2": "engaging paragraph 2", "badge": "short urgency badge"}}'
+    )
+    raw = ask_pollinations(prompt, max_tokens=600, temperature=0.65)
+    m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
+    try:
+        copy = json.loads(m.group(0) if m else raw)
+    except Exception:
+        copy = {}
+
+    h1 = str(copy.get("h1") or f"{offer} — Специальное предложение").replace("<", "")
+    sub = str(copy.get("sub") or "Успейте получить персональные условия прямо сегодня.").replace("<", "")
+    cta = str(copy.get("cta") or "Получить доступ 🚀").replace("<", "")
+    badge = str(copy.get("badge") or "🔥 Ограниченное предложение").replace("<", "")
+    q1 = str(copy.get("q1") or "Какая ваша главная цель сейчас?").replace("<", "")
+    q2 = str(copy.get("q2") or "Как быстро вы хотите увидеть результат?").replace("<", "")
+    q3 = str(copy.get("q3") or "Готовы получить персональный бонус?").replace("<", "")
+    p1 = str(copy.get("body_p1") or sub).replace("<", "")
+    p2 = str(copy.get("body_p2") or "Тысячи пользователей уже оценили новый подход в этом сезоне.").replace("<", "")
+
+    clean_offer_url = (offer_url.strip() or "https://your-offer-link.com").replace('"', "")
+    px = re.sub(r"[^0-9A-Za-z_-]", "", pixel_id.strip())
+    pixel_snippet = (
+        f"""<script>!function(f,b,e,v,n,t,s){{if(f.fbq)return;n=f.fbq=function(){{n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)}};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{px}');fbq('track','PageView');</script>"""
+        if px
+        else "<!-- Вставь свой FB/TikTok Pixel здесь -->"
+    )
+
+    utm_js = f"""<script>
+    const BASE_OFFER = "{clean_offer_url}";
+    function buildOfferUrl() {{
+      const qs = window.location.search;
+      if (!qs) return BASE_OFFER;
+      return BASE_OFFER + (BASE_OFFER.includes('?') ? '&' : '?') + qs.slice(1);
+    }}
+    document.addEventListener('DOMContentLoaded', () => {{
+      document.querySelectorAll('.js-offer-link').forEach(a => a.href = buildOfferUrl());
+    }});
+    </script>"""
+
+    if template == "quiz":
+        body_html = f"""
+        <div class="card">
+          <div class="badge">{badge}</div>
+          <h1>{h1}</h1><p class="sub">{sub}</p>
+          <div id="step1" class="qbox"><h3>1/3. {q1}</h3>
+            <button onclick="nextQ(2)">🔥 Максимальный результат</button>
+            <button onclick="nextQ(2)">⚡ Быстрый старт без сложностей</button>
+          </div>
+          <div id="step2" class="qbox" style="display:none"><h3>2/3. {q2}</h3>
+            <button onclick="nextQ(3)">🚀 Уже на этой неделе</button>
+            <button onclick="nextQ(3)">📅 В течение месяца</button>
+          </div>
+          <div id="step3" class="qbox" style="display:none"><h3>3/3. {q3}</h3>
+            <button onclick="nextQ(4)">✅ Да, показать предложение</button>
+          </div>
+          <div id="step4" style="display:none;text-align:center">
+            <h2 style="color:#4ade80">🎉 Ваш персональный вариант готов!</h2>
+            <a class="cta js-offer-link" href="{clean_offer_url}">{cta}</a>
+          </div>
+        </div>
+        <script>function nextQ(n){{[1,2,3,4].forEach(i=>document.getElementById('step'+i).style.display=(i===n?'block':'none'));}}</script>"""
+    elif template == "wheel":
+        body_html = f"""
+        <div class="card" style="text-align:center">
+          <div class="badge">{badge}</div>
+          <h1>{h1}</h1><p class="sub">{sub}</p>
+          <div id="wheel" style="width:220px;height:220px;border-radius:50%;margin:20px auto;border:6px solid #fbbf24;background:conic-gradient(#6366f1 0 90deg,#ec4899 90deg 180deg,#10b981 180deg 270deg,#f59e0b 270deg 360deg);display:flex;align-items:center;justify-content:center;transition:transform 3.2s cubic-bezier(.15,.85,.15,1);font-weight:900;font-size:24px">🎁</div>
+          <button id="spinBtn" class="cta" onclick="spinIt()">🎡 Крутить колесо скидки</button>
+          <div id="winBox" style="display:none;margin-top:16px">
+            <h2 style="color:#4ade80">🎉 Поздравляем! Скидка -50% активирована!</h2>
+            <a class="cta js-offer-link" href="{clean_offer_url}">{cta}</a>
+          </div>
+        </div>
+        <script>function spinIt(){{document.getElementById('spinBtn').style.display='none';document.getElementById('wheel').style.transform='rotate(1620deg)';setTimeout(()=>document.getElementById('winBox').style.display='block',3300);}}</script>"""
+    elif template == "news":
+        body_html = f"""
+        <div class="card" style="text-align:left;max-width:680px">
+          <div style="color:#38bdf8;font-size:12px;font-weight:700;text-transform:uppercase;margin-bottom:8px">📰 Специальный обзор • Обновлено сегодня</div>
+          <h1>{h1}</h1>
+          <p class="sub">{p1}</p>
+          <div style="background:rgba(255,255,255,.05);padding:16px;border-left:4px solid #6366f1;border-radius:10px;margin:18px 0">{p2}</div>
+          <a class="cta js-offer-link" style="text-align:center" href="{clean_offer_url}">{cta}</a>
+          <div style="margin-top:24px;border-top:1px solid rgba(255,255,255,.1);padding-top:14px;font-size:13px;color:#cbd5e1">
+            <b>Комментарии читателей:</b>
+            <p style="margin-top:8px"><b>Алексей:</b> Проверил вчера — реально работает, спасибо за наводку!</p>
+            <p style="margin-top:6px"><b>Марина:</b> Перешла по ссылке, всё оформилось за 2 минуты 👍</p>
+          </div>
+        </div>"""
+    else:
+        body_html = f"""
+        <div class="card" style="text-align:center">
+          <div class="badge">{badge}</div>
+          <h1>{h1}</h1><p class="sub">{sub}</p>
+          <div style="font-size:28px;font-weight:900;color:#fbbf24;margin:14px 0" id="tmr">09:59</div>
+          <a class="cta js-offer-link" href="{clean_offer_url}">{cta}</a>
+        </div>
+        <script>let s=599;setInterval(()=>{{if(s>0)s--;document.getElementById('tmr').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}},1000);</script>"""
+
+    full_html = f"""<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{h1}</title>{pixel_snippet}
+<style>
+body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at top,#1e1b4b,#020617);color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}}
+.card{{max-width:520px;width:100%;background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.55)}}
+.badge{{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(244,63,94,.2);color:#fda4af;font-size:12px;font-weight:800;text-transform:uppercase;margin-bottom:14px}}
+h1{{margin:0 0 12px;font-size:28px;line-height:1.18}} .sub{{color:#cbd5e1;font-size:15px;line-height:1.5;margin-bottom:20px}}
+.qbox button{{display:block;width:100%;margin:10px 0;padding:14px 16px;border-radius:14px;border:1px solid rgba(129,140,248,.35);background:rgba(99,102,241,.16);color:#fff;font-size:15px;font-weight:700;cursor:pointer;text-align:left}}
+.cta{{display:block;width:100%;box-sizing:border-box;padding:16px;border-radius:16px;border:none;background:linear-gradient(135deg,#6366f1,#ec4899);color:#fff;font-size:17px;font-weight:900;text-decoration:none;cursor:pointer;margin-top:12px}}
+</style></head><body>{body_html}{utm_js}</body></html>"""
+
+    tag = uuid.uuid4().hex[:8]
+    zip_path = temp_path(f"mb_presell_{template}_{tag}.zip")
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("index.html", full_html.encode("utf-8"))
+        zf.writestr("README.txt", f"MetaBreaker AI Battle Presell ({template})\nOffer: {offer}\nUTM auto-forwarding: ENABLED\nPixel ID: {px or 'not set'}\n".encode("utf-8"))
+    return zip_path, {"template": template, "headline": h1, "cta": cta}
+
+
+# ==============================================================================
+# 10. АВТО-JUMPCUT (ВЫРЕЗКА ТИШИНЫ) + AD-SPEC ПОЛИРОВЩИК ВИДЕО
+# ==============================================================================
+
+def process_video_jumpcut(raw_mp4: bytes, thresh: float = 0.022, min_silence: float = 0.35) -> tuple[str, dict]:
+    """Вырезает тишину и длинные паузы из разговорного UGC-видео (динамичный TikTok Jump-Cut)."""
+    from moviepy.editor import VideoFileClip, concatenate_videoclips
+
+    tag = uuid.uuid4().hex[:8]
+    ip = temp_path(f"mb_jc_in_{tag}.mp4")
+    op = temp_path(f"mb_jc_out_{tag}.mp4")
+    clip = final = None
+    subclips = []
+    try:
+        with open(ip, "wb") as f:
+            f.write(raw_mp4)
+        clip = VideoFileClip(ip)
+        orig_dur = float(clip.duration)
+        if not clip.audio:
+            raise ValueError("В видео нет звуковой дорожки для анализа тишины")
+
+        sr = 8000
+        arr = clip.audio.to_soundarray(fps=sr)
+        mono = np.mean(np.abs(arr), axis=1) if arr.ndim > 1 else np.abs(arr)
+        win = int(sr * 0.05)  # 50ms окна
+        n_win = max(1, len(mono) // win)
+        rms = mono[: n_win * win].reshape(n_win, win).mean(axis=1)
+        peak = float(np.max(rms)) if len(rms) else 0.0
+        eff_thresh = max(thresh, peak * 0.09)
+        active = rms >= eff_thresh
+
+        # Собираем отрезки речи
+        segments = []
+        in_seg = False
+        st = 0.0
+        for i, flag in enumerate(active):
+            t = i * 0.05
+            if flag and not in_seg:
+                st = max(0.0, t - 0.08)
+                in_seg = True
+            elif not flag and in_seg:
+                en = min(orig_dur, t + 0.08)
+                if en - st >= 0.15:
+                    segments.append([st, en])
+                in_seg = False
+        if in_seg:
+            segments.append([st, orig_dur])
+
+        # Склеиваем близкие сегменты (короче min_silence)
+        merged = []
+        for seg in segments:
+            if merged and seg[0] - merged[-1][1] < min_silence:
+                merged[-1][1] = max(merged[-1][1], seg[1])
+            else:
+                merged.append(seg)
+
+        if not merged or len(merged) == 1 and (merged[0][1] - merged[0][0]) >= orig_dur * 0.97:
+            # Если тишины почти нет — просто слегка ускоряем динамику 1.06x
+            from moviepy.video.fx.all import speedx
+            final = clip.fx(speedx, 1.06)
+            cuts = 0
+        else:
+            for s0, s1 in merged[:80]:
+                if s1 > s0 + 0.08:
+                    subclips.append(clip.subclip(s0, min(s1, orig_dur)))
+            final = concatenate_videoclips(subclips, method="chain")
+            cuts = max(0, len(subclips) - 1)
+
+        new_dur = float(final.duration)
+        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=4, logger=None)
+        return op, {
+            "orig_sec": round(orig_dur, 1),
+            "new_sec": round(new_dur, 1),
+            "saved_sec": round(max(0.0, orig_dur - new_dur), 1),
+            "cuts": cuts,
+        }
+    finally:
+        for c in [final, *subclips, clip]:
+            if c:
+                try: c.close()
+                except Exception: pass
+        safe_remove(ip)
+
+
+def process_video_adspec(raw_mp4: bytes, target_sec: float = 15.0, normalize_audio: bool = True) -> tuple[str, dict]:
+    """Полирует видео под рекламные кабинеты: нормализует звук, подгоняет под лимит секунд, сжимает <14МБ."""
+    from moviepy.editor import VideoFileClip
+    from moviepy.audio.fx.all import audio_normalize
+    from moviepy.video.fx.all import speedx
+
+    tag = uuid.uuid4().hex[:8]
+    ip = temp_path(f"mb_ad_in_{tag}.mp4")
+    op = temp_path(f"mb_ad_out_{tag}.mp4")
+    clip = out_clip = None
+    try:
+        with open(ip, "wb") as f:
+            f.write(raw_mp4)
+        clip = VideoFileClip(ip)
+        orig_dur = float(clip.duration)
+        out_clip = clip
+        speed_used = 1.0
+
+        if target_sec > 3 and orig_dur > target_sec:
+            ratio = orig_dur / target_sec
+            if ratio <= 1.25:
+                speed_used = round(ratio, 3)
+                out_clip = out_clip.fx(speedx, speed_used)
+            else:
+                speed_used = 1.15
+                out_clip = out_clip.fx(speedx, 1.15).subclip(0, target_sec)
+
+        if normalize_audio and out_clip.audio:
+            out_clip = out_clip.set_audio(out_clip.audio.fx(audio_normalize))
+
+        if out_clip.w > 1080:
+            out_clip = out_clip.resize(width=1080)
+
+        out_clip.write_videofile(
+            op,
+            codec="libx264",
+            audio_codec="aac",
+            bitrate="2200k",
+            preset="ultrafast",
+            threads=4,
+            logger=None,
+        )
+        size_mb = round(os.path.getsize(op) / (1024 * 1024), 2)
+        return op, {
+            "orig_sec": round(orig_dur, 1),
+            "new_sec": round(float(out_clip.duration), 1),
+            "speed": speed_used,
+            "size_mb": size_mb,
+            "audio_normalized": bool(normalize_audio and clip.audio),
+        }
+    finally:
+        for c in (out_clip, clip):
+            if c and c is not clip:
+                try: c.close()
+                except Exception: pass
+        if clip:
+            try: clip.close()
+            except Exception: pass
+        safe_remove(ip)
+
+
+# ==============================================================================
+# 11. ПЕРЕХВАТЧИК REELS / TIKTOK ПО ССЫЛКЕ (URL -> РАЗБОР + РЕРАЙТ + AI REELS)
+# ==============================================================================
+
+def intercept_reels_url(
+    url: str,
+    offer: str = "",
+    target_lang: str = "ru",
+    build_video: bool = False,
+    sub_style: str = "tiktok",
+    gender: str = "male",
+) -> dict:
+    tag = uuid.uuid4().hex[:8]
+    base_out = temp_path(f"mb_int_{tag}")
+    aud_path = temp_path(f"mb_int_aud_{tag}.mp3")
+    clip = None
+    vid_file = None
+    try:
+        ydl_opts = {
+            "format": "bestaudio/best[height<=480]/best",
+            "outtmpl": f"{base_out}.%(ext)s",
+            "max_filesize": 35 * 1024 * 1024,
+            "quiet": True,
+            "no_warnings": True,
+            "nocheckcertificate": True,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url.strip()])
+        files = glob.glob(f"{base_out}.*")
+        if not files:
+            raise ValueError("Не удалось скачать ролик по ссылке")
+        vid_file = files[0]
+
+        target_audio = vid_file
+        if not vid_file.lower().endswith((".mp3", ".m4a", ".wav", ".ogg", ".webm")):
+            from moviepy.editor import VideoFileClip
+            clip = VideoFileClip(vid_file)
+            if not clip.audio:
+                raise ValueError("В скачанном ролике нет звука")
+            clip.audio.write_audiofile(aud_path, logger=None)
+            target_audio = aud_path
+
+        with open(target_audio, "rb") as af:
+            tr = whisper_client.audio.transcriptions.create(model="whisper-large-v3", file=af, response_format="verbose_json")
+        orig_text = (getattr(tr, "text", "") or "").strip()
+        if not orig_text:
+            raise ValueError("Не удалось распознать речь в ролике")
+
+        lang_name = "Russian" if target_lang == "ru" else "English"
+        prompt = (
+            f"Разбери этот вирусный ролик и перепиши его в 100% уникальный сценарий на языке {lang_name}.\n"
+            f"Оригинальный текст: {orig_text[:1500]}\n"
+            f"Новый оффер/тема: {offer or 'та же тема, но свежее и сильнее'}\n\n"
+            f"Верни СТРОГО JSON (без ```json):\n"
+            f'{{"hook_analysis": "почему зацепил оригинал", "rewritten_script": "полный новый сценарий с Хук/Боль/Оффер/CTA", "short_topic": "короткая тема 4-7 слов для генерации нового AI Reels"}}'
+        )
+        ans = ask_pollinations(prompt, max_tokens=700, temperature=0.7)
+        m = re.search(r"\{.*\}", ans, flags=re.DOTALL)
+        try:
+            parsed = json.loads(m.group(0) if m else ans)
+        except Exception:
+            parsed = {"hook_analysis": "Сильный прямой заход", "rewritten_script": ans, "short_topic": offer or orig_text[:50]}
+
+        out_mp4 = None
+        if build_video:
+            topic_for_vid = str(parsed.get("short_topic") or offer or orig_text[:60])
+            out_mp4, _ = video_gen.generate_faceless_reels(topic_for_vid, lang=target_lang, sub_style=sub_style, gender=gender)
+
+        return {
+            "orig_transcript": orig_text,
+            "hook_analysis": parsed.get("hook_analysis", ""),
+            "rewritten_script": parsed.get("rewritten_script", ""),
+            "out_mp4": out_mp4,
+        }
+    finally:
+        if clip:
+            try: clip.close()
+            except Exception: pass
+        safe_remove(aud_path, vid_file)
+
+
+# ==============================================================================
+# 12. PRO-КОНВЕРТЕР, ДЕДУПЛИКАТОР И ГЕО-ЧЕКЕР ПРОКСИ
+# ==============================================================================
+
+def _parse_proxy_line(line: str) -> dict | None:
+    s = line.strip()
+    if not s:
+        return None
+    proto = "http"
+    m_proto = re.match(r"^(https?|socks5h?|socks4)://(.+)$", s, re.I)
+    if m_proto:
+        proto = m_proto.group(1).lower().replace("https", "http")
+        s = m_proto.group(2)
+
+    user = pwd = host = port = ""
+    if "@" in s:
+        auth, hp = s.rsplit("@", 1)
+        if ":" in auth:
+            user, pwd = auth.split(":", 1)
+        if ":" in hp:
+            host, port = hp.rsplit(":", 1)
+    else:
+        parts = s.split(":")
+        if len(parts) == 2:
+            host, port = parts
+        elif len(parts) == 4:
+            # Определяем ip:port:user:pass vs user:pass:ip:port
+            if parts[1].isdigit():
+                host, port, user, pwd = parts
+            elif parts[3].isdigit():
+                user, pwd, host, port = parts
+            else:
+                host, port, user, pwd = parts
+        else:
+            return None
+
+    host = host.strip()
+    port = re.sub(r"[^0-9]", "", port.strip())
+    if not host or not port:
+        return None
+    return {"proto": proto, "host": host, "port": port, "user": user.strip(), "pwd": pwd.strip()}
+
+
+def _format_proxy(p: dict, fmt: str) -> str:
+    h, pt, u, pw, pr = p["host"], p["port"], p["user"], p["pwd"], p["proto"]
+    if fmt == "ip_port_user_pass":
+        return f"{h}:{pt}:{u}:{pw}" if u else f"{h}:{pt}"
+    if fmt == "user_pass_at_ip_port":
+        return f"{u}:{pw}@{h}:{pt}" if u else f"{h}:{pt}"
+    if fmt == "socks5":
+        return f"socks5://{u}:{pw}@{h}:{pt}" if u else f"socks5://{h}:{pt}"
+    return f"{pr}://{u}:{pw}@{h}:{pt}" if u else f"{pr}://{h}:{pt}"
+
+
+def process_proxies_pro(raw_text: str, out_format: str = "http", check_live: bool = True) -> dict:
+    parsed_list = []
+    seen = set()
+    raw_lines = [x.strip() for x in raw_text.splitlines() if x.strip()]
+    for ln in raw_lines[:150]:
+        p = _parse_proxy_line(ln)
+        if not p:
+            continue
+        key = (p["host"], p["port"], p["user"])
+        if key in seen:
+            continue
+        seen.add(key)
+        parsed_list.append(p)
+
+    dupes_removed = max(0, len(raw_lines[:150]) - len(parsed_list))
+    formatted = [_format_proxy(p, out_format) for p in parsed_list]
+    checked = []
+
+    if check_live and parsed_list:
+        def _probe(p: dict):
+            url_p = _format_proxy(p, "socks5" if p["proto"].startswith("socks") else "http")
+            t0 = time.perf_counter()
+            try:
+                r = requests.get("http://ip-api.com/json/?fields=status,countryCode,city,query", proxies={"http": url_p, "https": url_p}, timeout=4)
+                ms = int((time.perf_counter() - t0) * 1000)
+                if r.status_code == 200:
+                    j = r.json()
+                    return {
+                        "proxy": _format_proxy(p, out_format),
+                        "geo": j.get("countryCode", "??"),
+                        "city": j.get("city", ""),
+                        "ms": ms,
+                    }
+            except Exception:
+                return None
+            return None
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=25) as ex:
+            for res in ex.map(_probe, parsed_list[:40]):
+                if res:
+                    checked.append(res)
+
+    return {
+        "total_input": len(raw_lines),
+        "unique_valid_syntax": len(parsed_list),
+        "dupes_or_broken_removed": dupes_removed,
+        "formatted": formatted,
+        "live": checked,
+    }
+
+
+# ==============================================================================
+# 13. ГЕО-ПУЛЬТ МЕДИАБАЕРА + НЕЙМИНГ И UTM/SUBID КОНСТРУКТОР
+# ==============================================================================
+
+GEO_DATABASE = {
+    "BR": {"name": "Бразилия 🇧🇷", "utc": -3, "currency": "BRL (R$)", "cpm": "$2.5–$6", "cpc": "$0.06–$0.18", "prime": "18:00–23:30 (местн.)", "pay": "Pix, Boleto, Nubank, Visa/MC", "messengers": "WhatsApp (98%), Instagram", "taboo": "Не путать с испанским! Только PT-BR, живые эмоции, фокус на Pix."},
+    "MX": {"name": "Мексика 🇲🇽", "utc": -6, "currency": "MXN ($)", "cpm": "$2.2–$5.5", "cpc": "$0.05–$0.16", "prime": "19:00–23:30 (местн.)", "pay": "OXXO, SPEI, BBVA, MercadoPago", "messengers": "WhatsApp, Facebook Messenger", "taboo": "Использовать мексиканский испанский, не кастильский. Хорошо заходят отзывы с фото."},
+    "DE": {"name": "Германия 🇩🇪", "utc": 1, "currency": "EUR (€)", "cpm": "$9–$19", "cpc": "$0.30–$0.75", "prime": "18:30–22:30 (местн.)", "pay": "PayPal, Klarna, SEPA, Visa/MC", "messengers": "WhatsApp, Telegram", "taboo": "Строгий Impressum/GDPR, ноль крикливого кликбейта — нужны факты, тесты и спокойный тон."},
+    "PL": {"name": "Польша 🇵🇱", "utc": 1, "currency": "PLN (zł)", "cpm": "$4.5–$9.5", "cpc": "$0.12–$0.35", "prime": "18:00–22:30 (местн.)", "pay": "BLIK, Przelewy24, COD", "messengers": "Messenger, WhatsApp", "taboo": "Обязательно правильная польская грамматика; оплата при получении (COD) и BLIK дают +30% к CR."},
+    "ES": {"name": "Испания 🇪🇸", "utc": 1, "currency": "EUR (€)", "cpm": "$6–$13", "cpc": "$0.18–$0.45", "prime": "19:00–23:30 (местн.)", "pay": "Bizum, Visa/MC, PayPal", "messengers": "WhatsApp, Instagram", "taboo": "Сиеста днём (14–17 слабее), пик конверсий вечером после 20:00."},
+    "US": {"name": "США 🇺🇸", "utc": -5, "currency": "USD ($)", "cpm": "$14–$32", "cpc": "$0.55–$1.60", "prime": "18:00–23:00 EST", "pay": "Apple Pay, Visa/MC, PayPal, CashApp", "messengers": "iMessage, Instagram, TikTok", "taboo": "Высокий порог к качеству UGC (нативный американский акцент обязателен), жёсткий FTC-комплаенс."},
+    "TR": {"name": "Турция 🇹🇷", "utc": 3, "currency": "TRY (₺)", "cpm": "$1.8–$4.5", "cpc": "$0.04–$0.14", "prime": "19:00–00:30 (местн.)", "pay": "Troy, Papara, Visa/MC", "messengers": "WhatsApp, Instagram", "taboo": "Аудитория очень мобильная и эмоциональная; хорошо работают короткие Reels и скидки."},
+    "IT": {"name": "Италия 🇮🇹", "utc": 1, "currency": "EUR (€)", "cpm": "$6–$12", "cpc": "$0.16–$0.42", "prime": "18:30–23:00 (местн.)", "pay": "PostePay, PayPal, COD", "messengers": "WhatsApp, Facebook", "taboo": "Очень важен визуальный стиль и эстетика, отличная конверсия у нативных статей и COD."},
+    "FR": {"name": "Франция 🇫🇷", "utc": 1, "currency": "EUR (€)", "cpm": "$7.5–$15", "cpc": "$0.22–$0.55", "prime": "18:30–22:30 (местн.)", "pay": "Carte Bancaire, PayPal, Klarna", "messengers": "WhatsApp, Snapchat, Messenger", "taboo": "Не любят англицизмы на прелендах — 100% чистый французский обязателен."},
+    "ID": {"name": "Индонезия 🇮🇩", "utc": 7, "currency": "IDR (Rp)", "cpm": "$1.0–$2.8", "cpc": "$0.02–$0.08", "prime": "19:00–23:00 WIB", "pay": "GoPay, OVO, DANA, BCA, COD", "messengers": "WhatsApp, TikTok", "taboo": "Учитывать халяль-культуру, делать сверхлёгкие ленды (<500 КБ) под мобильный 4G."},
+    "KZ": {"name": "Казахстан 🇰🇿", "utc": 5, "currency": "KZT (₸)", "cpm": "$2.0–$5.5", "cpc": "$0.05–$0.18", "prime": "18:30–23:00 (местн.)", "pay": "Kaspi, Halyk, Visa/MC", "messengers": "WhatsApp, Telegram, Instagram", "taboo": "Упоминание Kaspi/рассрочки и цен в ₸ резко поднимает доверие и CR."},
+    "RU": {"name": "Россия 🇷🇺", "utc": 3, "currency": "RUB (₽)", "cpm": "150–450 ₽ (TG/VK)", "cpc": "8–35 ₽", "prime": "18:00–23:00 MSK", "pay": "СБП, Мир, Тинькофф/Сбер", "messengers": "Telegram, VK, WhatsApp", "taboo": "В TG Ads и РСЯ строгие требования к маркировке и без капслока/обещаний лёгких денег."},
+}
+
+
+def get_geo_pulse(geo_code: str) -> dict:
+    code = geo_code.strip().upper()
+    info = GEO_DATABASE.get(code) or GEO_DATABASE["BR"]
+    utc_now = datetime.now(timezone.utc)
+    local_dt = utc_now + timedelta(hours=info["utc"])
+    hr = local_dt.hour
+    is_prime = 18 <= hr <= 23
+    return {
+        "code": code if code in GEO_DATABASE else "BR",
+        "local_time": local_dt.strftime("%H:%M (%d.%m)"),
+        "utc_offset": f"UTC{'+' if info['utc'] >= 0 else ''}{info['utc']}",
+        "is_prime_now": is_prime,
+        "status_label": "🟢 СЕЙЧАС ПРАЙМ-ТАЙМ!" if is_prime else ("🟡 Дневной трафик" if 9 <= hr < 18 else "🌙 Ночь (риск слива)"),
+        **info,
+    }
+
+
+TRACKER_MACROS = {
+    "facebook": {
+        "keitaro": "utm_source=fb&utm_campaign={{campaign.name}}&utm_adset={{adset.name}}&utm_ad={{ad.name}}&sub_id_1={{campaign.id}}&sub_id_2={{adset.id}}&sub_id_3={{ad.id}}&sub_id_4={{placement}}",
+        "binom": "utm_source=fb&t1={{campaign.name}}&t2={{adset.name}}&t3={{ad.name}}&t4={{placement}}&t5={{site_source_name}}",
+        "utm": "utm_source=facebook&utm_medium=cpc&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{placement}}",
+    },
+    "tiktok": {
+        "keitaro": "utm_source=tt&utm_campaign=__CAMPAIGN_NAME__&utm_adset=__AID_NAME__&utm_ad=__CID_NAME__&sub_id_1=__CAMPAIGN_ID__&sub_id_2=__AID__&sub_id_3=__CID__&sub_id_4=__PLACEMENT__",
+        "binom": "utm_source=tt&t1=__CAMPAIGN_NAME__&t2=__AID_NAME__&t3=__CID_NAME__&t4=__PLACEMENT__",
+        "utm": "utm_source=tiktok&utm_medium=cpc&utm_campaign=__CAMPAIGN_NAME__&utm_content=__CID_NAME__",
+    },
+    "google": {
+        "keitaro": "utm_source=google&utm_campaign={campaignid}&utm_adset={adgroupid}&utm_ad={creative}&sub_id_1={keyword}&sub_id_2={placement}&sub_id_3={device}",
+        "binom": "utm_source=google&t1={campaignid}&t2={adgroupid}&t3={keyword}&t4={device}",
+        "utm": "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_term={keyword}&utm_content={creative}",
+    },
+    "telegram": {
+        "keitaro": "utm_source=tgads&utm_campaign={campaign}&sub_id_1={channel}&sub_id_2={creative}",
+        "binom": "utm_source=tgads&t1={campaign}&t2={channel}&t3={creative}",
+        "utm": "utm_source=telegram&utm_medium=tgads&utm_campaign={campaign}&utm_content={creative}",
+    },
+}
+
+
+def build_naming_and_utm(
+    base_url: str,
+    source: str,
+    tracker: str,
+    geo: str,
+    offer: str,
+    angle: str = "HOOK1",
+    buyer: str = "MB",
+    creative_id: str = "V1",
+) -> dict:
+    src = source.lower() if source.lower() in TRACKER_MACROS else "facebook"
+    trk = tracker.lower() if tracker.lower() in ("keitaro", "binom", "utm") else "keitaro"
+    date_s = datetime.now().strftime("%Y%m%d")
+    g = re.sub(r"[^A-Za-z0-9]", "", geo.upper()) or "GEO"
+    off = re.sub(r"[^A-Za-z0-9_-]", "", offer.replace(" ", "_"))[:18] or "OFFER"
+    ang = re.sub(r"[^A-Za-z0-9_-]", "", angle.replace(" ", "_"))[:14] or "HOOK1"
+    byr = re.sub(r"[^A-Za-z0-9]", "", buyer.upper())[:8] or "MB"
+    cid = re.sub(r"[^A-Za-z0-9_-]", "", creative_id.upper())[:10] or "V1"
+
+    campaign_name = f"{date_s}_{src[:2].upper()}_{g}_{off}_{byr}"
+    adset_name = f"{g}_{off}_{ang}_BROAD"
+    ad_name = f"{off}_{ang}_{cid}_{date_s[-4:]}"
+
+    url_clean = base_url.strip() or "https://your-tracker-domain.com/click"
+    if not url_clean.startswith(("http://", "https://")):
+        url_clean = "https://" + url_clean
+    macro_qs = TRACKER_MACROS[src][trk].replace("{campaign}", campaign_name).replace("{creative}", ad_name)
+    sep = "&" if "?" in url_clean else "?"
+    full_url = f"{url_clean}{sep}{macro_qs}"
+
+    return {
+        "campaign_name": campaign_name,
+        "adset_name": adset_name,
+        "ad_name": ad_name,
+        "tracking_url": full_url,
+        "macros": macro_qs,
+    }
+
+
+# ==============================================================================
+# APEX MEDIA BUYER OS v7.0 — 7 НОВЫХ ДВИЖКОВ
+# ==============================================================================
+
+# 14. ИИ-ШПИОН УГЛОВ И ОФФЕРОВ (5 БОЕВЫХ МАРКЕТИНГОВЫХ УГЛОВ)
+def generate_angle_matrix(offer: str, geo: str = "Россия / RU") -> dict:
+    prompt = (
+        f"Ты топ-медиабайер. Разложи продукт/оффер '{offer}' под ГЕО '{geo}' на 5 боевых маркетинговых углов: "
+        f"1) Боль/Проблема, 2) FOMO/Срочность, 3) Социальное доказательство, 4) Личная история (UGC), 5) Шок-факт/Интрига.\n"
+        f"Верни СТРОГО валидный JSON (без ```json):\n"
+        f'{{"angles": [{{"type": "Боль", "hook": "хук на языке ГЕО", "visual_idea": "что показать в кадре", '
+        f'"audience": "сегмент ЦА", "est_ctr": "2.8%"}}]}}'
+    )
+    ans = ask_pollinations(prompt, max_tokens=850, temperature=0.7)
+    m = re.search(r"\{.*\}", ans, flags=re.DOTALL)
+    try:
+        parsed = json.loads(m.group(0) if m else ans)
+        angles = parsed.get("angles") or []
+        if not angles:
+            raise ValueError
+    except Exception:
+        angles = [
+            {"type": "Боль", "hook": f"Устал тратить лишнее? Решение через {offer}!", "visual_idea": "Крупный план проблемы → мгновенное решение", "audience": "Широкая 25-45", "est_ctr": "2.6%"},
+            {"type": "FOMO", "hook": f"Только 48 часов на {offer} с бонусом -50%!", "visual_idea": "Таймер + яркий бейдж скидки", "audience": "Ретаргет / Горячая ЦА", "est_ctr": "3.1%"},
+            {"type": "Соцдоказательство", "hook": f"Почему 14 000+ человек выбрали {offer} в этом месяце", "visual_idea": "Скрины живых отзывов + продукт в руках", "audience": "22-45", "est_ctr": "2.9%"},
+            {"type": "UGC-история", "hook": f"Я не верил в {offer}, пока не проверил сам...", "visual_idea": "Селфи-видео 9:16 с естественным светом", "audience": "TikTok / Reels", "est_ctr": "3.4%"},
+            {"type": "Интрига", "hook": f"Главная деталь {offer}, о которой молчат магазины", "visual_idea": "Сравнение до/после с фокусом на деталь", "audience": "Холодный трафик", "est_ctr": "2.7%"},
+        ]
+    return {"offer": offer, "geo": geo, "angles": angles[:5]}
+
+
+# 15. PRODUCT BANNER STUDIO (КОНСТРУКТОР ПРОДУКТОВЫХ БАННЕРОВ ЗА 0.5 СЕК)
+BANNER_STYLES = {
+    "neon": {"bg1": (14, 16, 46), "bg2": (68, 22, 118), "accent": (99, 102, 241), "badge": (236, 72, 153), "cta1": (99, 102, 241), "cta2": (6, 182, 212)},
+    "fire": {"bg1": (28, 10, 14), "bg2": (124, 24, 28), "accent": (249, 115, 22), "badge": (245, 158, 11), "cta1": (244, 63, 94), "cta2": (249, 115, 22)},
+    "emerald": {"bg1": (6, 26, 28), "bg2": (12, 82, 68), "accent": (16, 185, 129), "badge": (250, 204, 21), "cta1": (16, 185, 129), "cta2": (6, 182, 212)},
+    "luxury": {"bg1": (14, 14, 18), "bg2": (44, 36, 24), "accent": (217, 173, 74), "badge": (234, 179, 8), "cta1": (217, 173, 74), "cta2": (180, 120, 30)},
+}
+
+
+def build_product_banner(
+    raw_img_bytes: bytes,
+    headline: str,
+    badge_text: str = "-50%",
+    cta_text: str = "ЗАБРАТЬ СО СКИДКОЙ →",
+    style: str = "neon",
+    ratio: str = "1:1",
+) -> tuple[bytes, str]:
+    """Мгновенно собирает рекламный продуктовый баннер с фото товара, неоновым бейджем и кнопкой CTA."""
+    w, h = (1080, 1920) if ratio == "9:16" else (1080, 1080)
+    st = BANNER_STYLES.get(style, BANNER_STYLES["neon"])
+
+    y_grid = np.linspace(0, 1, h)[:, None, None]
+    a1 = np.array([[st["bg1"]]], dtype=np.float32)
+    a2 = np.array([[st["bg2"]]], dtype=np.float32)
+    bg_arr = (a1 * (1.0 - y_grid) + a2 * y_grid).astype(np.uint8)
+    canvas = Image.fromarray(np.repeat(bg_arr, w, axis=1), "RGB").convert("RGBA")
+
+    # Мягкое световое пятно (halo) позади продукта
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    ac = st["accent"]
+    gd.ellipse([int(w * 0.12), int(h * 0.16), int(w * 0.88), int(h * 0.72)], fill=(ac[0], ac[1], ac[2], 95))
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=90))
+    canvas = Image.alpha_composite(canvas, glow)
+
+    # Вставляем фото товара в скруглённую карточку
+    with Image.open(io.BytesIO(raw_img_bytes)) as prod:
+        p_rgb = prod.convert("RGB")
+        box_w = int(w * 0.72)
+        box_h = int(h * (0.44 if ratio == "9:16" else 0.50))
+        pscale = min(box_w / p_rgb.width, box_h / p_rgb.height)
+        nw, nh = max(1, int(p_rgb.width * pscale)), max(1, int(p_rgb.height * pscale))
+        p_res = p_rgb.resize((nw, nh), Image.Resampling.LANCZOS).convert("RGBA")
+
+        # Маска скруглённых углов
+        mask = Image.new("L", (nw, nh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, nw, nh], radius=38, fill=255)
+        p_res.putalpha(mask)
+
+        px = (w - nw) // 2
+        py = int(h * (0.24 if ratio == "9:16" else 0.20))
+
+        # Тонкая светящаяся рамка вокруг карточки товара
+        draw = ImageDraw.Draw(canvas)
+        draw.rounded_rectangle([px - 4, py - 4, px + nw + 4, py + nh + 4], radius=42, outline=(255, 255, 255, 110), width=4)
+        canvas.alpha_composite(p_res, (px, py))
+
+    draw = ImageDraw.Draw(canvas)
+
+    # Верхний заголовок
+    h_font = image_gen.load_font(62 if ratio == "9:16" else 56)
+    h_lines = image_gen._wrap_text_to_width(draw, headline.strip().upper() or "ХИТ СЕЗОНА", h_font, int(w * 0.86))[:2]
+    ty = int(h * (0.10 if ratio == "9:16" else 0.055))
+    for ln in h_lines:
+        bb = draw.textbbox((0, 0), ln, font=h_font)
+        lw = bb[2] - bb[0]
+        draw.text(((w - lw) // 2, ty), ln, font=h_font, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(0, 0, 0, 180))
+        ty += (bb[3] - bb[1]) + 14
+
+    # Неоновый бейдж скидки (правый верх карточки товара)
+    if badge_text.strip():
+        b_font = image_gen.load_font(44)
+        bt = badge_text.strip()[:12]
+        bb = draw.textbbox((0, 0), bt, font=b_font)
+        bw, bh = (bb[2] - bb[0]) + 46, (bb[3] - bb[1]) + 28
+        bx = min(w - bw - 36, px + nw - bw // 2)
+        by = max(ty + 10, py - bh // 3)
+        bc = st["badge"]
+        draw.rounded_rectangle([bx, by, bx + bw, by + bh], radius=24, fill=(bc[0], bc[1], bc[2], 245), outline=(255, 255, 255, 220), width=3)
+        draw.text((bx + 23, by + 11), bt, font=b_font, fill=(255, 255, 255, 255))
+
+    # Нижняя кнопка CTA
+    cta_y = int(h * (0.79 if ratio == "9:16" else 0.81))
+    cta_w = int(w * 0.78)
+    cta_h = 112
+    cta_x = (w - cta_w) // 2
+    c1 = st["cta1"]
+    draw.rounded_rectangle([cta_x, cta_y, cta_x + cta_w, cta_y + cta_h], radius=32, fill=(c1[0], c1[1], c1[2], 255), outline=(255, 255, 255, 190), width=3)
+    c_font = image_gen.load_font(42)
+    ct = cta_text.strip().upper()[:26] or "ПОДРОБНЕЕ →"
+    cbb = draw.textbbox((0, 0), ct, font=c_font)
+    cw, ch = cbb[2] - cbb[0], cbb[3] - cbb[1]
+    draw.text((cta_x + (cta_w - cw) // 2, cta_y + (cta_h - ch) // 2 - 4), ct, font=c_font, fill=(255, 255, 255, 255))
+
+    buf = io.BytesIO()
+    canvas.convert("RGB").save(buf, "JPEG", quality=94)
+    data = buf.getvalue()
+    return data, hashlib.md5(data).hexdigest()[:10]
+
+
+# 16. КАЛЬКУЛЯТОР A/B СТАТ-ЗНАЧИМОСТИ (Z-TEST)
+def calc_ab_significance(clicks_a: int, leads_a: int, clicks_b: int, leads_b: int) -> dict:
+    import math
+
+    ca, la = max(1, int(clicks_a)), max(0, min(int(leads_a), int(clicks_a)))
+    cb, lb = max(1, int(clicks_b)), max(0, min(int(leads_b), int(clicks_b)))
+    pa, pb = la / ca, lb / cb
+    p_pool = (la + lb) / (ca + cb)
+    se = math.sqrt(max(1e-12, p_pool * (1.0 - p_pool) * (1.0 / ca + 1.0 / cb)))
+    z = (pb - pa) / se if se > 0 else 0.0
+    # Двусторонний p-value через math.erfc
+    p_val = math.erfc(abs(z) / math.sqrt(2.0))
+    conf = (1.0 - p_val) * 100.0
+    lift = ((pb - pa) / pa * 100.0) if pa > 0 else (100.0 if pb > 0 else 0.0)
+    leader = "B" if pb > pa else ("A" if pa > pb else "TIE")
+
+    # Сколько кликов нужно на каждый вариант при текущем эффекте для 95% уверенности (power 80%)
+    diff = abs(pb - pa)
+    if diff > 0.001:
+        need_per_var = int(math.ceil(((1.96 + 0.84) ** 2) * (pa * (1 - pa) + pb * (1 - pb)) / (diff ** 2)))
+        more_needed = max(0, need_per_var - min(ca, cb))
+    else:
+        more_needed = 500
+
+    if conf >= 95.0:
+        verdict = f"🟢 ПОБЕДИТЕЛЬ ПОДТВЕРЖДЁН ({conf:.1f}%): лей трафик на Крео {leader}!"
+        status = "confirmed"
+    elif conf >= 80.0:
+        verdict = f"🟡 Крео {leader} лидирует ({conf:.1f}%), но для 95% уверенности долей ещё ~{more_needed} кликов на вариант."
+        status = "leaning"
+    else:
+        verdict = f"🔴 Рано делать выводы ({conf:.1f}%) — разница статистически случайна. Нужно ещё ~{more_needed} кликов."
+        status = "inconclusive"
+
+    return {
+        "cr_a": round(pa * 100.0, 2),
+        "cr_b": round(pb * 100.0, 2),
+        "lift_pct": round(lift, 1),
+        "z_score": round(z, 3),
+        "p_value": round(p_val, 4),
+        "confidence_pct": round(conf, 1),
+        "leader": leader,
+        "more_clicks_needed": more_needed,
+        "status": status,
+        "verdict": verdict,
+    }
+
+
+# 17. ПЛАН МАСШТАБИРОВАНИЯ БЮДЖЕТА НА 14 ДНЕЙ
+def build_scaling_roadmap(
+    start_budget: float = 50.0,
+    target_budget: float = 1000.0,
+    step_pct: float = 25.0,
+    expected_roi: float = 35.0,
+    days: int = 14,
+) -> dict:
+    cur = max(5.0, float(start_budget))
+    tgt = max(cur, float(target_budget))
+    step = max(5.0, min(100.0, float(step_pct)))
+    roi = float(expected_roi)
+    days = max(5, min(30, int(days)))
+
+    schedule = []
+    tot_spend = 0.0
+    tot_profit = 0.0
+    for d in range(1, days + 1):
+        action = "Стабилизация (не трогаем ставку)"
+        if d == 1:
+            action = "Старт теста (CBO / 3 адсета)"
+        elif d % 2 == 1 and cur < tgt:
+            cur = min(tgt, round(cur * (1.0 + step / 100.0), 2))
+            action = f"⬆️ Скейл +{step:.0f}% (или дубль лучшего адсета)"
+        elif cur >= tgt:
+            action = "🔥 Целевой объём достигнут — держим + обновляем крео"
+
+        day_profit = round(cur * (roi / 100.0), 2)
+        tot_spend += cur
+        tot_profit += day_profit
+        schedule.append({
+            "day": d,
+            "budget": round(cur, 2),
+            "est_profit": day_profit,
+            "action": action,
+        })
+
+    return {
+        "schedule": schedule,
+        "total_spend": round(tot_spend, 2),
+        "total_profit": round(tot_profit, 2),
+        "final_daily_budget": round(cur, 2),
+        "stop_loss_rule": f"Если CPA растёт выше +20% от целевого или ROI падает ниже 10% за 24ч — откати бюджет на шаг назад и обнови 3 новых хука.",
+    }
+
+
+# 18. ВИДЕО-БРЕНДИРОВАНИЕ (ВЕРХНИЙ ХУК + НИЖНИЙ CTA-БАР + ВОТЕРМАРК)
+def stamp_video_cta_bar(
+    raw_mp4: bytes,
+    top_text: str = "🔥 СМОТРИ ДО КОНЦА",
+    bottom_text: str = "👇 СКИДКА -50% ПО ССЫЛКЕ",
+    brand_tag: str = "",
+) -> tuple[str, dict]:
+    """Вшивает продающие верхнюю/нижнюю плашки и бренд-тег прямо в видео через быстрый NumPy-блендинг."""
+    from moviepy.editor import VideoFileClip
+
+    tag = uuid.uuid4().hex[:8]
+    ip = temp_path(f"mb_bar_in_{tag}.mp4")
+    op = temp_path(f"mb_bar_out_{tag}.mp4")
+    clip = out_clip = None
+    try:
+        with open(ip, "wb") as f:
+            f.write(raw_mp4)
+        clip = VideoFileClip(ip)
+        w, h = clip.w, clip.h
+
+        # Рисуем 1 статичный RGBA-слой с плашками на весь кадр
+        ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+
+        if top_text.strip():
+            th = max(56, int(h * 0.085))
+            d.rectangle([0, 0, w, th], fill=(12, 16, 36, 215))
+            d.rectangle([0, th - 4, w, th], fill=(99, 102, 241, 255))
+            f1 = image_gen.load_font(max(20, int(w * 0.048)))
+            tt = top_text.strip().upper()[:42]
+            bb = d.textbbox((0, 0), tt, font=f1)
+            d.text(((w - (bb[2] - bb[0])) // 2, (th - (bb[3] - bb[1])) // 2 - 2), tt, font=f1, fill=(255, 232, 85, 255))
+
+        if bottom_text.strip():
+            bh = max(62, int(h * 0.095))
+            d.rectangle([0, h - bh, w, h], fill=(225, 29, 72, 230))
+            f2 = image_gen.load_font(max(20, int(w * 0.048)))
+            bt = bottom_text.strip().upper()[:42]
+            bb = d.textbbox((0, 0), bt, font=f2)
+            d.text(((w - (bb[2] - bb[0])) // 2, h - bh + (bh - (bb[3] - bb[1])) // 2 - 2), bt, font=f2, fill=(255, 255, 255, 255))
+
+        if brand_tag.strip():
+            f3 = image_gen.load_font(max(16, int(w * 0.032)))
+            d.text((18, int(h * 0.12)), brand_tag.strip()[:28], font=f3, fill=(255, 255, 255, 130))
+
+        ov_np = np.array(ov, dtype=np.float32)
+        alpha = ov_np[:, :, 3:4] / 255.0
+        fg_pre = ov_np[:, :, :3] * alpha
+        inv_alpha = 1.0 - alpha
+
+        def _blend(frame):
+            return np.clip(frame.astype(np.float32) * inv_alpha + fg_pre, 0, 255).astype(np.uint8)
+
+        out_clip = clip.fl_image(_blend)
+        out_clip.write_videofile(op, codec="libx264", audio_codec="aac", bitrate="2400k", preset="ultrafast", threads=4, logger=None)
+        md5 = image_gen.compute_file_md5(op)[:10]
+        return op, {"md5": md5, "duration": round(float(clip.duration), 1), "size_mb": round(os.path.getsize(op) / (1024 * 1024), 2)}
+    finally:
+        for c in (out_clip, clip):
+            if c and c is not clip:
+                try: c.close()
+                except Exception: pass
+        if clip:
+            try: clip.close()
+            except Exception: pass
+        safe_remove(ip)
+
+
+# 19. BRAND DNA (ЭКСТРАКТОР 5 HEX-ЦВЕТОВ И CSS-ГРАДИЕНТОВ ИЗ КРЕО)
+def extract_brand_dna(raw_img_bytes: bytes) -> dict:
+    """Вытаскивает 5 доминирующих HEX-цветов и готовые CSS-градиенты для преленда под креатив."""
+    with Image.open(io.BytesIO(raw_img_bytes)) as im:
+        small = im.convert("RGB").resize((120, 120), Image.Resampling.BILINEAR)
+        pixels = np.array(small, dtype=np.float32).reshape(-1, 3)
+
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 15, 1.0)
+    _, labels, centers = cv2.kmeans(pixels, 5, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+    counts = np.bincount(labels.flatten(), minlength=5)
+    order = np.argsort(-counts)
+    total = float(np.sum(counts))
+
+    palette = []
+    for idx in order:
+        r, g, b = [int(max(0, min(255, round(x)))) for x in centers[idx]]
+        hx = f"#{r:02X}{g:02X}{b:02X}"
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        palette.append({
+            "hex": hx,
+            "pct": round(counts[idx] / total * 100.0, 1),
+            "tone": "Светлый" if lum > 140 else "Тёмный",
+        })
+
+    c1, c2, c3 = palette[0]["hex"], palette[1]["hex"], palette[2]["hex"]
+    css_bg = f"background: linear-gradient(135deg, {c1}, {c2});"
+    css_btn = f"background: linear-gradient(90deg, {c2}, {c3});"
+    return {
+        "palette": palette,
+        "css_bg": css_bg,
+        "css_btn": css_btn,
+        "tip": f"Используй {c1} для фона преленда и {c2}/{c3} для кнопки CTA — визуальный стык крео и преленда поднимает CR на +15–25%!",
+    }
+
+
+# 20. PRE-LAUNCH ЧЕК-ЛИСТ ЗАПУСКА КАМПАНИИ
+PRELAUNCH_CHECKLISTS = {
+    "facebook": [
+        "Пиксель FB / CAPI установлен на преленд и проверен (событие Lead/Purchase стреляет)",
+        "В трекере (Keitaro/Binom) прописаны макросы {{campaign.id}}, {{adset.id}}, {{ad.id}}, {{placement}}",
+        "Все креативы проверены через Safe-Zone (текст не уходит под кнопки Reels/Stories)",
+        "Сделана уникализация MD5 + почищены метаданные файлов",
+        "Текст объявлений и преленд прогнаны через Policy Shield Pro (без триггеров бана)",
+        "Выставлен правильный часовой пояс ГЕО и проверен прайм-тайм залива",
+        "Бюджет на адсет ≥ 1.5–2× целевого CPA (чтобы алгоритм не задушился)",
+        "Выключены мусорные плейсменты (Audience Network) на этапе первичного теста",
+        "Проверена мобильная загрузка преленда (<2 сек, картинки сжаты в WebP)",
+        "Настроен стоп-лосс правило (автостоп адсета при спенде 1.5× CPA без лидов)",
+    ],
+    "tiktok": [
+        "TikTok Pixel / Events API прокинут и отстукивает тестовую конверсию",
+        "Длительность видео 9–15 сек, формат строго 9:16 (1080×1920), громкий чистый звук",
+        "Первые 3 секунды без пауз (прогнано через Авто-JumpCut) + яркий визуальный хук",
+        "В макросах ссылки стоят __CAMPAIGN_NAME__, __AID__, __CID__",
+        "Текст на видео не попадает в нижнюю зону описания и правую колонку лайков",
+        "Отключены авто-комментарии или заготовлены 5+ живых комментов на языке ГЕО",
+        "Проверена скорость преленда с 4G (в TikTok 99% трафика мобильный)",
+        "Заготовлена Матрица 3×3 (минимум 3 разных хука, т.к. TikTok быстро выгорает)",
+        "Бюджет группы не ниже минимального порога TikTok ($20–$50/день)",
+        "Проверено соответствие валюты и языка на крео и преленде",
+    ],
+    "google": [
+        "Конверсии Google Ads (gtag / GTM) настроены и проверены в Tag Assistant",
+        "Собраны минус-слова и безопасные ключи без запрещённых брендов",
+        "Домен чистый (проверен через Чекер домена PRO: SSL, DNS, редиректы)",
+        "На лендинге есть Privacy Policy, Terms и контакты (White Page комплаенс)",
+        "UTM-разметка с {campaignid}, {adgroupid}, {keyword}, {device} работает корректно",
+        "Скорость мобильной страницы (Speed Score) ≥ 80/100",
+        "Отключены лишние гео-настройки ('Присутствие', а не 'Интерес')",
+        "Подготовлены минимум 5 заголовков и 4 описания для адаптивных объявлений",
+        "Задан дневной лимит бюджета и потолок ставки CPC",
+        "Проверена работа формы заказа / перехода на оффер со смартфона",
+    ],
+    "telegram": [
+        "Канал/бот оформлен: аватар, описание, закреплённый пост с чётким оффером",
+        "Текст объявления ≤ 160 символов, без капслока, спам-эмодзи и запрещённых обещаний",
+        "Отдельная invite-ссылка или ?start=utm_... для точного трекинга каждого канала",
+        "Каналы-доноры проверены на накрутку (живой ER и просмотры за 24ч)",
+        "В воронке бота / канале первый экран сразу ведёт к целевому действию",
+        "Стартовая ставка CPM выставлена аккуратно (с шагом повышения +0.1–0.2 TON/€)",
+        "Настроена разбивка кампаний по тематикам каналов (1 тема = 1 кампания)",
+        "Проверено, что ссылка открывается мгновенно без редирект-цепочек",
+        "Подготовлены 3 разных текста-хука для A/B теста CTR",
+        "Зафиксирован плановый CPL/подписчик и порог отключения объявления",
+    ],
+}
+
+
+def get_prelaunch_checklist(source: str = "facebook") -> dict:
+    key = source.strip().lower()
+    if key not in PRELAUNCH_CHECKLISTS:
+        key = "facebook"
+    return {"source": key, "items": PRELAUNCH_CHECKLISTS[key]}
+
+
+# ==============================================================================
+# v8.0 «AUTOPILOT & SCALE» ENGINES
+# ==============================================================================
+
+
+# 21. ХУК-СПЛИТТЕР ВИДЕО 3×1 (1 ВИДЕО + 3 ХУКА -> ZIP ИЗ 3 УНИКАЛЬНЫХ MP4)
+def build_hook_splitter_zip(
+    raw_mp4: bytes,
+    hooks: list[str] | None = None,
+    hook_duration: float = 3.2,
+) -> tuple[str, dict]:
+    """Делает 3 сплит-тест видео из 1 исходника: разные яркие 0-3с хук-баннеры + уникальный MD5 каждого MP4 в 1 ZIP."""
+    from moviepy.editor import VideoFileClip
+
+    default_hooks = [
+        "🔥 СТОП! НЕ ЛИСТАЙ — СМОТРИ ЭТО",
+        "⚡ 97% ЛЮДЕЙ ДОПУСКАЮТ ЭТУ ОШИБКУ",
+        "💰 КАК СЭКОНОМИТЬ В 2 РАЗА УЖЕ СЕГОДНЯ",
+    ]
+    clean_hooks = [h.strip() for h in (hooks or []) if h and h.strip()][:3]
+    while len(clean_hooks) < 3:
+        clean_hooks.append(default_hooks[len(clean_hooks)])
+
+    palettes = [
+        ((239, 68, 68, 238), (255, 255, 255, 255)),   # Red punch
+        ((250, 204, 21, 242), (15, 23, 42, 255)),     # Yellow impact
+        ((99, 102, 241, 238), (255, 255, 255, 255)),  # Neon indigo
+    ]
+
+    tag = uuid.uuid4().hex[:8]
+    ip = temp_path(f"mb_hsplit_in_{tag}.mp4")
+    zp = temp_path(f"mb_hook_splitter_3x1_{tag}.zip")
+    out_files = []
+    manifest_rows = []
+    clip = None
+
+    try:
+        with open(ip, "wb") as f:
+            f.write(raw_mp4)
+        clip = VideoFileClip(ip)
+        w, h = clip.w, clip.h
+        dur = float(clip.duration or 5.0)
+        h_dur = min(max(1.5, float(hook_duration)), dur)
+
+        with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as zf:
+            for idx, hook_text in enumerate(clean_hooks, start=1):
+                bg_rgba, txt_rgba = palettes[(idx - 1) % len(palettes)]
+                # Рисуем RGBA-оверлей хука для первых ~3.2 сек
+                ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+                d = ImageDraw.Draw(ov)
+                font_sz = max(22, int(w * 0.056))
+                fnt = image_gen.load_font(font_sz)
+                lines = image_gen._wrap_text_to_width(d, hook_text.upper(), fnt, int(w * 0.84))[:3]
+                line_h = font_sz + 10
+                box_h = len(lines) * line_h + 36
+                box_w = int(w * 0.90)
+                bx = (w - box_w) // 2
+                by = int(h * 0.13)
+                d.rounded_rectangle(
+                    [bx, by, bx + box_w, by + box_h],
+                    radius=22,
+                    fill=bg_rgba,
+                    outline=(255, 255, 255, 230),
+                    width=3,
+                )
+                ty = by + 18
+                for ln in lines:
+                    bb = d.textbbox((0, 0), ln, font=fnt)
+                    lw = bb[2] - bb[0]
+                    d.text(((w - lw) // 2, ty), ln, font=fnt, fill=txt_rgba)
+                    ty += line_h
+
+                ov_np = np.array(ov, dtype=np.float32)
+                alpha = ov_np[:, :, 3:4] / 255.0
+                fg_pre = ov_np[:, :, :3] * alpha
+                inv_alpha = 1.0 - alpha
+                # Невидимый микро-сдвиг яркости (1-3 единицы) для уникального MD5
+                micro_bias = float(idx) * 0.7
+
+                def _make_fl(fg=fg_pre, inv=inv_alpha, bias=micro_bias, limit_t=h_dur):
+                    def _fl(get_frame, t):
+                        fr = get_frame(t).astype(np.float32)
+                        if t <= limit_t:
+                            fr = fr * inv + fg
+                        return np.clip(fr + bias, 0, 255).astype(np.uint8)
+                    return _fl
+
+                v_clip = clip.fl(_make_fl())
+                vp = temp_path(f"mb_hsplit_v{idx}_{tag}.mp4")
+                out_files.append(vp)
+                try:
+                    v_clip.write_videofile(
+                        vp,
+                        codec="libx264",
+                        audio_codec="aac",
+                        bitrate="2200k",
+                        preset="ultrafast",
+                        threads=4,
+                        logger=None,
+                    )
+                finally:
+                    try:
+                        v_clip.close()
+                    except Exception:
+                        pass
+
+                md5 = image_gen.compute_file_md5(vp)[:10]
+                arcname = f"hook_{idx}_{md5}.mp4"
+                zf.write(vp, arcname=arcname)
+                manifest_rows.append({"file": arcname, "hook": hook_text, "md5": md5})
+
+            manifest_txt = "MetaBreaker AI v8.0 — Hook Splitter 3x1\n" + "=" * 44 + "\n\n"
+            for i, m in enumerate(manifest_rows, 1):
+                manifest_txt += f"#{i} {m['file']} (MD5: {m['md5']})\n   Hook (0-{h_dur:.1f}s): {m['hook']}\n\n"
+            zf.writestr("hooks_manifest.txt", manifest_txt.encode("utf-8"))
+
+        return zp, {
+            "count": len(manifest_rows),
+            "duration": round(dur, 1),
+            "hook_duration": round(h_dur, 1),
+            "files": manifest_rows,
+            "size_mb": round(os.path.getsize(zp) / (1024 * 1024), 2),
+        }
+    finally:
+        if clip:
+            try:
+                clip.close()
+            except Exception:
+                pass
+        safe_remove(ip)
+        for p in out_files:
+            safe_remove(p)
+
+
+# 22. ГЕНЕРАТОР TELEGRAM ADS (10 ОБЪЯВЛЕНИЙ СТРОГО <=160 СИМВОЛОВ + КАНАЛЫ)
+def _trim_tg_ad(text: str, limit: int = 160) -> str:
+    t = re.sub(r"\s+", " ", str(text or "")).strip().strip('"«»')
+    if len(t) <= limit:
+        return t
+    cut = t[:limit].rsplit(" ", 1)[0].rstrip(",;:-—")
+    if not cut:
+        cut = t[: limit - 1]
+    return cut
+
+
+def generate_tg_ads_pack(topic_or_url: str, geo: str = "RU") -> dict:
+    """Генерирует 10 объявлений для Telegram Ads (строго <=160 символов) и список тематик/каналов для таргета."""
+    prompt = (
+        f"Оффер / Канал / Бот: {topic_or_url}\n"
+        f"ГЕО / Язык: {geo}\n\n"
+        f"Сгенерируй строго в формате JSON (без пояснений и markdown-обёртки) объект:\n"
+        f'{{\n'
+        f'  "ads": [\n'
+        f'    {{"angle": "Краткое название угла", "text": "Текст объявления строго до 155 символов, без капса, без спама, с чётким CTA"}}\n'
+        f'  ],\n'
+        f'  "channels": ["Тематика / тип каналов-доноров 1", "... ещё 7-9 штук"],\n'
+        f'  "cpm_tip": "Короткий совет по ставке CPM и сплит-тесту"\n'
+        f'}}\n'
+        f"Сделай ровно 10 разных сильных объявлений под модерацию Telegram Ads (строго <= 155 символов каждое, на языке ГЕО {geo})."
+    )
+    raw = ask_pollinations(prompt, max_tokens=1600, system_prompt=AI_PERSONAS["copywriter"][1])
+    data = {}
+    try:
+        m = re.search(r"\{.*\}", raw, re.S)
+        if m:
+            data = json.loads(m.group(0))
+    except Exception:
+        data = {}
+
+    ads_out = []
+    for item in (data.get("ads") or []):
+        if isinstance(item, dict):
+            txt = _trim_tg_ad(item.get("text", ""), 160)
+            ang = str(item.get("angle") or "Оффер")[:40]
+        else:
+            txt = _trim_tg_ad(str(item), 160)
+            ang = "Вариант"
+        if txt:
+            ads_out.append({"angle": ang, "text": txt, "chars": len(txt), "valid": len(txt) <= 160})
+
+    if not ads_out:
+        # Fallback парсинг построчно, если модель отдала не чистый JSON
+        for line in raw.splitlines():
+            clean = re.sub(r"^\s*[\d\.\)\-\*•]+\s*", "", line).strip()
+            if len(clean) >= 24:
+                t = _trim_tg_ad(clean, 160)
+                ads_out.append({"angle": "TG Ads", "text": t, "chars": len(t), "valid": True})
+            if len(ads_out) >= 10:
+                break
+
+    channels = [str(c).strip() for c in (data.get("channels") or []) if str(c).strip()][:10]
+    if not channels:
+        channels = [
+            f"Тематические каналы по нише «{topic_or_url[:30]}»",
+            "Авторские блоги и эксперты в смежной нише",
+            "Подборки скидок, сервисов и лайфхаков",
+            "Каналы конкурентов (прямой перехват аудитории)",
+            "Новостные и бизнес-дайджесты по ГЕО",
+        ]
+
+    return {
+        "topic": topic_or_url,
+        "geo": geo,
+        "ads": ads_out[:10],
+        "channels": channels,
+        "cpm_tip": str(data.get("cpm_tip") or "Запускай 3 объявления на 1 тематику с минимальной ставкой CPM и отключай всё с CTR ниже 0.6%."),
+    }
+
+
+# 23. ВИРАЛЬНАЯ PNG-КАРТОЧКА «ПОДЕЛИТЬСЯ РЕЗУЛЬТАТОМ» (1080x1080)
+def build_viral_flex_card(
+    title: str = "PROFIT REPORT",
+    metric_big: str = "+$1,420",
+    subtitle: str = "ROI +118% • ГЕО DE • MetaBreaker OS",
+    stats_lines: list[str] | None = None,
+    theme: str = "neon",
+) -> tuple[bytes, str]:
+    """Рисует сочную 1080×1080 виральную PNG-карточку результата для чатов/сторис с брендингом @MetaBreakerAI."""
+    w, h = 1080, 1080
+    themes = {
+        "neon": ((10, 14, 34), (26, 18, 66), (99, 102, 241), (34, 211, 238)),
+        "profit": ((6, 26, 20), (14, 52, 42), (16, 185, 129), (52, 211, 153)),
+        "fire": ((34, 10, 16), (68, 16, 28), (244, 63, 94), (251, 146, 60)),
+        "gold": ((26, 20, 8), (54, 40, 14), (245, 158, 11), (253, 224, 71)),
+    }
+    bg1, bg2, acc1, acc2 = themes.get((theme or "neon").lower(), themes["neon"])
+
+    # Плавный градиент фона через NumPy
+    yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
+    mix = np.clip(yy * 0.72 + xx * 0.28, 0.0, 1.0)[:, :, None]
+    c1 = np.array(bg1, dtype=np.float32)[None, None, :]
+    c2 = np.array(bg2, dtype=np.float32)[None, None, :]
+    arr = np.clip(c1 * (1.0 - mix) + c2 * mix, 0, 255).astype(np.uint8)
+    canvas = Image.fromarray(arr, mode="RGB").convert("RGBA")
+
+    # Два неоновых свечения на фоне
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([-120, -100, 560, 540], fill=(acc1[0], acc1[1], acc1[2], 125))
+    gd.ellipse([540, 520, 1200, 1180], fill=(acc2[0], acc2[1], acc2[2], 115))
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=110))
+    canvas = Image.alpha_composite(canvas, glow)
+
+    # Glass-карточка в центре
+    card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(card)
+    cd.rounded_rectangle([64, 64, w - 64, h - 64], radius=48, fill=(14, 18, 36, 185), outline=(255, 255, 255, 58), width=3)
+    # Акцентная верхняя полоска
+    cd.rounded_rectangle([120, 112, 420, 126], radius=7, fill=(acc2[0], acc2[1], acc2[2], 255))
+    canvas = Image.alpha_composite(canvas, card)
+
+    draw = ImageDraw.Draw(canvas)
+    f_badge = image_gen.load_font(34)
+    f_title = image_gen.load_font(54)
+    f_big = image_gen.load_font(148)
+    f_sub = image_gen.load_font(38)
+    f_stat = image_gen.load_font(34)
+    f_foot = image_gen.load_font(30)
+
+    draw.text((120, 146), "⚡ METABREAKER AI OS v8.0", font=f_badge, fill=(acc2[0], acc2[1], acc2[2], 255))
+
+    t_clean = (title or "PROFIT REPORT").strip().upper()[:32]
+    draw.text((120, 206), t_clean, font=f_title, fill=(248, 250, 252, 255))
+
+    # Главная цифра (подбираем размер, если длинная)
+    m_clean = (metric_big or "+100%").strip()[:16]
+    if len(m_clean) > 9:
+        f_big = image_gen.load_font(108)
+    elif len(m_clean) > 6:
+        f_big = image_gen.load_font(128)
+    draw.text((120, 315), m_clean, font=f_big, fill=(255, 255, 255, 255), stroke_width=4, stroke_fill=(acc1[0], acc1[1], acc1[2], 200))
+
+    # Подзаголовок
+    sub_lines = image_gen._wrap_text_to_width(draw, (subtitle or "").strip(), f_sub, w - 240)[:2]
+    sy = 505
+    for ln in sub_lines:
+        draw.text((120, sy), ln, font=f_sub, fill=(203, 213, 225, 255))
+        sy += 50
+
+    # Плашки метрик
+    stats = [s.strip() for s in (stats_lines or []) if s and s.strip()][:4]
+    if not stats:
+        stats = ["🎯 Оптимизация в 1 клик", "🛡️ Проверено MetaBreaker Auto-Guard", "🚀 Готово к масштабированию"]
+    py = 625
+    for st in stats:
+        draw.rounded_rectangle([120, py, w - 120, py + 66], radius=18, fill=(255, 255, 255, 22), outline=(acc2[0], acc2[1], acc2[2], 95), width=2)
+        draw.text((148, py + 15), st[:48], font=f_stat, fill=(241, 245, 249, 255))
+        py += 82
+
+    # Нижний виральный футер
+    draw.line([(120, h - 148), (w - 120, h - 148)], fill=(255, 255, 255, 42), width=2)
+    draw.text((120, h - 126), "Сделано в @MetaBreakerAI", font=f_foot, fill=(acc2[0], acc2[1], acc2[2], 255))
+    date_lbl = datetime.now().strftime("%d.%m.%Y")
+    dbb = draw.textbbox((0, 0), date_lbl, font=f_foot)
+    draw.text((w - 120 - (dbb[2] - dbb[0]), h - 126), date_lbl, font=f_foot, fill=(148, 163, 184, 255))
+
+    buf = io.BytesIO()
+    canvas.convert("RGB").save(buf, "PNG", optimize=True)
+    raw = buf.getvalue()
+    return raw, hashlib.md5(raw).hexdigest()[:10]
