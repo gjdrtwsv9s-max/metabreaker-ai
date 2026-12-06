@@ -367,8 +367,12 @@ def _register_user_with_referral(user_id: int, username: str | None, first_name:
 
 
 def _get_live_webapp_url() -> str:
-    """Читает актуальный HTTPS WEBAPP_URL из .env (чтобы подхватывалось без перезапуска бота)."""
+    """Читает актуальный HTTPS WEBAPP_URL (сначала облачный Render/HF env, затем .env)."""
     from config import BASE_DIR, WEBAPP_URL
+    for env_key in ("RENDER_EXTERNAL_URL", "WEBAPP_URL"):
+        v = (os.getenv(env_key) or "").strip().rstrip("/")
+        if v.startswith("https://") and "serveo" not in v and "lhr.life" not in v:
+            return v
     env_p = BASE_DIR / ".env"
     if env_p.exists():
         for line in env_p.read_text(encoding="utf-8").splitlines():

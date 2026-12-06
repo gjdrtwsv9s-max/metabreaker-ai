@@ -151,15 +151,36 @@ def _sync_telegram_webapp_url(url: str):
 
 
 def _background_maintenance(public_url: str, stop_ev: threading.Event):
-    # Каждые 10 минут — бэкап БД + self-ping /health
+    """
+    Держит Render Free тёплым 24/7: каждые 5 минут шлёт внешний HTTPS-пинг
+    через публичный edge-роутер (https://<app>.onrender.com/health?_ka=...),
+    а каждые 10 минут делает безопасный бэкап SQLite БД в приватный HF Dataset.
+    """
     counter = 0
+    # Первый контрольный пинг через 45 секунд после старта
+    if not stop_ev.wait(45) and public_url:
+        try:
+            req = urllib.request.Request(
+                f"{public_url}/health?_ka={int(time.time())}",
+                headers={"User-Agent": "MetaBreakerKeepAlive/10.0"},
+            )
+            with urllib.request.urlopen(req, timeout=12) as r:
+                _log(f"💓 Keep-Alive стартовый пинг {public_url}/health -> HTTP {r.status}")
+        except Exception as e:
+            _log(f"⚠️ Keep-Alive стартовый пинг: {e}")
+
     while not stop_ev.wait(60):
         counter += 1
-        if public_url and counter % 15 == 0:
+        if public_url and counter % 5 == 0:
             try:
-                urllib.request.urlopen(f"{public_url}/health", timeout=8).read()
-            except Exception:
-                pass
+                req = urllib.request.Request(
+                    f"{public_url}/health?_ka={int(time.time())}",
+                    headers={"User-Agent": "MetaBreakerKeepAlive/10.0"},
+                )
+                with urllib.request.urlopen(req, timeout=12) as r:
+                    _log(f"💓 Keep-Alive ping ({counter}m) -> HTTP {r.status}")
+            except Exception as e:
+                _log(f"⚠️ Keep-Alive ping warn: {e}")
         if counter % 10 == 0:
             _backup_db_to_hf()
 
