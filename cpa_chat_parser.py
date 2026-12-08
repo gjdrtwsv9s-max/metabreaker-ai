@@ -263,12 +263,13 @@ class ParsedChat:
     members: int
     online: int
     online_pct: float
-    chat_kind: str        # "🔥 ФЛУД / ОБЩЕНИЕ" | "💬 ТЕМАТИЧЕСКИЙ ЧАТ" | "🛒 БИРЖА / ВАКАНСИИ"
+    chat_kind: str        # "🔥 ФЛУД / ОБЩЕНИЕ" | "💬 ТЕМАТИЧЕСКИЙ ЧАТ" | "📢 CPA КАНАЛ" | "🛒 БИРЖА / ВАКАНСИИ"
     is_flood: bool
     is_market: bool
     vertical: str
     relevance_score: int
     source: str
+    entity_type: str = "chat"  # "chat" | "channel"
     extracted_links: list[str] = field(default_factory=list)
 
 
@@ -346,19 +347,26 @@ def _crawl_channel_feed_handles(client: httpx.Client, channel_handle: str) -> li
         return []
 
 
-def _classify_chat(username: str, title: str, desc: str, members: int, online: int, custom_keywords: list[str]) -> tuple[int, str, bool, bool, str]:
+def _classify_chat(
+    username: str,
+    title: str,
+    desc: str,
+    members: int,
+    online: int,
+    custom_keywords: list[str],
+    entity_type: str = "chat",
+) -> tuple[int, str, bool, bool, str]:
     blob = f"{username} {title} {desc}".lower()
     td_blob = f"{title} {desc}".lower()
 
-    # Стоп-слова для отсечения ложных чатов (например ПАО ОАК по "uac")
+    # Стоп-слова для отсечения ложных совпадений (например ПАО ОАК по "uac")
     if any(sp in blob for sp in NON_CPA_STOP_PHRASES):
-        return 0, "💬 ТЕМАТИЧЕСКИЙ ЧАТ", False, False, "🌐 Общий CPA / Арбитраж"
+        return 0, "📢 CPA КАНАЛ" if entity_type == "channel" else "💬 ТЕМАТИЧЕСКИЙ ЧАТ", False, False, "🌐 Общий CPA / Арбитраж"
 
     # 1. Релевантность CPA / MediaBuying
     score = 0
     matched_cpa = 0
     for kw in CPA_KEYWORDS_STRONG:
-        # Короткие 2-3 буквенные ключи требуем в title/desc или с границами слова
         if len(kw) <= 3:
             if re.search(rf"(?<![a-zа-я0-9]){re.escape(kw)}(?![a-zа-я0-9])", td_blob):
                 matched_cpa += 1
@@ -373,36 +381,46 @@ def _classify_chat(username: str, title: str, desc: str, members: int, online: i
             score += 22
             matched_cpa += 1
 
-    # 2. Флуд / Общение vs Биржа / Вакансии
+    # 2. Флуд / Общение / Контентный канал vs Биржа / Вакансии
     flood_hits = sum(1 for kw in FLOOD_KEYWORDS if kw in blob)
     market_hits = sum(1 for kw in MARKET_SPAM_KEYWORDS if kw in blob)
 
-    # Признак именно флуда / комьюнити-общения
     is_market = market_hits >= 2 or (
         market_hits >= 1 and any(w in title.lower() for w in ("биржа", "маркет", "market", "ваканс", "работ", "jobs", "услуги", "shop", "купить", "продаж", "гарант", "барахолк"))
     )
-    is_flood = (not is_market) and (flood_hits >= 1 or online >= 5)
 
-    if is_flood:
-        score += 15 + min(15, flood_hits * 5)
-    if is_market:
-        score -= 12
-
-    # Бонус за живую активность
-    online_pct = (online / members * 100.0) if members > 0 else 0.0
-    if online >= 20:
-        score += 10
-    if online_pct >= 5.0:
-        score += 8
-    if members >= 500:
-        score += 6
-
-    if is_market:
-        chat_kind = "🛒 БИРЖА / ВАКАНСИИ"
-    elif flood_hits >= 1 or "флуд" in blob or "chat" in username.lower() or "чат" in title.lower():
-        chat_kind = "🔥 ФЛУД / ОБЩЕНИЕ"
+    if entity_type == "channel":
+        is_flood = False
+        if not is_market:
+            score += 14
+        if is_market:
+            score -= 12
+        if members >= 500:
+            score += 6
+        if members >= 2000:
+            score += 10
+        if members >= 10000:
+            score += 10
+        chat_kind = "🛒 КАНАЛ-БИРЖА" if is_market else "📢 CPA КАНАЛ"
     else:
-        chat_kind = "💬 ТЕМАТИЧЕСКИЙ ЧАТ"
+        is_flood = (not is_market) and (flood_hits >= 1 or online >= 5)
+        if is_flood:
+            score += 15 + min(15, flood_hits * 5)
+        if is_market:
+            score -= 12
+        online_pct = (online / members * 100.0) if members > 0 else 0.0
+        if online >= 20:
+            score += 10
+        if online_pct >= 5.0:
+            score += 8
+        if members >= 500:
+            score += 6
+        if is_market:
+            chat_kind = "🛒 БИРЖА / ВАКАНСИИ"
+        elif flood_hits >= 1 or "флуд" in blob or "chat" in username.lower() or "чат" in title.lower():
+            chat_kind = "🔥 ФЛУД / ОБЩЕНИЕ"
+        else:
+            chat_kind = "💬 ТЕМАТИЧЕСКИЙ ЧАТ"
 
     # Вертикаль
     vertical = "🌐 Общий CPA / Арбитраж"
@@ -413,14 +431,13 @@ def _classify_chat(username: str, title: str, desc: str, members: int, online: i
             best_vhits = vh
             vertical = v_name
 
-    # Если совсем нет ни одного CPA/MediaBuying/пользовательского ключа — обнуляем релевантность
     if matched_cpa == 0:
         score = 0
 
     return max(0, min(100, score)), chat_kind, is_flood, is_market, vertical
 
 
-CACHE_PATH = temp_path("cpa_chats_live_cache.json")
+CACHE_PATH = temp_path("cpa_entities_live_cache_v2.json")
 CACHE_TTL_SEC = 12 * 3600  # 12 часов
 
 
@@ -493,19 +510,27 @@ def verify_tme_chat(
     extra_txt = _clean_html(m_extra.group(1)) if m_extra else ""
 
     # У людей нет 'members' и нет 'subscribers' (там только '@username' или пусто)
-    # У каналов написано 'subscribers'
-    # У ЧАТОВ / ГРУПП Telegram ВСЕГДА пишет 'members' (или '1 member')!
+    # У ЧАТОВ / ГРУПП Telegram пишет 'members' (+ опционально 'online')
+    # У КАНАЛОВ Telegram пишет 'subscribers'
     m_mem = re.search(r"([\d\s]+)\s+members?\b", extra_txt, re.I)
-    if not m_mem:
+    m_sub = re.search(r"([\d\s]+)\s+subscribers?\b", extra_txt, re.I) if not m_mem else None
+    if not m_mem and not m_sub:
         return "non_chat", None, extra_links
 
-    members = int(re.sub(r"\D", "", m_mem.group(1)) or "0")
-    m_onl = re.search(r"([\d\s]+)\s+online\b", extra_txt, re.I)
-    online = int(re.sub(r"\D", "", m_onl.group(1)) or "0") if m_onl else 0
-    online_pct = round((online / members * 100.0), 1) if members > 0 else 0.0
+    if m_mem:
+        entity_type = "chat"
+        members = int(re.sub(r"\D", "", m_mem.group(1)) or "0")
+        m_onl = re.search(r"([\d\s]+)\s+online\b", extra_txt, re.I)
+        online = int(re.sub(r"\D", "", m_onl.group(1)) or "0") if m_onl else 0
+        online_pct = round((online / members * 100.0), 1) if members > 0 else 0.0
+    else:
+        entity_type = "channel"
+        members = int(re.sub(r"\D", "", m_sub.group(1)) or "0")
+        online = 0
+        online_pct = 0.0
 
     score, chat_kind, is_flood, is_market, vertical = _classify_chat(
-        username, title, desc, members, online, custom_keywords
+        username, title, desc, members, online, custom_keywords, entity_type=entity_type
     )
 
     chat = ParsedChat(
@@ -522,9 +547,10 @@ def verify_tme_chat(
         vertical=vertical,
         relevance_score=score,
         source=source,
+        entity_type=entity_type,
         extracted_links=extra_links,
     )
-    return "chat", chat, extra_links
+    return entity_type, chat, extra_links
 
 
 def parse_cpa_flood_chats(
@@ -541,40 +567,54 @@ def parse_cpa_flood_chats(
     stop_event: threading.Event | None = None,
     export_dir: str | None = None,
     only_custom_handles: bool = False,
+    entity_filter: str = "both",
 ) -> dict:
     """
-    Полный цикл парсинга живых Telegram флуд-чатов по CPA и MediaBuying.
+    Полный цикл парсинга живых Telegram флуд-чатов и каналов по CPA и MediaBuying.
 
     Параметры:
+      - entity_filter: 'both' (Чаты + Каналы) | 'chats' (Только чаты) | 'channels' (Только каналы)
       - query: дополнительные ключевые слова (через запятую или пробел, опционально)
       - category: 'all' | 'flood' | 'fb' | 'nutra' | 'gambling' | 'google_tt' | 'global'
-      - only_flood: если True — отсекает биржи/вакансии/барахолки, оставляет именно флуд и общение
-      - min_members: минимум участников в чате
-      - min_online: минимум онлайн-участников прямо сейчас
-      - max_results: лимит чатов в выдаче
-      - snowball_depth: 1 = добирать чаты из описаний найденных чатов и CPA-каналов (0 = без Snowball)
-      - custom_handles: свой список @username / ссылок t.me/... для live-проверки «только чаты»
-      - only_custom_handles: если True — проверять ТОЛЬКО переданный custom_handles (без сидов и Lyzem)
+      - only_flood: если True — отсекает биржи/вакансии/барахолки
+      - min_members: минимум участников / подписчиков
+      - min_online: минимум онлайн-участников (применяется к чатам)
+      - max_results: лимит результатов в выдаче
+      - snowball_depth: 1..2 = добирать соседние чаты и каналы из описаний
+      - custom_handles: свой список @username / ссылок t.me/... для live-проверки
+      - only_custom_handles: если True — проверять ТОЛЬКО переданный custom_handles
       - force_refresh: игнорировать локальный 12ч кэш и обновить всё live через t.me
-      - stop_event: threading.Event для мягкой остановки парсинга
-      - export_dir: папка для сохранения CSV/TXT/JSON (по умолчанию temp_path)
     """
     t0 = time.time()
     cat = (category or "all").strip().lower()
     if cat not in CATEGORY_QUERIES:
         cat = "all"
+    ef = (entity_filter or "both").strip().lower()
+    if ef not in ("both", "chats", "channels"):
+        ef = "both"
 
     custom_kws = [w.strip() for w in re.split(r"[,;\n]+", query or "") if w.strip()]
     search_queries: list[str] = []
     if custom_kws:
         for kw in custom_kws[:6]:
-            search_queries.append(f"{kw} чат")
-            if "cpa" not in kw.lower() and "арбитраж" not in kw.lower() and "chat" not in kw.lower():
+            if ef in ("both", "chats"):
+                search_queries.append(f"{kw} чат")
+            if ef in ("both", "channels"):
                 search_queries.append(f"{kw} арбитраж")
+            if "cpa" not in kw.lower() and "арбитраж" not in kw.lower() and "chat" not in kw.lower():
+                search_queries.append(f"{kw} cpa")
             else:
                 search_queries.append(kw)
     else:
-        search_queries.extend(CATEGORY_QUERIES.get(cat, CATEGORY_QUERIES["all"]))
+        base_qs = list(CATEGORY_QUERIES.get(cat, CATEGORY_QUERIES["all"]))
+        if ef == "channels":
+            search_queries.extend([q.replace(" чат", " канал").replace(" chat", " channel") for q in base_qs])
+            search_queries.extend(["арбитраж трафика", "cpa маркетинг", "mediabuying"])
+        elif ef == "both":
+            search_queries.extend(base_qs)
+            search_queries.extend(["арбитраж трафика", "cpa арбитраж"])
+        else:
+            search_queries.extend(base_qs)
 
     uniq_queries = list(dict.fromkeys(search_queries))
     candidates: dict[str, str] = {}  # handle -> source
@@ -633,7 +673,7 @@ def parse_cpa_flood_chats(
                         candidates[h] = f"feed:@{media_ch}"
 
         if progress_cb:
-            progress_cb(f"⚡ Найдено {len(candidates)} кандидатов. Проверяю live через t.me (отсеиваю людей, каналы и ботов)...")
+            progress_cb(f"⚡ Найдено {len(candidates)} кандидатов. Проверяю live через t.me (отсеиваю людей и ботов)...")
 
         # 3. Многопоточная LIVE-верификация кандидатов (умеренные 4 потока под VPN/прокси!)
         verified_chats: dict[str, ParsedChat] = {}
@@ -643,8 +683,9 @@ def parse_cpa_flood_chats(
         net_errors = 0
 
         def _chat_from_cache_entry(h: str, entry: dict, src: str) -> ParsedChat:
+            etype = entry.get("kind") if entry.get("kind") in ("chat", "channel") else "chat"
             score, chat_kind, is_flood, is_market, vertical = _classify_chat(
-                h, entry["title"], entry.get("description", ""), entry["members"], entry["online"], custom_kws
+                h, entry["title"], entry.get("description", ""), entry["members"], entry["online"], custom_kws, entity_type=etype
             )
             if only_custom_handles and score == 0:
                 score = 50
@@ -662,6 +703,7 @@ def parse_cpa_flood_chats(
                 vertical=vertical,
                 relevance_score=score,
                 source=entry.get("source", src),
+                entity_type=etype,
                 extracted_links=entry.get("extracted_links", []),
             )
 
@@ -676,7 +718,7 @@ def parse_cpa_flood_chats(
                 c_ent = None if force_refresh else cache.get(h)
                 if c_ent and (now_ts - c_ent.get("ts", 0)) < CACHE_TTL_SEC:
                     checked_handles.add(h)
-                    if c_ent.get("kind") == "chat":
+                    if c_ent.get("kind") in ("chat", "channel"):
                         ch = _chat_from_cache_entry(h, c_ent, src)
                         verified_chats[h] = ch
                         if ch.relevance_score >= 12:
@@ -685,10 +727,6 @@ def parse_cpa_flood_chats(
                                     snowball_queue[el] = f"snowball:@{h}"
                     else:
                         rejected_non_chats += 1
-                        for el in c_ent.get("extracted_links", []):
-                            if el not in checked_handles and el not in snowball_queue:
-                                if any(k in el for k in ("chat", "cpa", "arb", "fb", "nutra", "gambl", "traf", "flood", "buy", "aff", "med")):
-                                    snowball_queue[el] = f"from_channel:@{h}"
                 else:
                     to_fetch[h] = src
 
@@ -714,12 +752,12 @@ def parse_cpa_flood_chats(
                     except Exception:
                         net_errors += 1
                         continue
-                    if status == "chat" and chat is not None:
+                    if status in ("chat", "channel") and chat is not None:
                         if only_custom_handles and chat.relevance_score == 0:
                             chat.relevance_score = 50
                         verified_chats[h] = chat
                         cache[h] = {
-                            "kind": "chat",
+                            "kind": status,
                             "ts": now_ts,
                             "title": chat.title,
                             "description": chat.description,
@@ -731,7 +769,7 @@ def parse_cpa_flood_chats(
                         }
                         cache_dirty = True
                         if progress_cb and done_cnt % 10 == 0:
-                            progress_cb(f"⚡ Проверено {done_cnt}/{total_batch} | Найдено живых чатов: {len(verified_chats)}")
+                            progress_cb(f"⚡ Проверено {done_cnt}/{total_batch} | Найдено чатов и каналов: {len(verified_chats)}")
                         if chat.relevance_score >= 12:
                             for el in extra_links:
                                 if el not in checked_handles and el not in snowball_queue:
@@ -740,19 +778,15 @@ def parse_cpa_flood_chats(
                         rejected_non_chats += 1
                         cache[h] = {"kind": "non_chat", "ts": now_ts, "extracted_links": extra_links}
                         cache_dirty = True
-                        for el in extra_links:
-                            if el not in checked_handles and el not in snowball_queue:
-                                if any(k in el for k in ("chat", "cpa", "arb", "fb", "nutra", "gambl", "traf", "flood", "buy", "aff", "med")):
-                                    snowball_queue[el] = f"from_channel:@{h}"
                     else:
                         net_errors += 1
                         old_ent = cache.get(h)
-                        if old_ent and old_ent.get("kind") == "chat":
+                        if old_ent and old_ent.get("kind") in ("chat", "channel"):
                             verified_chats[h] = _chat_from_cache_entry(h, old_ent, src)
 
         _verify_batch(candidates)
 
-        # 4. Snowball-проход (проверяем ссылки на флуд-чаты, найденные в описаниях CPA-каналов и чатов!)
+        # 4. Snowball-проход (добираем чаты и каналы из описаний!)
         depth = max(0, min(2, int(snowball_depth)))
         for d_step in range(depth):
             if not snowball_queue or (stop_event and stop_event.is_set()):
@@ -760,7 +794,7 @@ def parse_cpa_flood_chats(
             sb_items = dict(list(snowball_queue.items())[:60])
             snowball_queue.clear()
             if progress_cb:
-                progress_cb(f"🕸️ Snowball #{d_step + 1}: проверяю ещё {len(sb_items)} чатов из описаний CPA-каналов...")
+                progress_cb(f"🕸️ Snowball #{d_step + 1}: проверяю ещё {len(sb_items)} целей из описаний CPA-чатов и каналов...")
             _verify_batch(sb_items)
 
     if cache_dirty:
@@ -769,11 +803,16 @@ def parse_cpa_flood_chats(
     # 5. Фильтрация и ранжирование
     filtered: list[ParsedChat] = []
     for ch in verified_chats.values():
+        if ef == "chats" and ch.entity_type != "chat":
+            continue
+        if ef == "channels" and ch.entity_type != "channel":
+            continue
         if not only_custom_handles and ch.relevance_score <= 0:
             continue
         if ch.members < max(0, int(min_members)):
             continue
-        if ch.online < max(0, int(min_online)):
+        # Фильтр min_online применяем только к чатам (у каналов Telegram не показывает онлайн)
+        if ch.entity_type == "chat" and ch.online < max(0, int(min_online)):
             continue
         if only_flood and ch.is_market:
             continue
@@ -789,44 +828,52 @@ def parse_cpa_flood_chats(
 
     filtered.sort(
         key=lambda c: (
-            1 if c.is_flood else 0,
             c.relevance_score,
+            1 if c.is_flood else 0,
             c.online,
             c.members,
         ),
         reverse=True,
     )
     top_chats = filtered[: max(1, int(max_results))]
+    chats_cnt = sum(1 for c in top_chats if c.entity_type == "chat")
+    channels_cnt = sum(1 for c in top_chats if c.entity_type == "channel")
 
     # 6. Генерируем файлы экспорта (CSV, TXT, JSON)
     if export_dir:
         os.makedirs(export_dir, exist_ok=True)
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        tag = cat if not only_custom_handles else "custom"
-        csv_path = os.path.join(export_dir, f"CPA_Chats_{tag}_{stamp}.csv")
-        txt_path = os.path.join(export_dir, f"CPA_Chats_{tag}_{stamp}.txt")
-        json_path = os.path.join(export_dir, f"CPA_Chats_{tag}_{stamp}.json")
+        tag = f"{ef}_{cat}" if not only_custom_handles else f"{ef}_custom"
+        csv_path = os.path.join(export_dir, f"CPA_{tag}_{stamp}.csv")
+        txt_path = os.path.join(export_dir, f"CPA_{tag}_{stamp}.txt")
+        json_path = os.path.join(export_dir, f"CPA_{tag}_{stamp}.json")
     else:
         run_id = uuid.uuid4().hex[:8]
-        csv_path = temp_path(f"MetaBreaker_CPA_Chats_{run_id}.csv")
-        txt_path = temp_path(f"MetaBreaker_CPA_Chats_{run_id}.txt")
-        json_path = temp_path(f"MetaBreaker_CPA_Chats_{run_id}.json")
+        csv_path = temp_path(f"MetaBreaker_CPA_{ef}_{run_id}.csv")
+        txt_path = temp_path(f"MetaBreaker_CPA_{ef}_{run_id}.txt")
+        json_path = temp_path(f"MetaBreaker_CPA_{ef}_{run_id}.json")
 
     with open(csv_path, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow([
-            "Username", "Ссылка", "Название чата", "Тип", "Вертикаль",
-            "Участников", "Онлайн", "% Онлайна", "Релевантность", "Источник", "Описание"
+            "Формат", "Username", "Ссылка", "Название", "Тип", "Вертикаль",
+            "Участников / Подписчиков", "Онлайн", "% Онлайна", "Релевантность", "Источник", "Описание"
         ])
         for c in top_chats:
+            fmt_lbl = "📢 КАНАЛ" if c.entity_type == "channel" else "💬 ЧАТ"
             w.writerow([
-                c.username, c.url, c.title, c.chat_kind, c.vertical,
-                c.members, c.online, f"{c.online_pct}%", c.relevance_score, c.source, c.description
+                fmt_lbl, c.username, c.url, c.title, c.chat_kind, c.vertical,
+                c.members, c.online if c.entity_type == "chat" else "—",
+                f"{c.online_pct}%" if c.entity_type == "chat" else "—",
+                c.relevance_score, c.source, c.description
             ])
 
     with open(txt_path, "w", encoding="utf-8") as f:
         for c in top_chats:
-            f.write(f"{c.url}  # {c.title} | {c.members} уч., {c.online} онлайн | {c.chat_kind} | {c.vertical}\n")
+            if c.entity_type == "channel":
+                f.write(f"{c.url}  # [КАНАЛ] {c.title} | {c.members} подп. | {c.vertical}\n")
+            else:
+                f.write(f"{c.url}  # [ЧАТ] {c.title} | {c.members} уч., {c.online} онлайн | {c.chat_kind} | {c.vertical}\n")
 
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump([asdict(c) for c in top_chats], f, ensure_ascii=False, indent=2)
@@ -839,6 +886,9 @@ def parse_cpa_flood_chats(
         "rejected_non_chats": rejected_non_chats,
         "verified_all_chats": len(verified_chats),
         "found_count": len(top_chats),
+        "chats_count": chats_cnt,
+        "channels_count": channels_cnt,
+        "entity_filter": ef,
         "only_flood": only_flood,
         "category": cat,
         "query": query,
@@ -850,35 +900,44 @@ def parse_cpa_flood_chats(
 
 
 def format_chats_telegram_html(result: dict, limit: int = 25) -> str:
-    """Красивый HTML-отчёт для отправки в Telegram."""
+    """Красивый HTML-отчёт для отправки в Telegram (чаты + каналы)."""
     chats = result.get("chats", [])
+    ch_cnt = result.get("chats_count", sum(1 for c in chats if c.get("entity_type") != "channel"))
+    cn_cnt = result.get("channels_count", sum(1 for c in chats if c.get("entity_type") == "channel"))
     header = (
-        f"💬 <b>ПАРСЕР CPA &amp; MEDIABUYING ФЛУД-ЧАТОВ</b>\n"
-        f"⚡ Найдено живых чатов: <b>{result.get('found_count', 0)}</b> "
-        f"(проверено {result.get('checked_total', 0)} целей за {result.get('elapsed_sec', 0)}с)\n"
-        f"🛡 Отсеяно людей / каналов / ботов: <b>{result.get('rejected_non_chats', 0)}</b>\n\n"
+        f"💬📢 <b>ПАРСЕР CPA &amp; MEDIABUYING ЧАТОВ И КАНАЛОВ</b>\n"
+        f"⚡ Найдено всего: <b>{result.get('found_count', 0)}</b> "
+        f"(💬 чатов: <b>{ch_cnt}</b> • 📢 каналов: <b>{cn_cnt}</b>)\n"
+        f"🛡 Проверено {result.get('checked_total', 0)} целей за {result.get('elapsed_sec', 0)}с • Отсеяно людей/ботов: <b>{result.get('rejected_non_chats', 0)}</b>\n\n"
     )
     if not chats:
-        return header + "😔 По заданным фильтрам чаты не нашлись. Попробуй ослабить фильтр по участникам или сменить ключевые слова."
+        return header + "😔 По заданным фильтрам ничего не нашлось. Попробуй ослабить фильтр по участникам или сменить ключевые слова."
 
     lines = [header]
     for i, c in enumerate(chats[:limit], 1):
         t = html_lib.escape(c["title"][:48])
         u = c["username"]
         url = c["url"]
-        lines.append(
-            f"{i}. <a href=\"{url}\"><b>{t}</b></a> ({u})\n"
-            f"   👥 <b>{c['members']:,}</b> | 🟢 <b>{c['online']}</b> онлайн ({c['online_pct']}%) • {c['chat_kind']} • {c['vertical']}"
-        )
+        if c.get("entity_type") == "channel":
+            lines.append(
+                f"{i}. 📢 <a href=\"{url}\"><b>{t}</b></a> ({u})\n"
+                f"   📣 <b>{c['members']:,}</b> подп. • {c['chat_kind']} • {c['vertical']}"
+            )
+        else:
+            lines.append(
+                f"{i}. 💬 <a href=\"{url}\"><b>{t}</b></a> ({u})\n"
+                f"   👥 <b>{c['members']:,}</b> | 🟢 <b>{c['online']}</b> онлайн ({c['online_pct']}%) • {c['chat_kind']} • {c['vertical']}"
+            )
     if len(chats) > limit:
-        lines.append(f"\n…и ещё <b>{len(chats) - limit}</b> чатов в прикреплённых файлах CSV / TXT!")
+        lines.append(f"\n…и ещё <b>{len(chats) - limit}</b> позиций в прикреплённых файлах CSV / TXT!")
     return "\n".join(lines)
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Парсер живых Telegram флуд-чатов по CPA и MediaBuying")
+    ap = argparse.ArgumentParser(description="Парсер живых Telegram флуд-чатов и каналов по CPA и MediaBuying")
     ap.add_argument("-q", "--query", default="", help="Ключевые слова (например: 'нутра, fb')")
     ap.add_argument("-c", "--category", default="all", choices=list(CATEGORY_QUERIES.keys()))
+    ap.add_argument("-t", "--type", dest="entity_filter", default="both", choices=["both", "chats", "channels"], help="Что искать: both, chats, channels")
     ap.add_argument("--include-markets", action="store_true", help="Включать биржи и вакансии")
     ap.add_argument("--min-members", type=int, default=30)
     ap.add_argument("--min-online", type=int, default=0)
@@ -892,11 +951,14 @@ if __name__ == "__main__":
         min_members=args.min_members,
         min_online=args.min_online,
         max_results=args.limit,
+        entity_filter=args.entity_filter,
         progress_cb=print,
     )
-    print(f"\n=== ГОТОВО ЗА {res['elapsed_sec']}с | НАЙДЕНО ЧАТОВ: {res['found_count']} | ОТСЕЯНО НЕ-ЧАТОВ: {res['rejected_non_chats']} ===")
-    for idx, ch in enumerate(res["chats"][:20], 1):
-        print(f"{idx:2d}. {ch['username']:26s} | {ch['members']:6d} уч. ({ch['online']:4d} onl) | {ch['chat_kind']} | {ch['vertical']} | {ch['title']}")
+    print(f"\n=== ГОТОВО ЗА {res['elapsed_sec']}с | НАЙДЕНО: {res['found_count']} (ЧАТОВ: {res['chats_count']}, КАНАЛОВ: {res['channels_count']}) | ОТСЕЯНО ЛЮДЕЙ/БОТОВ: {res['rejected_non_chats']} ===")
+    for idx, ch in enumerate(res["chats"][:25], 1):
+        tag = "КАНАЛ" if ch.get("entity_type") == "channel" else "ЧАТ  "
+        onl = f"({ch['online']:4d} onl)" if ch.get("entity_type") != "channel" else "(  канал )"
+        print(f"{idx:2d}. [{tag}] {ch['username']:24s} | {ch['members']:7d} {onl} | {ch['vertical']} | {ch['title']}")
     print("CSV :", res["csv_path"])
     print("TXT :", res["txt_path"])
     print("JSON:", res["json_path"])

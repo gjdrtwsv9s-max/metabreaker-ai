@@ -427,8 +427,8 @@
       <div class="tool-card" onclick="openSub('tools','cpachats')">
         <span class="tag-pro">🔒 VIP ADDON</span>
         <div class="tool-icon">💬</div>
-        <div class="tool-name">Парсер CPA-Чатов</div>
-        <div class="tool-desc">Отдельный VIP-модуль: живые флуд-чаты CPA & MediaBuying (0 людей/ботов)</div>
+        <div class="tool-name">Парсер CPA Чатов/Каналов</div>
+        <div class="tool-desc">Отдельный VIP-модуль: живые флуд-чаты и каналы CPA & MediaBuying (0 людей/ботов)</div>
       </div>
       <div class="tool-card" onclick="openSub('creative','fullland')">
         <span class="tag-hot">NEW v10</span>
@@ -1288,24 +1288,24 @@
       <div class="subtab" data-sub="tools-more" onclick="openSub('tools','more')">🧹 Прокси PRO</div>
     </div>
 
-    <!-- ПАРСЕР ЖИВЫХ ФЛУД-ЧАТОВ ПО CPA И MEDIABUYING (ОТДЕЛЬНЫЙ ПЛАТНЫЙ VIP-МОДУЛЬ) -->
+    <!-- ПАРСЕР ЖИВЫХ ФЛУД-ЧАТОВ И КАНАЛОВ ПО CPA И MEDIABUYING (ОТДЕЛЬНЫЙ ПЛАТНЫЙ VIP-МОДУЛЬ) -->
     <div id="sub-tools-cpachats" class="glass" style="display:none">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-        <div style="font-size:15px;font-weight:900;">💬 Парсер CPA & MediaBuying Чатов</div>
+        <div style="font-size:15px;font-weight:900;">💬📢 Парсер CPA Чатов и Каналов</div>
         <span id="cpac-access-pill" class="badge badge-pro" style="font-size:10px;padding:3px 9px;">🔒 VIP ADDON</span>
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-        Ищет и проверяет <b>строго открытые чаты (супергруппы)</b> через live <code>t.me</code> — жёстко отсекает каналы, ботов и личные профили людей! Выгружает в Excel CSV и TXT.
+        Ищет и live-проверяет <b>открытые чаты (группы) и CPA-каналы</b> через <code>t.me</code> — жёстко отсекает ботов и личные профили людей! Выгружает в Excel CSV и TXT.
       </div>
 
       <!-- Paywall для пользователей без купленного аддона -->
       <div id="cpac-paywall" style="display:none;background:linear-gradient(145deg,rgba(245,158,11,0.14),rgba(15,23,42,0.92));border:1px solid rgba(251,191,36,0.45);border-radius:16px;padding:14px;margin-bottom:6px;">
         <div style="font-size:14px;font-weight:900;color:#FDE047;margin-bottom:6px;">🔒 Отдельная платная VIP-функция</div>
         <div style="font-size:12px;color:#E2E8F0;line-height:1.45;margin-bottom:11px;">
-          Этот парсер не входит в обычную PRO-подписку и покупается отдельным модулем:<br>
-          • 💬 <b>Только живые чаты</b> (0 людей, 0 каналов, 0 ботов)<br>
-          • 🔥 Фильтр «Только флуд / общение» + все CPA-вертикали<br>
-          • 🕸️ Snowball-поиск флудилок из описаний CPA-каналов<br>
+          Этот парсер не входит в обычную PRO-подписку и покупается отдельным модулем (+ сразу выдаёт ключ и Windows Setup.exe):<br>
+          • 💬📢 <b>Живые флуд-чаты и CPA-каналы</b> (0 людей, 0 ботов)<br>
+          • 🔥 Фильтр «Без бирж и вакансий» + все CPA-вертикали<br>
+          • 🕸️ Snowball-поиск по описаниям каналов и чатов<br>
           • 📊 Безлимитная выгрузка в <b>Excel CSV</b> и <b>TXT</b>
         </div>
         <div style="display:grid;gap:7px;">
@@ -1317,9 +1317,14 @@
 
       <!-- Рабочая форма для владельцев VIP-доступа и Админа -->
       <div id="cpac-workarea">
+        <select id="cpac-etype" class="select">
+          <option value="both">🔥 Чаты + Каналы (всё вместе)</option>
+          <option value="chats">💬 Только флуд-чаты (группы)</option>
+          <option value="channels">📢 Только CPA & MediaBuying каналы</option>
+        </select>
         <select id="cpac-cat" class="select">
-          <option value="all">🌐 Все CPA & MediaBuying флуд-чаты</option>
-          <option value="flood">🔥 Только живые флудилки / общение</option>
+          <option value="all">🌐 Все CPA & MediaBuying</option>
+          <option value="flood">🔥 Живые флудилки / общение</option>
           <option value="fb">📱 Facebook / Meta Ads / Фарм</option>
           <option value="nutra">💊 Нутра / Товарка / COD</option>
           <option value="gambling">🎰 Гемблинг / Беттинг / Схемы</option>
@@ -1328,14 +1333,14 @@
         </select>
         <input id="cpac-q" class="input" placeholder="Свои ключевики (опц., напр.: нутра, первобил, keitaro)">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-          <input id="cpac-minm" type="number" class="input" style="margin:0" value="30" placeholder="Мин. участников">
-          <input id="cpac-mino" type="number" class="input" style="margin:0" value="0" placeholder="Мин. онлайн">
+          <input id="cpac-minm" type="number" class="input" style="margin:0" value="30" placeholder="Мин. уч./подп.">
+          <input id="cpac-mino" type="number" class="input" style="margin:0" value="0" placeholder="Мин. онлайн (чаты)">
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#E2E8F0;margin-bottom:10px;cursor:pointer;">
           <input id="cpac-flood" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);">
-          <span>🛡 Только флуд и общение (скрыть биржи / вакансии)</span>
+          <span>🛡 Скрыть биржи, барахолки и вакансии</span>
         </label>
-        <button id="btn-cpac" class="btn btn-glow" onclick="runCpaChatsParser()">🚀 Спарсить живые CPA-чаты (10–25с)</button>
+        <button id="btn-cpac" class="btn btn-glow" onclick="runCpaChatsParser()">🚀 Спарсить CPA чаты и каналы (10–25с)</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
           <button class="btn btn-dark btn-sm" onclick="loadMyParserLicense()">🔑 Мой ключ EXE</button>
           <button class="btn btn-emerald btn-sm" onclick="downloadParserSetup()">💿 Windows Setup</button>
@@ -3626,7 +3631,7 @@ function setMiniTheme(key) {
 }
 
 const TOOL_INDEX = [
-  ['💬 Парсер CPA & MediaBuying Флуд-Чатов (CSV/TXT)', 'tools', 'cpachats', 'парсер чат чаты флуд флудилка cpa mediabuying медиабаинг арбитраж группы'],
+  ['💬📢 Парсер CPA & MediaBuying Чатов и Каналов (CSV/TXT)', 'tools', 'cpachats', 'парсер чат чаты канал каналы флуд флудилка cpa mediabuying медиабаинг арбитраж группы'],
   ['⚡ Лендинг 1-клик (HTML + Таймер + UTM)', 'creative', 'fullland', 'лендинг сайт html форма таймер'],
   ['🧠 Усилитель заголовков 10× (CTR)', 'ai', 'hl10x', 'заголовок рерайт 10x ctr текст'],
   ['🎬 CapCut Хук-Плашки ×5 (PNG ZIP)', 'creative', 'capcut', 'capcut титры плашки png видео'],
@@ -3765,10 +3770,11 @@ async function runCpaChatsParser() {
   const btn = document.getElementById('btn-cpac');
   const out = document.getElementById('cpac-res');
   btn.disabled = true;
-  btn.textContent = '🔎 Парсю и валидирую через t.me...';
-  out.innerHTML = `<div class="result-box" style="font-size:12px;color:var(--muted);">⚡ Ищу кандидатов по CPA & MediaBuying и проверяю каждый через <b>t.me</b> (отсекаю каналы, ботов и личные аккаунты людей)... Подожди 20–30 сек.</div>`;
+  btn.textContent = '🔎 Парсю чаты и каналы через t.me...';
+  out.innerHTML = `<div class="result-box" style="font-size:12px;color:var(--muted);">⚡ Ищу кандидатов по CPA & MediaBuying и проверяю каждый через <b>t.me</b> (отсекаю ботов и личные аккаунты людей)... Подожди 10–25 сек.</div>`;
   try {
     const d = await apiPost('/api/v10/cpa-chats/parse', {
+      entity_filter: document.getElementById('cpac-etype').value,
       category: document.getElementById('cpac-cat').value,
       query: document.getElementById('cpac-q').value.trim(),
       min_members: parseInt(document.getElementById('cpac-minm').value || '30', 10) || 0,
@@ -3781,36 +3787,40 @@ async function runCpaChatsParser() {
     _lastParsedChatsText = chats.map(c => c.url).join('\n');
     const summary = `
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:9px;">
-        <div class="roi-stat"><div class="k">ЧАТОВ</div><div class="v" style="font-size:16px;color:#34D399">${d.found_count}</div></div>
-        <div class="roi-stat"><div class="k">ОТСЕЯНО</div><div class="v" style="font-size:16px;color:#FB7185">${d.rejected_non_chats}</div></div>
-        <div class="roi-stat"><div class="k">ВРЕМЯ</div><div class="v" style="font-size:16px;">${d.elapsed_sec}с</div></div>
+        <div class="roi-stat"><div class="k">💬 ЧАТОВ</div><div class="v" style="font-size:16px;color:#34D399">${d.chats_count ?? 0}</div></div>
+        <div class="roi-stat"><div class="k">📢 КАНАЛОВ</div><div class="v" style="font-size:16px;color:#38BDF8">${d.channels_count ?? 0}</div></div>
+        <div class="roi-stat"><div class="k">🛡 ОТСЕЯНО</div><div class="v" style="font-size:16px;color:#FB7185">${d.rejected_non_chats}</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
         <a class="btn btn-emerald btn-sm" style="text-align:center;text-decoration:none" href="${d.csv_url}" download>⬇️ Скачать CSV</a>
         <a class="btn btn-dark btn-sm" style="text-align:center;text-decoration:none" href="${d.txt_url}" download>⬇️ Скачать TXT</a>
-        <button class="btn btn-glow btn-sm" onclick="sendToBot('${d.csv_url}','💬 База CPA Флуд-Чатов (${d.found_count} шт.)')">📤 CSV в чат ТГ</button>
+        <button class="btn btn-glow btn-sm" onclick="sendToBot('${d.csv_url}','💬📢 База CPA Чатов и Каналов (${d.found_count} шт.)')">📤 CSV в чат ТГ</button>
         <button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(_lastParsedChatsText);toast('📋 Скопировано ${d.found_count} ссылок!')">📋 Копировать все</button>
       </div>`;
     const cards = chats.length
-      ? chats.map((c, idx) => `
-        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:13px;padding:9px 10px;margin-bottom:7px;">
+      ? chats.map((c, idx) => {
+        const isCh = c.entity_type === 'channel';
+        const stats = isCh
+          ? `📣 <b>${c.members.toLocaleString('ru-RU')}</b> подп. • ${escapeHtml(c.chat_kind)} • ${escapeHtml(c.vertical)}`
+          : `👥 <b>${c.members.toLocaleString('ru-RU')}</b> • 🟢 <b>${c.online}</b> онлайн (${c.online_pct}%) • ${escapeHtml(c.chat_kind)} • ${escapeHtml(c.vertical)}`;
+        return `
+        <div style="background:rgba(255,255,255,0.04);border:1px solid ${isCh ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.09)'};border-radius:13px;padding:9px 10px;margin-bottom:7px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
-            <a href="${c.url}" target="_blank" style="color:#fff;font-weight:800;font-size:13px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx+1}. ${escapeHtml(c.title)}</a>
+            <a href="${c.url}" target="_blank" style="color:#fff;font-weight:800;font-size:13px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx+1}. ${isCh ? '📢' : '💬'} ${escapeHtml(c.title)}</a>
             <span style="font-size:10px;font-weight:800;color:var(--accent2);white-space:nowrap;">${escapeHtml(c.username)}</span>
           </div>
-          <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">
-            👥 <b>${c.members.toLocaleString('ru-RU')}</b> • 🟢 <b>${c.online}</b> онлайн (${c.online_pct}%) • ${escapeHtml(c.chat_kind)} • ${escapeHtml(c.vertical)}
-          </div>
+          <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">${stats}</div>
           ${c.description ? `<div style="font-size:11px;color:var(--muted);line-height:1.35;">${escapeHtml(c.description.slice(0, 140))}</div>` : ''}
-        </div>`).join('')
-      : `<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px;">Чаты по этому фильтру не найдены. Ослабь минимум участников или смени ключевики.</div>`;
+        </div>`;
+      }).join('')
+      : `<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px;">Ничего не найдено по этому фильтру. Ослабь минимум участников или смени ключевики.</div>`;
     out.innerHTML = `<div class="result-box">${summary}${cards}</div>`;
   } catch(e) {
     toast(e.message);
     out.innerHTML = `<div class="result-box" style="color:#FDA4AF;font-size:12px;">Ошибка: ${escapeHtml(e.message)}</div>`;
   } finally {
     btn.disabled = false;
-    btn.textContent = '🚀 Спарсить живые CPA-чаты (20–30с)';
+    btn.textContent = '🚀 Спарсить CPA чаты и каналы (10–25с)';
   }
 }
 

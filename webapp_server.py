@@ -2825,6 +2825,7 @@ def api_v10_reels_seo(body: ReelsSeoReq, request: Request, x_tg_init_data: str |
 class CpaChatParseReq(BaseModel):
     query: str = ""
     category: str = "all"
+    entity_filter: str = "both"  # "both" | "chats" | "channels"
     only_flood: bool = True
     min_members: int = 30
     min_online: int = 0
@@ -2833,15 +2834,18 @@ class CpaChatParseReq(BaseModel):
 
 @app.post("/api/v10/cpa-chats/parse")
 def api_v10_cpa_chats_parse(body: CpaChatParseReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
-    """💬 Отдельный платный VIP-модуль: Парсер живых Telegram флуд-чатов по CPA и MediaBuying."""
+    """💬📢 Отдельный платный VIP-модуль: Парсер живых Telegram чатов и каналов по CPA и MediaBuying."""
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram-бота @MetaBreakerAI.")
     if not database.has_cpa_parser_access(user["id"]):
         raise HTTPException(
             status_code=402,
-            detail="🔒 Это отдельная платная VIP-функция! Активируй доступ «Парсер CPA-Чатов» (350 ⭐ / 30 дн. или 990 ⭐ Навсегда).",
+            detail="🔒 Это отдельная платная VIP-функция! Активируй доступ «Парсер CPA-Чатов и Каналов» (350 ⭐ / 30 дн. или 990 ⭐ Навсегда).",
         )
+    ef = (body.entity_filter or "both").strip().lower()
+    if ef not in ("both", "chats", "channels"):
+        ef = "both"
     res = cpa_chat_parser.parse_cpa_flood_chats(
         query=(body.query or "").strip(),
         category=(body.category or "all").strip(),
@@ -2850,14 +2854,15 @@ def api_v10_cpa_chats_parse(body: CpaChatParseReq, request: Request, x_tg_init_d
         min_online=max(0, int(body.min_online)),
         max_results=max(5, min(100, int(body.max_results))),
         snowball_depth=1,
+        entity_filter=ef,
     )
-    csv_url = _register_download(res["csv_path"], "MetaBreaker_CPA_Flood_Chats.csv", "text/csv")
-    txt_url = _register_download(res["txt_path"], "MetaBreaker_CPA_Flood_Chats.txt", "text/plain")
-    json_url = _register_download(res["json_path"], "MetaBreaker_CPA_Flood_Chats.json", "application/json")
+    csv_url = _register_download(res["csv_path"], "MetaBreaker_CPA_Chats_Channels.csv", "text/csv")
+    txt_url = _register_download(res["txt_path"], "MetaBreaker_CPA_Chats_Channels.txt", "text/plain")
+    json_url = _register_download(res["json_path"], "MetaBreaker_CPA_Chats_Channels.json", "application/json")
     database.log_project(
         user["id"],
         "tools",
-        f"💬 Парсер CPA-Чатов ({res['found_count']})",
+        f"💬📢 Парсер CPA ({res['chats_count']} чат. / {res['channels_count']} кан.)",
         body.query or body.category,
         csv_url,
     )
@@ -2867,6 +2872,9 @@ def api_v10_cpa_chats_parse(body: CpaChatParseReq, request: Request, x_tg_init_d
         "checked_total": res["checked_total"],
         "rejected_non_chats": res["rejected_non_chats"],
         "found_count": res["found_count"],
+        "chats_count": res["chats_count"],
+        "channels_count": res["channels_count"],
+        "entity_filter": ef,
         "chats": res["chats"],
         "csv_url": csv_url,
         "txt_url": txt_url,

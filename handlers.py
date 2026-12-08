@@ -4239,10 +4239,17 @@ def _send_cpa_chat_parser_menu(chat_id: int, user_id: int):
         _send_cpa_chat_parser_paywall(chat_id)
         return
     st = database.get_cpa_parser_status(user_id)
+    ef = user_states.get(f"cpac_ef_{user_id}", "both")
+    ef_lbl = {"both": "🔥 Чаты + Каналы", "chats": "💬 Только чаты", "channels": "📢 Только каналы"}.get(ef, "🔥 Чаты + Каналы")
     kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.row(
+        types.InlineKeyboardButton(f"{'✅ ' if ef=='both' else ''}🔥 Чаты+Каналы", callback_data="cpac_ef:both"),
+        types.InlineKeyboardButton(f"{'✅ ' if ef=='chats' else ''}💬 Чаты", callback_data="cpac_ef:chats"),
+        types.InlineKeyboardButton(f"{'✅ ' if ef=='channels' else ''}📢 Каналы", callback_data="cpac_ef:channels"),
+    )
     kb.add(
         types.InlineKeyboardButton("🌐 Все CPA & MediaBuying", callback_data="cpac_cat:all"),
-        types.InlineKeyboardButton("🔥 Только флудилки", callback_data="cpac_cat:flood"),
+        types.InlineKeyboardButton("🔥 Флудилки / Общение", callback_data="cpac_cat:flood"),
         types.InlineKeyboardButton("📱 FB / Meta Ads", callback_data="cpac_cat:fb"),
         types.InlineKeyboardButton("💊 Нутра / Товарка", callback_data="cpac_cat:nutra"),
         types.InlineKeyboardButton("🎰 Гемблинг / Беттинг", callback_data="cpac_cat:gambling"),
@@ -4254,11 +4261,12 @@ def _send_cpa_chat_parser_menu(chat_id: int, user_id: int):
     )
     bot.send_message(
         chat_id,
-        f"💬 <b>VIP-Парсер живых флуд-чатов по CPA &amp; MediaBuying</b>\n"
-        f"🔓 Доступ активен: <b>{st.get('until') or 'АКТИВЕН'}</b> (безлимит)\n\n"
-        f"🛡 <b>Строго ЧАТЫ (группы / супергруппы)</b> — жёсткая live-проверка через <code>t.me</code> отсеивает каналы, ботов и личные аккаунты людей!\n"
-        f"📊 Выдаёт реальных участников + онлайн прямо сейчас + файлы <b>Excel CSV</b> и <b>TXT</b>.\n\n"
-        f"👇 Выбери вертикаль, скачай Windows Setup или используй команду <code>/parse_chats нутра, fb</code>:",
+        f"💬📢 <b>VIP-Парсер CPA &amp; MediaBuying Чатов и Каналов</b>\n"
+        f"🔓 Доступ активен: <b>{st.get('until') or 'АКТИВЕН'}</b> (безлимит)\n"
+        f"🎯 Режим поиска: <b>{ef_lbl}</b>\n\n"
+        f"🛡 Live-проверка через <code>t.me</code> — находит живые чаты и каналы, жёстко отсеивая людей и ботов!\n"
+        f"📊 Выдаёт участников/подписчиков + онлайн + файлы <b>Excel CSV</b> и <b>TXT</b>.\n\n"
+        f"👇 Выбери режим и вертикаль (или <code>/parse_chats нутра, fb</code>):",
         reply_markup=kb,
         parse_mode="HTML",
     )
@@ -4268,10 +4276,11 @@ def _run_cpa_chat_parser_for_user(chat_id: int, user_id: int, query: str = "", c
     if not database.has_cpa_parser_access(user_id):
         _send_cpa_chat_parser_paywall(chat_id)
         return
+    ef = user_states.get(f"cpac_ef_{user_id}", "both")
     st_msg = bot.send_message(
         chat_id,
-        "🔎 <b>Парсю живые CPA &amp; MediaBuying флуд-чаты...</b>\n"
-        "⏳ Ищу кандидатов и проверяю каждого через live <code>t.me</code> (отсекаю людей, каналы и ботов). Обычно 15–30 сек.",
+        "🔎 <b>Парсю живые CPA &amp; MediaBuying чаты и каналы...</b>\n"
+        "⏳ Ищу кандидатов и проверяю каждого через live <code>t.me</code> (отсекаю людей и ботов). Обычно 10–25 сек.",
         parse_mode="HTML",
     )
     try:
@@ -4281,16 +4290,17 @@ def _run_cpa_chat_parser_for_user(chat_id: int, user_id: int, query: str = "", c
             only_flood=True,
             min_members=30,
             min_online=0,
-            max_results=50,
+            max_results=60,
             snowball_depth=1,
+            entity_filter=ef,
         )
         safe_delete(chat_id, st_msg.message_id)
         report_html = cpa_chat_parser.format_chats_telegram_html(res, limit=20)
         bot.send_message(chat_id, report_html, parse_mode="HTML", disable_web_page_preview=True)
         if res.get("found_count", 0) > 0:
             for fpath, fname, cap in (
-                (res["csv_path"], "MetaBreaker_CPA_Flood_Chats.csv", f"📊 Excel CSV ({res['found_count']} живых CPA флуд-чатов)"),
-                (res["txt_path"], "MetaBreaker_CPA_Flood_Chats.txt", f"📋 TXT-список ссылок ({res['found_count']} чатов)"),
+                (res["csv_path"], "MetaBreaker_CPA_Chats_Channels.csv", f"📊 Excel CSV (💬 {res['chats_count']} чат. + 📢 {res['channels_count']} кан.)"),
+                (res["txt_path"], "MetaBreaker_CPA_Chats_Channels.txt", f"📋 TXT-список ссылок ({res['found_count']} шт.)"),
             ):
                 try:
                     with open(fpath, "rb") as f:
@@ -4301,7 +4311,7 @@ def _run_cpa_chat_parser_for_user(chat_id: int, user_id: int, query: str = "", c
                     safe_remove(fpath)
             safe_remove(res.get("json_path", ""))
     except Exception as e:
-        safe_edit_text(chat_id, st_msg.message_id, f"❌ Ошибка парсера CPA-чатов: {e}")
+        safe_edit_text(chat_id, st_msg.message_id, f"❌ Ошибка парсера: {e}")
 
 
 @bot.message_handler(commands=["parse_chats", "cpachats"])
@@ -4375,13 +4385,21 @@ def cmd_revoke_license(message):
     bot.reply_to(message, f"{'🚫 Лицензия ' + kid + ' отозвана!' if ok else '❌ Лицензия ' + kid + ' не найдена в базе.'}")
 
 
-@bot.callback_query_handler(func=lambda c: c.data and (c.data.startswith("cpac_cat:") or c.data in ("cpac_custom", "cpac_my_key", "cpac_get_setup")))
+@bot.callback_query_handler(func=lambda c: c.data and (c.data.startswith("cpac_cat:") or c.data.startswith("cpac_ef:") or c.data in ("cpac_custom", "cpac_my_key", "cpac_get_setup")))
 def handle_cpac_callbacks(call):
     user_id = call.from_user.id
     chat_id = call.message.chat.id
     if not database.has_cpa_parser_access(user_id):
         safe_answer_callback(call.id, "🔒 Это отдельный платный VIP-модуль!", show_alert=True)
         _send_cpa_chat_parser_paywall(chat_id)
+        return
+    if call.data.startswith("cpac_ef:"):
+        ef = call.data.split(":", 1)[1]
+        if ef in ("both", "chats", "channels"):
+            user_states[f"cpac_ef_{user_id}"] = ef
+        safe_answer_callback(call.id, "✅ Режим поиска переключён!")
+        safe_delete(chat_id, call.message.message_id)
+        _send_cpa_chat_parser_menu(chat_id, user_id)
         return
     if call.data == "cpac_my_key":
         safe_answer_callback(call.id)
