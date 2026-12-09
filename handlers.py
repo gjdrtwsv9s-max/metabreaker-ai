@@ -489,7 +489,10 @@ def send_profile(message, user_id: int):
         status = "👑 Админ" if lang == "ru" else "👑 Admin"
         limit = "Безлимит" if lang == "ru" else "Unlimited"
     elif pro_flag:
-        exp_note = f" (до {pro_until})" if pro_until else ""
+        if not pro_until or str(pro_until).strip().lower() == "lifetime":
+            exp_note = " (∞ Навсегда)" if lang == "ru" else " (∞ Lifetime)"
+        else:
+            exp_note = f" (до {pro_until})" if lang == "ru" else f" (until {pro_until})"
         status = f"💎 Pro{exp_note}"
         limit = "Безлимит" if lang == "ru" else "Unlimited"
     else:
@@ -1660,7 +1663,23 @@ def handle_text(message):
             return
         elif text == "💎 Выдать Pro":
             user_states[user_id] = "waiting_for_grant_pro"
-            bot.reply_to(message, "💎 Введи Telegram ID юзера для выдачи Pro на 30 дней:")
+            bot.reply_to(
+                message,
+                "💎 Введи <code>ID</code> или <code>@username</code> юзера (и при желании срок: <code>30</code>, <code>90</code> или <code>life</code>):\n"
+                "Примеры:\n• <code>123456789</code> — Pro на 30 дней\n• <code>123456789 life</code> — Pro ∞ Навсегда\n• <code>@username 90</code> — Pro на 90 дней",
+                parse_mode="HTML",
+            )
+            return
+        elif text == "♾️ Pro Навсегда":
+            user_states[user_id] = "waiting_for_grant_pro_life"
+            bot.reply_to(
+                message,
+                "♾️ Введи Telegram <code>ID</code> или <code>@username</code> юзера для выдачи <b>Pro ∞ НАВСЕГДА</b>:",
+                parse_mode="HTML",
+            )
+            return
+        elif text == "📋 Таблица Pro":
+            _send_pro_users_table(message.chat.id, page=0)
             return
         elif text == "👑 Сделать админом":
             user_states[user_id] = "waiting_for_new_admin"
@@ -2538,17 +2557,60 @@ def handle_text(message):
         if not is_admin(user_id):
             clear_user_flow(user_id)
             return
+        parts = text.split()
+        target_id = database.find_user_id_by_query(parts[0]) if parts else None
+        if not target_id:
+            bot.reply_to(message, "❌ Не найден пользователь. Введи числовой Telegram ID или существующий @username.")
+            return
+        days = 30
+        if len(parts) >= 2:
+            raw_d = parts[1].lower()
+            if raw_d in ("life", "lifetime", "forever", "0", "inf", "навсегда"):
+                days = 0
+            elif raw_d.isdigit():
+                days = int(raw_d)
+        expiry = grant_pro(target_id, days=days)
+        bot.reply_to(message, f"✅ Юзеру <code>{target_id}</code> выдан <b>Pro</b> — срок: <b>{expiry}</b>.", parse_mode="HTML")
         try:
-            target_id = int(text)
-            expiry = grant_pro(target_id, days=30)
-            bot.reply_to(message, f"✅ Юзеру <code>{target_id}</code> выдан Pro до <b>{expiry}</b>.", parse_mode="HTML")
-            try:
-                bot.send_message(target_id, f"🎉 <b>Твой Pro активирован до {expiry}!</b>", parse_mode="HTML")
-            except Exception:
-                pass
-            user_states.pop(user_id, None)
-        except ValueError:
-            bot.reply_to(message, "❌ ID должен быть числом.")
+            u_note = "🎉 <b>Тебе выдан статус 💎 Pro ∞ НАВСЕГДА!</b>" if days <= 0 else f"🎉 <b>Твой 💎 Pro активирован до {expiry}!</b>"
+            bot.send_message(target_id, u_note, parse_mode="HTML")
+        except Exception:
+            pass
+        user_states.pop(user_id, None)
+        return
+
+    elif state == "waiting_for_grant_pro_life":
+        if not is_admin(user_id):
+            clear_user_flow(user_id)
+            return
+        target_id = database.find_user_id_by_query(text.split()[0]) if text.strip() else None
+        if not target_id:
+            bot.reply_to(message, "❌ Не найден пользователь. Введи числовой Telegram ID или @username.")
+            return
+        expiry = grant_pro(target_id, days=0)
+        bot.reply_to(message, f"♾️ Юзеру <code>{target_id}</code> выдан <b>💎 Pro {expiry}</b>!", parse_mode="HTML")
+        try:
+            bot.send_message(target_id, "🎉 <b>Поздравляем! Тебе выдан статус 💎 MetaBreaker PRO ∞ НАВСЕГДА!</b>", parse_mode="HTML")
+        except Exception:
+            pass
+        user_states.pop(user_id, None)
+        return
+
+    elif state == "waiting_for_revoke_pro":
+        if not is_admin(user_id):
+            clear_user_flow(user_id)
+            return
+        target_id = database.find_user_id_by_query(text.split()[0]) if text.strip() else None
+        if not target_id:
+            bot.reply_to(message, "❌ Не найден пользователь. Введи числовой Telegram ID или @username.")
+            return
+        ok = database.revoke_pro(target_id)
+        bot.reply_to(
+            message,
+            f"🚫 Статус Pro снят у юзера <code>{target_id}</code>." if ok else f"❌ Юзер <code>{target_id}</code> не найден в БД.",
+            parse_mode="HTML",
+        )
+        user_states.pop(user_id, None)
         return
 
     elif state == "waiting_for_new_admin":
@@ -4434,6 +4496,159 @@ def handle_cpac_callbacks(call):
     cat = call.data.split(":", 1)[1]
     safe_answer_callback(call.id, "🚀 Запускаю парсер чатов...")
     _run_cpa_chat_parser_for_user(chat_id, user_id, query="", category=cat)
+
+
+# --- ТАБЛИЦА PRO-ЮЗЕРОВ И АДМИН-КОМАНДЫ PRO НАВСЕГДА ---
+
+def _render_pro_users_table(page: int = 0, per_page: int = 15) -> tuple[str, types.InlineKeyboardMarkup]:
+    users = database.get_pro_users()
+    total = len(users)
+    life_cnt = sum(1 for u in users if u["is_lifetime"])
+    temp_cnt = total - life_cnt
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = max(0, min(page, pages - 1))
+    chunk = users[page * per_page : (page + 1) * per_page]
+
+    header = (
+        f"💎 <b>ТАБЛИЦА PRO-ПОЛЬЗОВАТЕЛЕЙ</b>\n"
+        f"👥 Всего активных PRO: <b>{total}</b>  (♾️ Навсегда: <b>{life_cnt}</b> • ⏳ Срочных: <b>{temp_cnt}</b>)\n"
+    )
+    if not chunk:
+        body = "\n<i>Активных PRO-пользователей пока нет.</i>"
+    else:
+        rows = [
+            f"{'#':>2} | {'Юзер':<14} | {'ID':<11} | {'Срок':<13} | {'Оп.'}",
+            "-" * 54,
+        ]
+        for idx, u in enumerate(chunk, start=page * per_page + 1):
+            label = (f"@{u['username']}" if u["username"] else u["first_name"])[:14]
+            term = "∞ НАВСЕГДА" if u["is_lifetime"] else u["until_label"][:13]
+            rows.append(f"{idx:>2} | {label:<14} | {str(u['user_id']):<11} | {term:<13} | {u['ops_count']}")
+        table_txt = html_lib.escape("\n".join(rows))
+        body = f"\n<pre>{table_txt}</pre>\n<i>Стр. {page + 1}/{pages} • Нажми ID или используй /grant_pro, /revoke_pro</i>"
+
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    nav_btns = []
+    if page > 0:
+        nav_btns.append(types.InlineKeyboardButton("⬅️ Пред.", callback_data=f"pro_tbl:page:{page - 1}"))
+    if page < pages - 1:
+        nav_btns.append(types.InlineKeyboardButton("След. ➡️", callback_data=f"pro_tbl:page:{page + 1}"))
+    if nav_btns:
+        kb.row(*nav_btns)
+    kb.add(
+        types.InlineKeyboardButton("♾️ Выдать Pro Навсегда", callback_data="pro_tbl:grant_life"),
+        types.InlineKeyboardButton("❌ Забрать Pro", callback_data="pro_tbl:revoke"),
+        types.InlineKeyboardButton("📥 Скачать Excel (.csv)", callback_data="pro_tbl:csv"),
+        types.InlineKeyboardButton("🔄 Обновить", callback_data=f"pro_tbl:page:{page}"),
+    )
+    return header + body, kb
+
+
+def _send_pro_users_table(chat_id: int, page: int = 0, edit_msg_id: int | None = None):
+    txt, kb = _render_pro_users_table(page=page)
+    if edit_msg_id:
+        safe_edit_text(chat_id, edit_msg_id, txt, reply_markup=kb, parse_mode="HTML")
+    else:
+        bot.send_message(chat_id, txt, reply_markup=kb, parse_mode="HTML")
+
+
+@bot.message_handler(commands=["pro_users", "protable"])
+def cmd_pro_users(message):
+    if not is_admin(message.from_user.id):
+        return
+    _send_pro_users_table(message.chat.id, page=0)
+
+
+@bot.message_handler(commands=["grant_pro"])
+def cmd_grant_pro(message):
+    """Админ-команда: /grant_pro <id|@username> [days|life]"""
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) < 2:
+        bot.reply_to(
+            message,
+            "Использование:\n"
+            "• <code>/grant_pro 123456789 life</code> — Pro ∞ Навсегда\n"
+            "• <code>/grant_pro @username life</code> — по @username\n"
+            "• <code>/grant_pro 123456789 30</code> — на 30 дней",
+            parse_mode="HTML",
+        )
+        return
+    target_id = database.find_user_id_by_query(parts[1])
+    if not target_id:
+        bot.reply_to(message, "❌ Пользователь не найден (укажи числовой Telegram ID или существующий @username).")
+        return
+    days = 0
+    if len(parts) >= 3:
+        raw_d = parts[2].lower()
+        days = 0 if raw_d in ("life", "lifetime", "forever", "0", "inf", "навсегда") else (int(raw_d) if raw_d.isdigit() else 30)
+    else:
+        days = 0  # По умолчанию /grant_pro <id> без срока -> навсегда (удобно!)
+    expiry = grant_pro(target_id, days=days)
+    bot.reply_to(message, f"✅ Юзеру <code>{target_id}</code> выдан <b>💎 Pro</b>: <b>{expiry}</b>!", parse_mode="HTML")
+    try:
+        u_note = "🎉 <b>Поздравляем! Тебе выдан 💎 MetaBreaker PRO ∞ НАВСЕГДА!</b>" if days <= 0 else f"🎉 <b>Твой 💎 Pro активирован до {expiry}!</b>"
+        bot.send_message(target_id, u_note, parse_mode="HTML")
+    except Exception:
+        pass
+
+
+@bot.message_handler(commands=["revoke_pro"])
+def cmd_revoke_pro(message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) < 2:
+        bot.reply_to(message, "Использование: <code>/revoke_pro &lt;id|@username&gt;</code>", parse_mode="HTML")
+        return
+    target_id = database.find_user_id_by_query(parts[1])
+    if not target_id:
+        bot.reply_to(message, "❌ Пользователь не найден.")
+        return
+    ok = database.revoke_pro(target_id)
+    bot.reply_to(message, f"🚫 Pro снят у <code>{target_id}</code>." if ok else "❌ Пользователь не найден в БД.", parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda c: c.data and c.data.startswith("pro_tbl:"))
+def handle_pro_table_callbacks(call):
+    user_id = call.from_user.id
+    if not is_admin(user_id):
+        safe_answer_callback(call.id, "⛔ Только для администратора.", show_alert=True)
+        return
+    parts = call.data.split(":")
+    action = parts[1] if len(parts) > 1 else "page"
+    if action == "page":
+        pg = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+        safe_answer_callback(call.id)
+        _send_pro_users_table(call.message.chat.id, page=pg, edit_msg_id=call.message.message_id)
+    elif action == "grant_life":
+        safe_answer_callback(call.id)
+        user_states[user_id] = "waiting_for_grant_pro_life"
+        bot.send_message(
+            call.message.chat.id,
+            "♾️ Введи Telegram <code>ID</code> или <code>@username</code> юзера для выдачи <b>💎 Pro ∞ НАВСЕГДА</b>:",
+            parse_mode="HTML",
+        )
+    elif action == "revoke":
+        safe_answer_callback(call.id)
+        user_states[user_id] = "waiting_for_revoke_pro"
+        bot.send_message(
+            call.message.chat.id,
+            "❌ Введи Telegram <code>ID</code> или <code>@username</code> юзера, у которого забрать Pro:",
+            parse_mode="HTML",
+        )
+    elif action == "csv":
+        safe_answer_callback(call.id, "📥 Формирую Excel CSV...")
+        csv_p = temp_path(f"MetaBreaker_PRO_Users_{int(time.time())}.csv")
+        try:
+            _, cnt = database.export_pro_users_csv(csv_p)
+            with open(csv_p, "rb") as f:
+                bot.send_document(call.message.chat.id, ("MetaBreaker_PRO_Users.csv", f), caption=f"💎 Таблица PRO-пользователей ({cnt} чел.)")
+        except Exception as e:
+            bot.send_message(call.message.chat.id, f"❌ Ошибка экспорта: {e}")
+        finally:
+            safe_remove(csv_p)
 
 
 # --- АВТО-ПЕРЕСЫЛКА ПОСТОВ ИЗ КАНАЛА В БОТ ---

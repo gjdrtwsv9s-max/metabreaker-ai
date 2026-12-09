@@ -347,10 +347,10 @@ def is_user_pro(user_id: int) -> bool:
         if not res or res[0] != 1:
             return False
         pro_until = res[1]
-        if not pro_until:
+        if not pro_until or str(pro_until).strip().lower() == "lifetime":
             return True
         try:
-            expiry = datetime.strptime(pro_until, "%Y-%m-%d %H:%M")
+            expiry = datetime.strptime(str(pro_until).strip(), "%Y-%m-%d %H:%M")
             if datetime.now() <= expiry:
                 return True
             cursor.execute("UPDATE users SET is_pro = 0 WHERE user_id = ?", (user_id,))
@@ -368,29 +368,138 @@ def get_pro_until(user_id: int) -> str | None:
 
 
 def grant_pro(user_id: int, days: int = 30) -> str:
+    """Выдаёт или продлевает PRO (days <= 0 -> PRO ∞ НАВСЕГДА)."""
     now = datetime.now()
     with db_lock:
+        cursor.execute(
+            "INSERT OR IGNORE INTO users (user_id, join_date) VALUES (?, ?)",
+            (user_id, now.strftime("%Y-%m-%d %H:%M")),
+        )
+        if days <= 0:
+            cursor.execute(
+                "UPDATE users SET is_pro = 1, pro_until = 'lifetime' WHERE user_id = ?",
+                (user_id,),
+            )
+            conn.commit()
+            return "∞ НАВСЕГДА"
+
         cursor.execute("SELECT is_pro, pro_until FROM users WHERE user_id = ?", (user_id,))
         res = cursor.fetchone()
         base = now
         if res and res[0] == 1 and res[1]:
+            if str(res[1]).strip().lower() == "lifetime":
+                return "∞ НАВСЕГДА"
             try:
-                cur_exp = datetime.strptime(res[1], "%Y-%m-%d %H:%M")
+                cur_exp = datetime.strptime(str(res[1]).strip(), "%Y-%m-%d %H:%M")
                 if cur_exp > now:
                     base = cur_exp
             except ValueError:
                 pass
         new_expiry = (base + timedelta(days=days)).strftime("%Y-%m-%d %H:%M")
         cursor.execute(
-            "INSERT OR IGNORE INTO users (user_id, join_date) VALUES (?, ?)",
-            (user_id, now.strftime("%Y-%m-%d %H:%M")),
-        )
-        cursor.execute(
             "UPDATE users SET is_pro = 1, pro_until = ? WHERE user_id = ?",
             (new_expiry, user_id),
         )
         conn.commit()
     return new_expiry
+
+
+def revoke_pro(user_id: int) -> bool:
+    """Снимает статус PRO у пользователя."""
+    with db_lock:
+        cursor.execute("UPDATE users SET is_pro = 0, pro_until = NULL WHERE user_id = ?", (user_id,))
+        changed = cursor.rowcount > 0
+        conn.commit()
+        return changed
+
+
+def find_user_id_by_query(raw: str) -> int | None:
+    """Находит user_id по числовому ID или по @username в таблице users."""
+    q = (raw or "").strip()
+    if not q:
+        return None
+    if q.isdigit():
+        return int(q)
+    uname = q.lstrip("@").lower()
+    if not uname:
+        return None
+    with db_lock:
+        cursor.execute("SELECT user_id FROM users WHERE LOWER(COALESCE(username, '')) = ? LIMIT 1", (uname,))
+        row = cursor.fetchone()
+        return int(row[0]) if row else None
+
+
+def get_pro_users() -> list[dict]:
+    """Возвращает список всех активных PRO-пользователей (сортировка: Навсегда сверху, далее по дате)."""
+    now = datetime.now()
+    out: list[dict] = []
+    expired_ids: list[int] = []
+    with db_lock:
+        cursor.execute(
+            """SELECT user_id, username, first_name, join_date, pro_until,
+                      COALESCE(ops_count, 0), COALESCE(is_admin, 0), cpa_parser_until
+               FROM users
+               WHERE is_pro = 1
+               ORDER BY CASE WHEN LOWER(COALESCE(pro_until, '')) = 'lifetime' OR pro_until IS NULL THEN 0 ELSE 1 END,
+                        pro_until DESC, ops_count DESC"""
+        )
+        rows = cursor.fetchall()
+        for r in rows:
+            uid, uname, fname, jdate, p_until, ops, is_adm, parser_until = r
+            raw_u = (str(p_until).strip() if p_until is not None else "")
+            is_life = (not raw_u) or raw_u.lower() == "lifetime"
+            days_left = 99999
+            until_label = "∞ НАВСЕГДА"
+            if not is_life:
+                try:
+                    exp_dt = datetime.strptime(raw_u, "%Y-%m-%d %H:%M")
+                    if now > exp_dt:
+                        expired_ids.append(uid)
+                        continue
+                    days_left = max(1, int(((exp_dt - now).total_seconds() + 86399) // 86400))
+                    until_label = f"{raw_u[:10]} ({days_left}д)"
+                except ValueError:
+                    is_life = True
+                    until_label = "∞ НАВСЕГДА"
+            out.append({
+                "user_id": uid,
+                "username": uname or "",
+                "first_name": fname or "User",
+                "join_date": jdate or "—",
+                "pro_until": raw_u or "lifetime",
+                "until_label": until_label,
+                "is_lifetime": is_life,
+                "days_left": days_left,
+                "ops_count": int(ops or 0),
+                "is_admin": bool(is_adm),
+                "has_parser": bool(parser_until) or bool(is_adm),
+            })
+        if expired_ids:
+            for euid in expired_ids:
+                cursor.execute("UPDATE users SET is_pro = 0 WHERE user_id = ?", (euid,))
+            conn.commit()
+    return out
+
+
+def export_pro_users_csv(path: str) -> tuple[str, int]:
+    """Экспортирует таблицу всех активных PRO-пользователей в Excel CSV (UTF-8 BOM)."""
+    users = get_pro_users()
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(["#", "User ID", "Username", "Имя", "Срок PRO", "Навсегда", "Операций", "Парсер VIP", "Дата рег."])
+        for idx, u in enumerate(users, 1):
+            w.writerow([
+                idx,
+                u["user_id"],
+                f"@{u['username']}" if u["username"] else "—",
+                u["first_name"],
+                "∞ НАВСЕГДА" if u["is_lifetime"] else u["pro_until"],
+                "Да" if u["is_lifetime"] else "Нет",
+                u["ops_count"],
+                "Да" if u["has_parser"] else "Нет",
+                u["join_date"],
+            ])
+    return path, len(users)
 
 
 def has_cpa_parser_access(user_id: int) -> bool:

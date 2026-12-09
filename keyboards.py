@@ -250,11 +250,11 @@ def get_tools_kb():
 
 def get_admin_kb():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("📊 Статистика"), types.KeyboardButton("📥 Экспорт БД (.csv)"))
-    markup.row(types.KeyboardButton("💎 Выдать Pro"), types.KeyboardButton("👑 Сделать админом"))
+    markup.row(types.KeyboardButton("📊 Статистика"), types.KeyboardButton("📋 Таблица Pro"))
+    markup.row(types.KeyboardButton("💎 Выдать Pro"), types.KeyboardButton("♾️ Pro Навсегда"))
+    markup.row(types.KeyboardButton("📥 Экспорт БД (.csv)"), types.KeyboardButton("👑 Сделать админом"))
     markup.row(types.KeyboardButton("🎟️ Промокоды"), types.KeyboardButton("🎁 Бонусы"))
     markup.row(types.KeyboardButton("📢 Пост в канал"), types.KeyboardButton("📢 Рассылка"))
     markup.row(types.KeyboardButton("🚀 Авто-обновы"), types.KeyboardButton("🎫 Тикеты"))
     markup.row(types.KeyboardButton("👥 Рефералы"), types.KeyboardButton("⬅️ Назад"))
-    markup.row(types.KeyboardButton("⬅️ Назад"))
     return markup
