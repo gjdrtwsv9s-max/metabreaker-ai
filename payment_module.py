@@ -265,4 +265,4 @@ def create_payment_receipt(platform: str, amount: str, sender_name: str, message
 
     safe_plat = re.sub(r"[^a-z0-9_]", "", p) or "pay"
     out = temp_path(f"payment_{safe_plat}_{message_id}.jpg")
-    return render_html_to_image(html, out, 393, 852, device_scale_factor=3.0)
+    return render_html_to_image(html, out, 393, 852, device_scale_factor=2.0)

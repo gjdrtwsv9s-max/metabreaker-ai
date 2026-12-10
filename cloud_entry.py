@@ -196,52 +196,59 @@ def main():
     else:
         _log("ℹ️ SPACE_HOST / WEBAPP_URL не задан — Mini App работает локально на WEBAPP_PORT.")
 
-    env = os.environ.copy()
-    # Render задаёт PORT=10000, Hugging Face / локальный Docker — WEBAPP_PORT=7860
-    port = (os.getenv("PORT") or os.getenv("WEBAPP_PORT") or "10000").strip()
-    env["WEBAPP_PORT"] = port
-    env["PORT"] = port
-    _log(f"🌐 Mini App будет слушать 0.0.0.0:{port}")
+    port = int((os.getenv("PORT") or os.getenv("WEBAPP_PORT") or "10000").strip())
+    os.environ["WEBAPP_PORT"] = str(port)
+    os.environ["PORT"] = str(port)
+    _log(f"🌐 Единый Low-RAM процесс: Mini App (0.0.0.0:{port}) + Telegram Bot")
 
     stop_ev = threading.Event()
     threading.Thread(target=_background_maintenance, args=(public_url, stop_ev), daemon=True).start()
 
-    procs: dict[str, subprocess.Popen] = {}
-    scripts = {
-        "webapp": [sys.executable, "-u", str(BASE_DIR / "webapp_server.py")],
-        "bot": [sys.executable, "-u", str(BASE_DIR / "main.py")],
-    }
-
-    def _spawn(name: str):
-        _log(f"▶️ Запускаю {name}...")
-        procs[name] = subprocess.Popen(scripts[name], cwd=str(BASE_DIR), env=env)
-
     def _shutdown(*_):
         _log("⏹ Получен сигнал остановки — делаю финальный бэкап БД...")
         stop_ev.set()
-        for p in procs.values():
-            try:
-                p.terminate()
-            except Exception:
-                pass
         _backup_db_to_hf()
-        sys.exit(0)
+        os._exit(0)
 
     signal.signal(signal.SIGTERM, _shutdown)
     signal.signal(signal.SIGINT, _shutdown)
 
-    _spawn("webapp")
-    time.sleep(2.5)
-    _spawn("bot")
+    # 1. Запускаем Telegram-бота в фоновом потоке этого же процесса (экономит ~180 МБ RAM!)
+    def _run_bot_thread():
+        try:
+            import main as bot_main
+            import release_manager
+            import autopilot_module
+            from config import bot, logger, cleanup_temp_dir
 
-    while not stop_ev.is_set():
-        for name in list(procs.keys()):
-            rc = procs[name].poll()
-            if rc is not None:
-                _log(f"⚠️ Процесс {name} завершился (code={rc}). Перезапускаю через 3с...")
-                time.sleep(3)
-                _spawn(name)
-        time.sleep(3)
+            removed = cleanup_temp_dir()
+            if removed:
+                logger.info("Очищено старых временных файлов: %d", removed)
+            bot_main.setup_bot_commands()
+            logger.info("🚀 MetaBreaker AI Bot v10.0 (TITANIUM NEURAL GLASS) запущен в едином облачном процессе!")
+            threading.Thread(
+                target=release_manager.auto_publish_if_new,
+                kwargs={"delay_sec": 12.0},
+                daemon=True,
+            ).start()
+            autopilot_module.start_autopilot_loop()
+
+            while not stop_ev.is_set():
+                try:
+                    bot.infinity_polling(timeout=60, long_polling_timeout=60, skip_pending=True)
+                except Exception as e:
+                    logger.exception("Ошибка polling: %s", e)
+                    time.sleep(5)
+        except Exception as e:
+            _log(f"❌ Критическая ошибка потока бота: {e}")
+
+    threading.Thread(target=_run_bot_thread, name="telegram-bot", daemon=True).start()
+
+    # 2. Запускаем FastAPI Mini App в главном потоке на 0.0.0.0:$PORT
+    import uvicorn
+    import webapp_server
+
+    uvicorn.run(webapp_server.app, host="0.0.0.0", port=port, log_level="info")
 
 
 if __name__ == "__main__":

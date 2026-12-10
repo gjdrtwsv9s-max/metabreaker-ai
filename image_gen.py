@@ -228,34 +228,55 @@ def enhance_photo_hd(input_path: str, output_path: str) -> str:
     return output_path
 
 
+import threading
+import gc
+
+_PLAYWRIGHT_LOCK = threading.Lock()
+
+
 def _render_html_worker(
     html_content: str,
     output_path: str,
     width: int,
     height: int,
-    device_scale_factor: float = 1.0,
+    device_scale_factor: float = 2.0,
 ) -> str:
     img_type = "jpeg" if output_path.lower().endswith((".jpg", ".jpeg")) else "png"
-    with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-setuid-sandbox"],
-        )
-        try:
-            context = browser.new_context(
-                viewport={"width": width, "height": height},
-                device_scale_factor=device_scale_factor,
-            )
-            page = context.new_page()
-            page.set_content(html_content, wait_until="load")
-            page.wait_for_timeout(250)
-            if img_type == "jpeg":
-                page.screenshot(path=output_path, type="jpeg", quality=93, full_page=False)
-            else:
-                page.screenshot(path=output_path, type="png", full_page=False)
-            context.close()
-        finally:
-            browser.close()
+    launch_args = [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-gpu",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-sync",
+        "--disable-translate",
+        "--mute-audio",
+        "--no-first-run",
+        "--renderer-process-limit=1",
+        "--js-flags=--max-old-space-size=64",
+    ]
+    if os.name != "nt":
+        launch_args.append("--no-zygote")
+    with _PLAYWRIGHT_LOCK:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, args=launch_args)
+            try:
+                context = browser.new_context(
+                    viewport={"width": width, "height": height},
+                    device_scale_factor=device_scale_factor,
+                )
+                page = context.new_page()
+                page.set_content(html_content, wait_until="load")
+                page.wait_for_timeout(180)
+                if img_type == "jpeg":
+                    page.screenshot(path=output_path, type="jpeg", quality=93, full_page=False)
+                else:
+                    page.screenshot(path=output_path, type="png", full_page=False)
+                context.close()
+            finally:
+                browser.close()
+        gc.collect()
     return output_path
 
 
@@ -264,7 +285,7 @@ def render_html_to_image(
     output_path: str,
     width: int = 393,
     height: int = 852,
-    device_scale_factor: float = 3.0,
+    device_scale_factor: float = 2.0,
 ) -> str:
     """Thread-safe HTML->Image рендер через Playwright (безопасно работает даже при вызове из async FastAPI!)."""
     import concurrent.futures
@@ -724,8 +745,8 @@ def generate_push(
   .notif-card {{
     width: 100%;
     background: rgba(34, 34, 40, 0.56);
-    backdrop-filter: blur(44px) saturate(190%);
-    -webkit-backdrop-filter: blur(44px) saturate(190%);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
     border: 0.5px solid rgba(255,255,255,0.22);
     border-radius: 24px;
     padding: 13px 14px 13px 13px;
@@ -784,7 +805,7 @@ def generate_push(
 </body>
 </html>"""
     out = temp_path(f"push_{msg_id}.jpg")
-    return render_html_to_image(html, out, 393, 852, device_scale_factor=3.0)
+    return render_html_to_image(html, out, 393, 852, device_scale_factor=2.0)
 
 
 # --- КРИПТО-ЧЕКИ (iOS 18 iPhone 16 Pro Trust Wallet / Crypto Transfer Details) ---
@@ -1044,7 +1065,7 @@ def create_crypto_receipt(text_data: str, message_id: int) -> str:
 </body>
 </html>"""
     out = temp_path(f"crypto_check_{message_id}.jpg")
-    return render_html_to_image(html, out, 393, 852, device_scale_factor=3.0)
+    return render_html_to_image(html, out, 393, 852, device_scale_factor=2.0)
 
 
 # --- СКРИНЫ КОШЕЛЬКОВ (iOS 18 iPhone 16 Pro Crypto Wallet Main Screen) ---
@@ -1285,7 +1306,7 @@ def generate_wallet(screen, date_obj, wallet, battery, amount, msg_id) -> str:
 </body>
 </html>"""
     out = temp_path(f"wallet_screen_{screen}_{msg_id}.jpg")
-    return render_html_to_image(html, out, 393, 852, device_scale_factor=3.0)
+    return render_html_to_image(html, out, 393, 852, device_scale_factor=2.0)
 
 
 # --- ОТЗЫВЫ (iOS 18 iPhone 16 Pro Trustpilot / App Store / WB / Ozon / Avito) ---
@@ -1568,7 +1589,7 @@ def generate_review(platform: str, name: str, rating: int, text: str, msg_id: in
 </html>"""
 
     out = temp_path(f"review_{msg_id}.jpg")
-    return render_html_to_image(html, out, 393, 852, device_scale_factor=3.0)
+    return render_html_to_image(html, out, 393, 852, device_scale_factor=2.0)
 
 
 # --- ПЕРЕПИСКИ (iOS 18 iPhone 16 Pro Telegram / WhatsApp / iMessage) ---
@@ -1831,7 +1852,7 @@ def generate_chat(name: str, messages: list[str], msg_id: int) -> str:
 </body>
 </html>"""
     out = temp_path(f"chat_{msg_id}.jpg")
-    return render_html_to_image(html, out, 393, 852, device_scale_factor=3.0)
+    return render_html_to_image(html, out, 393, 852, device_scale_factor=2.0)
 
 
 def apply_ai_noise(input_path: str, output_path: str) -> str:
