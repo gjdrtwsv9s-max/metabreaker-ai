@@ -2900,11 +2900,23 @@ def handle_text(message):
         try:
             parts = [x.strip() for x in text.split("|")]
             if len(parts) < 4:
-                bot.reply_to(message, "❌ Формат: <code>trustpilot | Имя | 5 | Текст отзыва</code>", parse_mode="HTML")
+                bot.reply_to(
+                    message,
+                    "❌ Формат: <code>trustpilot | Имя | 5 | Текст отзыва</code>\n"
+                    "Платформы: <code>trustpilot</code>, <code>appstore</code>, <code>wb</code>, <code>ozon</code>, <code>avito</code>",
+                    parse_mode="HTML",
+                )
                 return
-            out = image_gen.generate_review(parts[0], parts[1], int(parts[2]), parts[3], message.message_id)
+            try:
+                bot.send_chat_action(message.chat.id, "upload_photo")
+            except Exception:
+                pass
+            rating_digits = re.sub(r"[^0-9.]", "", parts[2])
+            rating_val = max(1, min(5, int(float(rating_digits)))) if rating_digits else 5
+            review_body = " | ".join(parts[3:]).strip()
+            out = image_gen.generate_review(parts[0], parts[1], rating_val, review_body, message.message_id)
             with open(out, "rb") as photo_f:
-                bot.send_photo(message.chat.id, photo_f, caption="✅ Отзыв готов!")
+                bot.send_photo(message.chat.id, photo_f, caption="✅ Отзыв (iPhone iOS 18) готов!")
             user_states.pop(user_id, None)
             spend_credit(user_id, "creative")
         except Exception as e:
@@ -2967,11 +2979,20 @@ body{{font-family:'Montserrat',sans-serif}}.glow-btn:hover{{box-shadow:0 0 25px 
         try:
             parts = [x.strip() for x in text.split("|")]
             if len(parts) < 3:
-                bot.reply_to(message, "❌ Формат: <code>stripe | 199 | John Doe</code>", parse_mode="HTML")
+                bot.reply_to(
+                    message,
+                    "❌ Формат: <code>stripe | 199 | John Doe</code>\n"
+                    "Системы: <code>stripe</code>, <code>paypal</code>, <code>sber</code>, <code>tbank</code>, <code>kaspi</code>",
+                    parse_mode="HTML",
+                )
                 return
-            out = payment_module.create_payment_receipt(parts[0], parts[1], parts[2], message.message_id)
+            try:
+                bot.send_chat_action(message.chat.id, "upload_photo")
+            except Exception:
+                pass
+            out = payment_module.create_payment_receipt(parts[0], parts[1], " | ".join(parts[2:]).strip(), message.message_id)
             with open(out, "rb") as photo_f:
-                bot.send_photo(message.chat.id, photo_f, caption="✅ Платеж готов!")
+                bot.send_photo(message.chat.id, photo_f, caption="✅ Чек оплаты (iPhone iOS 18) готов!")
             user_states.pop(user_id, None)
             spend_credit(user_id, "creative")
         except Exception as e:
@@ -3137,13 +3158,17 @@ body{{font-family:'Montserrat',sans-serif}}.glow-btn:hover{{box-shadow:0 0 25px 
             return
         out = None
         try:
+            try:
+                bot.send_chat_action(message.chat.id, "upload_photo")
+            except Exception:
+                pass
             out = image_gen.create_crypto_receipt(text, message.message_id)
             if out.startswith("ERROR"):
                 bot.reply_to(message, f"❌ {out}")
                 out = None
                 return
             with open(out, "rb") as photo_f:
-                bot.send_photo(message.chat.id, photo_f, caption="✅ Крипто-чек готов!")
+                bot.send_photo(message.chat.id, photo_f, caption="✅ Крипто-чек (iPhone iOS 18) готов!")
             spend_credit(user_id, "creative")
             user_states.pop(user_id, None)
         except Exception as e:
@@ -3157,12 +3182,21 @@ body{{font-family:'Montserrat',sans-serif}}.glow-btn:hover{{box-shadow:0 0 25px 
         out = None
         try:
             if "|" not in text:
-                bot.reply_to(message, "❌ Формат: <code>Имя приложения | Текст пуша</code>", parse_mode="HTML")
+                bot.reply_to(
+                    message,
+                    "❌ Формат: <code>Имя приложения | Текст пуша</code>\n"
+                    "💡 Для 2–3 пушей подряд раздели текст через <code>;;</code>",
+                    parse_mode="HTML",
+                )
                 return
+            try:
+                bot.send_chat_action(message.chat.id, "upload_photo")
+            except Exception:
+                pass
             app_name, push_text = [x.strip() for x in text.split("|", 1)]
             out = image_gen.generate_push(app_name, push_text, message.message_id)
             with open(out, "rb") as photo_f:
-                bot.send_photo(message.chat.id, photo_f, caption="✅ Пуш готов!")
+                bot.send_photo(message.chat.id, photo_f, caption="✅ Пуш (iPhone iOS 18) готов!")
             user_states.pop(user_id, None)
             spend_credit(user_id, "creative")
         except Exception as e:
@@ -3177,11 +3211,20 @@ body{{font-family:'Montserrat',sans-serif}}.glow-btn:hover{{box-shadow:0 0 25px 
         try:
             parts = [x.strip() for x in text.split("|") if x.strip()]
             if len(parts) < 2:
-                bot.reply_to(message, "❌ Формат: <code>Имя | Сообщение 1 | Сообщение 2</code>", parse_mode="HTML")
+                bot.reply_to(
+                    message,
+                    "❌ Формат: <code>Имя | Сообщение 1 | Сообщение 2</code>\n"
+                    "💡 Префиксы имени: <code>wa:Имя</code> (WhatsApp), <code>imsg:Имя</code> (iMessage). Сообщения: <code>я:</code> / <code>он:</code>",
+                    parse_mode="HTML",
+                )
                 return
+            try:
+                bot.send_chat_action(message.chat.id, "upload_photo")
+            except Exception:
+                pass
             out = image_gen.generate_chat(parts[0], parts[1:], message.message_id)
             with open(out, "rb") as photo_f:
-                bot.send_photo(message.chat.id, photo_f, caption="✅ Переписка готова!")
+                bot.send_photo(message.chat.id, photo_f, caption="✅ Переписка (iPhone iOS 18) готова!")
             user_states.pop(user_id, None)
             spend_credit(user_id, "creative")
         except Exception as e:

@@ -869,16 +869,18 @@ def api_mockup(body: MockupReq, request: Request, x_tg_init_data: str | None = H
             raise HTTPException(status_code=400, detail="Введи данные для макета")
 
         if body.kind == "push":
-            app_name = parts[0] if len(parts) >= 2 else "Telegram"
-            msg_text = parts[1] if len(parts) >= 2 else parts[0]
-            out = image_gen.generate_push(app_name, msg_text, mid)
+            if "|" in (body.data or ""):
+                app_name, msg_text = [x.strip() for x in body.data.split("|", 1)]
+            else:
+                app_name, msg_text = "Telegram", parts[0]
+            out = image_gen.generate_push(app_name or "Telegram", msg_text or parts[0], mid)
         elif body.kind == "chat":
             name = parts[0] if len(parts) >= 2 else "Менеджер"
             msgs = parts[1:] if len(parts) >= 2 else [parts[0]]
             out = image_gen.generate_chat(name, msgs, mid)
         elif body.kind == "review":
             if len(parts) >= 4:
-                plat, rname, rstar_s, rtxt = parts[0], parts[1], parts[2], parts[3]
+                plat, rname, rstar_s, rtxt = parts[0], parts[1], parts[2], " | ".join(parts[3:])
             elif len(parts) == 3:
                 plat, rname, rstar_s, rtxt = "trustpilot", parts[0], parts[1], parts[2]
             elif len(parts) == 2:
@@ -886,7 +888,7 @@ def api_mockup(body: MockupReq, request: Request, x_tg_init_data: str | None = H
             else:
                 plat, rname, rstar_s, rtxt = "trustpilot", "Алексей", "5", parts[0]
             try:
-                rstar = max(1, min(5, int(float(rstar_s))))
+                rstar = max(1, min(5, int(float(re.sub(r"[^0-9.]", "", rstar_s) or 5))))
             except Exception:
                 rstar = 5
             out = image_gen.generate_review(plat, rname, rstar, rtxt, mid)
@@ -901,9 +903,16 @@ def api_mockup(body: MockupReq, request: Request, x_tg_init_data: str | None = H
             out = image_gen.create_crypto_receipt(crypto_in, mid)
             if str(out).startswith("ERROR"):
                 raise HTTPException(status_code=400, detail=out)
+        elif body.kind == "wallet":
+            w_screen = parts[0] if len(parts) >= 3 and parts[0] in ("1", "2", "3") else "1"
+            idx_off = 1 if len(parts) >= 3 and parts[0] in ("1", "2", "3") else 0
+            w_amt = parts[idx_off] if len(parts) > idx_off else "12500"
+            w_addr = parts[idx_off + 1] if len(parts) > idx_off + 1 else "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE"
+            w_batt = parts[idx_off + 2] if len(parts) > idx_off + 2 else "87"
+            out = image_gen.generate_wallet(w_screen, datetime.now(), w_addr, w_batt, w_amt, mid)
         elif body.kind == "payment":
             if len(parts) >= 3:
-                psys, pamt, pname = parts[0], parts[1], parts[2]
+                psys, pamt, pname = parts[0], parts[1], " | ".join(parts[2:])
             elif len(parts) == 2:
                 psys, pamt, pname = "stripe", parts[0], parts[1]
             else:

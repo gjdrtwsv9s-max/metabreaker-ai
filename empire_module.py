@@ -233,43 +233,24 @@ def build_native_ugc_creative(
         canvas = canvas.convert("RGB")
 
     else:
-        # ios18 Lockscreen Push
-        w, h = 1080, 1920
-        if img1_bytes:
-            bg = _fit_cover(Image.open(io.BytesIO(img1_bytes)), w, h).filter(ImageFilter.GaussianBlur(radius=18))
-        else:
-            bg = _make_gradient_bg(w, h, (16, 24, 62), (76, 29, 149))
-        canvas = bg.convert("RGBA")
-        d = ImageDraw.Draw(canvas)
-
-        # Дата и крупные часы iOS 18
-        f_dt = image_gen.load_font(44)
-        f_clk = image_gen.load_font(196)
-        dt_s = datetime.now().strftime("%A, %d %B")
-        dbb = d.textbbox((0, 0), dt_s, font=f_dt)
-        d.text(((w - (dbb[2] - dbb[0])) // 2, 220), dt_s, font=f_dt, fill=(255, 255, 255, 225))
-        clk = datetime.now().strftime("%H:%M")
-        cbb = d.textbbox((0, 0), clk, font=f_clk)
-        d.text(((w - (cbb[2] - cbb[0])) // 2, 275), clk, font=f_clk, fill=(255, 255, 255, 245))
-
-        # Стеклянная карточка уведомления iOS 18
-        px1, py1, px2, py2 = 58, 760, w - 58, 1040
-        d.rounded_rectangle([px1, py1, px2, py2], radius=46, fill=(22, 26, 42, 210), outline=(255, 255, 255, 80), width=3)
-        # Иконка приложения слева
-        d.rounded_rectangle([px1 + 34, py1 + 52, px1 + 148, py1 + 166], radius=30, fill=(16, 185, 129, 255))
-        d.text((px1 + 64, py1 + 78), "⚡", font=image_gen.load_font(56), fill=(255, 255, 255, 255))
-
-        app_name = (title or "Уведомление").strip()[:28]
-        d.text((px1 + 178, py1 + 46), app_name, font=image_gen.load_font(38), fill=(255, 255, 255, 255))
-        d.text((px2 - 190, py1 + 50), "сейчас", font=image_gen.load_font(30), fill=(180, 190, 210, 220))
-
-        msg_lines = image_gen._wrap_text_to_width(d, (body or "Вам доступен закрытый бонус -50%!").replace("\n", " "), image_gen.load_font(34), (px2 - px1) - 220)[:3]
-        my = py1 + 106
-        for ln in msg_lines:
-            d.text((px1 + 178, my), ln, font=image_gen.load_font(34), fill=(226, 232, 240, 245))
-            my += 44
-
-        canvas = canvas.convert("RGB")
+        # ios18 Lockscreen Push — рендерим через фотореалистичный iPhone 16 Pro / iOS 18 Playwright движок!
+        app_name = (title or "Уведомление").strip()[:32]
+        msg_body = (body or "Вам доступен закрытый бонус -50%!").strip()
+        tmp_path = image_gen.generate_push(
+            app_name,
+            msg_body,
+            int(time.time() * 1000) % 999999,
+            custom_bg_bytes=img1_bytes,
+        )
+        try:
+            with open(tmp_path, "rb") as f:
+                raw = f.read()
+        finally:
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+        return raw, hashlib.md5(raw).hexdigest()[:10]
 
     buf = io.BytesIO()
     canvas.save(buf, "JPEG", quality=94)

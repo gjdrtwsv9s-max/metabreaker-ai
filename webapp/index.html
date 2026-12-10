@@ -984,16 +984,17 @@
     </div>
 
     <div id="sub-creative-mock" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📱 Генератор макетов</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📱 Генератор макетов (iPhone iOS 18)</div>
       <select id="mock-kind" class="select" onchange="updateMockHint()">
-        <option value="push">📱 Пуш-уведомление</option>
-        <option value="chat">💬 Переписка Telegram</option>
-        <option value="review">📝 Отзыв (Trustpilot / AppStore)</option>
-        <option value="crypto">💳 Крипто-Чек</option>
-        <option value="payment">💳 Платёж (Stripe / PayPal)</option>
+        <option value="push">📱 Пуш-уведомление (iPhone Lock Screen)</option>
+        <option value="chat">💬 Переписка (Telegram / wa: / imsg:)</option>
+        <option value="review">📝 Отзыв (Trustpilot / AppStore / WB / Ozon)</option>
+        <option value="crypto">💳 Крипто-Чек (sent / received / aml)</option>
+        <option value="wallet">👛 Крипто-Кошелёк (iPhone Screen)</option>
+        <option value="payment">🧾 Платёж (Stripe / PayPal / Сбер / Т-Банк / Kaspi)</option>
       </select>
-      <input id="mock-data" class="input" placeholder="Telegram | Вам поступил бонус 500$">
-      <button id="btn-mock" class="btn btn-glow" onclick="runMockup()">🎨 Сгенерировать макет</button>
+      <input id="mock-data" class="input" placeholder="Т-Банк | Пополнение +45 000 ₽ от Иван К.">
+      <button id="btn-mock" class="btn btn-glow" onclick="runMockup()">🎨 Сгенерировать iPhone-макет</button>
       <div id="mock-res"></div>
     </div>
 
@@ -1938,7 +1939,7 @@ function renderMe(me) {
 
   const b = document.getElementById('u-badge');
   if (me.is_admin) { b.className = 'badge badge-admin'; b.textContent = '👑 ADMIN'; }
-  else if (me.is_pro) { b.className = 'badge badge-pro'; b.textContent = '💎 PRO'; }
+  else if (me.is_pro) { b.className = 'badge badge-pro'; b.textContent = (String(me.pro_until || '').toLowerCase() === 'lifetime') ? '♾️ PRO ∞' : '💎 PRO'; }
   else { b.className = 'badge badge-free'; b.textContent = 'FREE'; }
 
   document.getElementById('c-creative').textContent = me.credits.creative;
@@ -2263,7 +2264,14 @@ async function runPresell() {
 
 function updateMockHint() {
   const k = document.getElementById('mock-kind').value;
-  const h = { push: 'Telegram | Вам поступил бонус 500$', chat: 'Алекс | Привет! | Всё пришло, спасибо!', review: 'trustpilot | Анна | 5 | Отличный сервис!', crypto: 'sent | 250 | USDT | TYVWTQK9y7QATbiDyXdB5oRk3Wq8pLm2Nz', payment: 'stripe | 199 | John Doe' };
+  const h = {
+    push: 'Т-Банк | Пополнение +45 000 ₽ ;; Telegram | Выплата пришла!',
+    chat: 'Алекс | Привет, пришла выплата? | Да, только что закинули 1 250 USDT!',
+    review: 'appstore | Анна К. | 5 | Всё работает моментально, рекомендую!',
+    crypto: 'sent | 1250 | USDT | TYVWTQK9y7QATbiDyXdB5oRk3Wq8pLm2Nz',
+    wallet: '1 | 14820 | TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE | 89',
+    payment: 'sber | 45000 | Иван Петров',
+  };
   document.getElementById('mock-data').placeholder = h[k] || '';
 }
 async function runMockup() {
