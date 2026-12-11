@@ -2106,7 +2106,10 @@ async function runSpyRemix() {
     document.getElementById('remix-res').innerHTML = `
       <img class="preview-img" src="${d.image_data_url}">
       <div class="result-box">🔥 <b>Новый хук:</b> ${escapeHtml(d.hook)}\n🔑 <b>Уникальный MD5:</b> ${d.new_md5}</div>
-      <a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.image_data_url}" download="spy_remix_${d.new_md5}.jpg">📥 Скачать ремикс</a>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.image_data_url}" download="spy_remix_${d.new_md5}.jpg">📥 Скачать</a>
+        ${tgSendBtnHtml({image_data_url: d.image_data_url, caption: '🔥 Ремикс креатива готов!'}, '📤 В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}
+      </div>
     `;
   } catch (e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = '🔥 Сделать 100% уникальный ремикс'; }
 }
@@ -2168,7 +2171,7 @@ async function generateAiImage() {
   const btn = document.getElementById('btn-gen-img'); btn.disabled=true; btn.textContent='🎨 Рисую (10–25 сек)...';
   try {
     const d = await apiPost('/api/ai/image', { prompt, ratio: state.ratio });
-    document.getElementById('img-result').innerHTML = `<img class="preview-img" src="${d.image_data_url}"><div class="result-box">✨ ${escapeHtml(d.enhanced_prompt)}</div><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.image_data_url}" download="ai_image.jpg">📥 Скачать</a>`;
+    document.getElementById('img-result').innerHTML = `<img class="preview-img" src="${d.image_data_url}"><div class="result-box">✨ ${escapeHtml(d.enhanced_prompt)}</div><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.image_data_url}" download="ai_image.jpg">📥 Скачать</a>${tgSendBtnHtml({image_data_url: d.image_data_url, caption: '🎨 ИИ-генерация готова!'}, '📤 В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='✨ Сгенерировать'; }
 }
 
@@ -2191,7 +2194,7 @@ async function runTts() {
   const btn = document.getElementById('btn-tts'); btn.disabled=true; btn.textContent='🎙️ Озвучиваю...';
   try {
     const d = await apiPost('/api/ai/tts', { text, gender: document.getElementById('tts-gender').value });
-    document.getElementById('tts-res').innerHTML = `<audio controls style="width:100%;margin-top:10px" src="${d.audio_data_url}"></audio><a class="btn btn-dark" style="margin-top:6px;text-decoration:none" href="${d.audio_data_url}" download="voiceover.mp3">📥 Скачать MP3</a>`;
+    document.getElementById('tts-res').innerHTML = `<audio controls style="width:100%;margin-top:10px" src="${d.audio_data_url}"></audio><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-dark btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.audio_data_url}" download="voiceover.mp3">📥 Скачать MP3</a>${tgSendBtnHtml({audio_data_url: d.audio_data_url, caption: '🎙️ Озвучка готова!'}, '📤 В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='🎙️ Озвучить текст'; }
 }
 
@@ -2201,7 +2204,7 @@ async function runTranscribe() {
   try {
     const fd = new FormData(); fd.append('file', f.files[0]);
     const d = await apiUpload('/api/ai/transcribe', fd);
-    const srtBtn = d.srt_url ? `<a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.srt_url}" download>📄 Скачать subtitles.srt</a>` : '';
+    const srtBtn = d.srt_url ? `<div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.srt_url}" download>📄 Скачать SRT</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.srt_url}','📄 Субтитры subtitles.srt',this)">📤 В чат ТГ</button></div>` : '';
     document.getElementById('stt-res').innerHTML = `<div class="result-box">${escapeHtml(d.text)}</div>${srtBtn}`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='🎧 Расшифровать Whisper v3'; }
 }
@@ -2213,7 +2216,7 @@ async function runMultiUniq() {
   try {
     const fd = new FormData(); fd.append('file', f.files[0]); fd.append('copies', document.getElementById('mu-copies').value); fd.append('mirror', document.getElementById('mu-mirror').value);
     const d = await apiUpload('/api/creative/multi-uniq', fd);
-    document.getElementById('mu-result').innerHTML = `<div class="result-box">✅ Оригинал MD5: ${d.orig_md5}\n${d.hashes.map((h,i)=>`#${i+1}: ${h}`).join('\n')}</div><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.download_url}" download>📥 Скачать ZIP</a>`;
+    document.getElementById('mu-result').innerHTML = `<div class="result-box">✅ Оригинал MD5: ${d.orig_md5}\n${d.hashes.map((h,i)=>`#${i+1}: ${h}`).join('\n')}</div><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url}" download>📥 Скачать ZIP</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','📦 ZIP-пак уникальных креативов',this)">📤 В чат ТГ</button></div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='📦 Создать ZIP-пак'; }
 }
 
@@ -2223,7 +2226,7 @@ async function runHdEnhance() {
   try {
     const fd = new FormData(); fd.append('file', f.files[0]);
     const d = await apiUpload('/api/creative/hd', fd);
-    document.getElementById('hd-result').innerHTML = `<div class="compare-wrap"><img src="${d.before_url}"><div id="cmp-after" class="compare-after"><img src="${d.after_url}"></div></div><input type="range" min="0" max="100" value="50" class="compare-range" oninput="document.getElementById('cmp-after').style.width=this.value+'%'"><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.after_url}" download="hd_photo.jpg">📥 Скачать HD</a>`;
+    document.getElementById('hd-result').innerHTML = `<div class="compare-wrap"><img src="${d.before_url}"><div id="cmp-after" class="compare-after"><img src="${d.after_url}"></div></div><input type="range" min="0" max="100" value="50" class="compare-range" oninput="document.getElementById('cmp-after').style.width=this.value+'%'"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.after_url}" download="hd_photo.jpg">📥 Скачать HD</a>${tgSendBtnHtml({image_data_url: d.after_url, caption: '✨ HD-улучшение фото готово!'}, '📤 В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='✨ Улучшить (До / После)'; }
 }
 
@@ -2240,7 +2243,7 @@ async function runPhotoOp() {
   try {
     const fd = new FormData(); fd.append('file', f.files[0]); fd.append('mode', document.getElementById('pop-mode').value); fd.append('param', document.getElementById('pop-param').value);
     const d = await apiUpload('/api/creative/photo-ops', fd);
-    document.getElementById('pop-res').innerHTML = `<img class="preview-img" src="${d.image_data_url}"><div class="result-box">${escapeHtml(d.note)}</div><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.image_data_url}" download="creative.jpg">📥 Скачать</a>`;
+    document.getElementById('pop-res').innerHTML = `<img class="preview-img" src="${d.image_data_url}"><div class="result-box">${escapeHtml(d.note)}</div><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.image_data_url}" download="creative.jpg">📥 Скачать</a>${tgSendBtnHtml({image_data_url: d.image_data_url, caption: '🖼️ Обработанное фото готово!'}, '📤 В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='⚡ Применить к фото'; }
 }
 
@@ -2249,7 +2252,7 @@ async function runWhitePage() {
   const btn = document.getElementById('btn-wp'); btn.disabled=true; btn.textContent='📄 Собираю...';
   try {
     const d = await apiPost('/api/creative/whitepage', { niche, lang: document.getElementById('wp-lang').value });
-    document.getElementById('wp-result').innerHTML = `<div class="result-box">✅ ${escapeHtml(d.filename)} готов!</div><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.download_url}" download>📥 Скачать ZIP</a>`;
+    document.getElementById('wp-result').innerHTML = `<div class="result-box">✅ ${escapeHtml(d.filename)} готов!</div><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url}" download>📥 Скачать ZIP</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','📄 White Page ZIP готов!',this)">📤 В чат ТГ</button></div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='📄 Собрать White Page ZIP'; }
 }
 
@@ -2258,7 +2261,7 @@ async function runPresell() {
   const btn = document.getElementById('btn-pre'); btn.disabled=true; btn.textContent='🌐 Генерирую...';
   try {
     const d = await apiPost('/api/creative/presell', { topic });
-    document.getElementById('pre-res').innerHTML = `<div class="result-box">✅ Заголовок: ${escapeHtml(d.headline)}</div><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.download_url}" download>📥 Скачать presell.html</a>`;
+    document.getElementById('pre-res').innerHTML = `<div class="result-box">✅ Заголовок: ${escapeHtml(d.headline)}</div><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url}" download>📥 Скачать HTML</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','🌐 Прелендинг presell.html',this)">📤 В чат ТГ</button></div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='🌐 Собрать presell.html'; }
 }
 
@@ -2285,7 +2288,7 @@ async function runMockup() {
 }
 
 /* ВИДЕО-СТУДИЯ */
-const renderVideoCard = (url, extra='') => `<video class="preview-vid" controls src="${url}"></video>${extra}<a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${url}" download>📥 Скачать MP4</a>`;
+const renderVideoCard = (url, extra='') => `<video class="preview-vid" controls src="${url}"></video>${extra}<div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${url}" download>📥 Скачать MP4</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${url}','🎬 Видео готово!',this)">📤 В чат ТГ</button></div>`;
 
 async function runVideoReels() {
   const f = document.getElementById('v916-file'); if (!f.files.length) return toast('Выбери видео');
@@ -2322,8 +2325,8 @@ async function runVideoConvert() {
   const btn = document.getElementById('btn-vcv'); btn.disabled=true; btn.textContent='⏳ Конвертирую...';
   try {
     const fd = new FormData(); fd.append('file', f.files[0]); const d = await apiUpload('/api/video/convert', fd);
-    const mp3 = d.mp3_url ? `<audio controls style="width:100%;margin-top:8px" src="${d.mp3_url}"></audio><a class="btn btn-dark" style="margin-top:6px;text-decoration:none" href="${d.mp3_url}" download>🎵 Скачать MP3</a>` : '';
-    document.getElementById('vcv-res').innerHTML = `${mp3}<img class="preview-img" src="${d.gif_url}"><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.gif_url}" download>🎞️ Скачать GIF</a>`;
+    const mp3 = d.mp3_url ? `<audio controls style="width:100%;margin-top:8px" src="${d.mp3_url}"></audio><div style="display:flex;gap:6px;margin-top:6px;"><a class="btn btn-dark btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.mp3_url}" download>🎵 Скачать MP3</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.mp3_url}','🎵 Аудиодорожка MP3',this)">📤 MP3 в ТГ</button></div>` : '';
+    document.getElementById('vcv-res').innerHTML = `${mp3}<img class="preview-img" src="${d.gif_url}"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.gif_url}" download>🎞️ Скачать GIF</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.gif_url}','🎞️ Анимация GIF',this)">📤 GIF в ТГ</button></div>`;
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='🎞️ Конвертировать'; }
 }
 
@@ -2349,7 +2352,7 @@ function calcRoiLive() {
 async function runLandingDl() {
   const url = document.getElementById('lp-url').value.trim(); if (!url) return toast('Вставь ссылку');
   const btn = document.getElementById('btn-lp'); btn.disabled=true; btn.textContent='⏳ Скачиваю...';
-  try { const d = await apiPost('/api/tools/landing', { url }); document.getElementById('lp-res').innerHTML = `<div class="result-box">✅ Упаковано ресурсов: ${d.assets}</div><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.download_url}" download>📥 Скачать landing.zip</a>`; }
+  try { const d = await apiPost('/api/tools/landing', { url }); document.getElementById('lp-res').innerHTML = `<div class="result-box">✅ Упаковано ресурсов: ${d.assets}</div><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url}" download>📥 Скачать ZIP</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','🌐 Лендинг landing.zip',this)">📤 В чат ТГ</button></div>`; }
   catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='🌐 Скачать лендинг в ZIP'; }
 }
 async function runDomain() {
@@ -2361,7 +2364,7 @@ async function runDomain() {
 async function runQr() {
   const data = document.getElementById('qr-text').value.trim(); if (!data) return toast('Введи текст');
   const btn = document.getElementById('btn-qr'); btn.disabled=true; btn.textContent='⏳ Рисую...';
-  try { const d = await apiPost('/api/tools/qr', { data, style: document.getElementById('qr-style').value }); document.getElementById('qr-result').innerHTML = `<img class="preview-img" src="${d.image_data_url}"><a class="btn btn-emerald" style="margin-top:8px;text-decoration:none" href="${d.image_data_url}" download="qr.png">📥 Скачать QR</a>`; }
+  try { const d = await apiPost('/api/tools/qr', { data, style: document.getElementById('qr-style').value }); document.getElementById('qr-result').innerHTML = `<img class="preview-img" src="${d.image_data_url}"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.image_data_url}" download="qr.png">📥 Скачать QR</a>${tgSendBtnHtml({image_data_url: d.image_data_url, caption: '📱 QR-код готов!'}, '📤 В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`; }
   catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='📱 Сгенерировать QR'; }
 }
 async function runShorten() {
@@ -2456,6 +2459,30 @@ async function sendToChat(pid, btnEl) {
     toast(d.message || '📩 Отправлено в чат с ботом!');
   } catch(e) { toast(e.message); }
   finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; } }
+}
+async function sendToBot(urlOrPayload, caption = '⚡ Результат из MetaBreaker AI Studio', btnEl = null) {
+  let payload = {};
+  if (urlOrPayload && typeof urlOrPayload === 'object') {
+    payload = urlOrPayload;
+  } else {
+    const s = String(urlOrPayload || '').trim();
+    if (!s) return toast('Нет файла для отправки');
+    if (s.startsWith('data:image/')) payload = { image_data_url: s, caption };
+    else if (s.startsWith('data:audio/')) payload = { audio_data_url: s, caption };
+    else payload = { download_url: s, caption };
+  }
+  const el = btnEl || (typeof event !== 'undefined' && event && (event.currentTarget || event.target) ? (event.currentTarget || event.target) : null);
+  haptic('medium');
+  const orig = el && el.tagName === 'BUTTON' ? el.textContent : '';
+  if (el && el.tagName === 'BUTTON') { el.disabled = true; el.textContent = '⏳ Отправляю...'; }
+  try {
+    const d = await apiPost('/api/send-to-chat', payload);
+    toast(d.message || '📩 Файл отправлен в чат с ботом!');
+  } catch (e) {
+    toast(e.message || '❌ Не удалось отправить в чат');
+  } finally {
+    if (el && el.tagName === 'BUTTON') { el.disabled = false; el.textContent = orig; }
+  }
 }
 
 /* SAFE-ZONE CANVAS PREVIEW */
@@ -3762,7 +3789,7 @@ async function loadMyParserLicense() {
       <div style="margin:6px 0;padding:7px;border-radius:9px;background:rgba(0,0,0,0.45);word-break:break-all;font-family:monospace;font-size:11px;color:var(--accent2);">${escapeHtml(d.key)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
         <button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(d.key)});toast('🔑 Ключ скопирован!')">📋 Копировать ключ</button>
-        ${d.setup_url ? `<a class="btn btn-emerald btn-sm" style="text-align:center;text-decoration:none" href="${d.setup_url}" download>💿 Скачать Setup</a>` : ''}
+        ${d.setup_url ? `<button class="btn btn-glow btn-sm" onclick="sendToBot('${d.setup_url}','💿 CPA_Flood_Chat_Parser_Setup.exe (Windows 10/11)',this)">📤 Setup в ТГ</button>` : ''}
       </div>
     </div>`;
   } catch(e) { toast(e.message); }

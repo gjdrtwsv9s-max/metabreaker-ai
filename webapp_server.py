@@ -2,6 +2,7 @@ import os
 import io
 import re
 import glob
+import html as html_lib
 import hmac
 import json
 import uuid
@@ -108,11 +109,21 @@ def _get_bot_username() -> str:
 
 def _cleanup_old_downloads():
     now = time.time()
-    expired = [k for k, item in DOWNLOAD_REGISTRY.items() if now - item[3] > 1800]
+    expired = [k for k, item in DOWNLOAD_REGISTRY.items() if now - item[3] > 3600]
+    try:
+        temp_root = Path(temp_path("")).resolve()
+    except Exception:
+        temp_root = None
     for k in expired:
         item = DOWNLOAD_REGISTRY.pop(k, None)
         if item:
-            safe_remove(item[0])
+            # Удаляем только временные файлы внутри temp/, никогда не трогаем dist_setup/ или assets/
+            try:
+                p = Path(item[0]).resolve()
+                if temp_root is None or str(p).startswith(str(temp_root)):
+                    safe_remove(item[0])
+            except Exception:
+                pass
 
 
 def _register_download(path: str, filename: str, media_type: str = "application/octet-stream") -> str:
@@ -1407,29 +1418,42 @@ async def api_admin_action(body: AdminActReq, request: Request, x_tg_init_data: 
 class SendToChatReq(BaseModel):
     download_url: str = ""
     image_data_url: str = ""
+    audio_data_url: str = ""
     text: str = ""
     caption: str = "⚡ Результат из MetaBreaker AI Studio"
 
 
 @app.post("/api/send-to-chat")
 def api_send_to_chat(body: SendToChatReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
-    """Отправляет сгенерированный файл/фото/видео/текст напрямую в чат пользователя с ботом!"""
+    """Отправляет сгенерированный файл/фото/видео/аудио/текст напрямую в чат пользователя с ботом!"""
     user = _resolve_user(request, x_tg_init_data)
     uid = user["id"]
     if uid == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram-бота @MetaBreakerAI.")
-    cap = (body.caption or "⚡ Результат из MetaBreaker AI Studio")[:950]
+    cap = (body.caption or "⚡ Результат из MetaBreaker AI Studio").strip()[:950]
 
     try:
         if body.download_url and "/api/download/" in body.download_url:
-            fid = body.download_url.rsplit("/", 1)[-1].strip()
+            fid = body.download_url.split("?", 1)[0].rsplit("/", 1)[-1].strip()
             item = DOWNLOAD_REGISTRY.get(fid)
             if not item or not os.path.exists(item[0]):
                 raise HTTPException(status_code=404, detail="Файл уже устарел, сгенерируй повторно")
             fpath, fname, mtype, _ = item
+            low_name = (fname or "").lower()
+            low_mt = (mtype or "").lower()
             with open(fpath, "rb") as f:
-                if "video" in mtype or fname.lower().endswith(".mp4"):
-                    bot.send_video(uid, f, caption=cap)
+                if "video" in low_mt or low_name.endswith(".mp4"):
+                    try:
+                        bot.send_video(uid, f, caption=cap)
+                    except Exception:
+                        f.seek(0)
+                        bot.send_document(uid, f, visible_file_name=fname, caption=cap)
+                elif "audio" in low_mt or low_name.endswith((".mp3", ".ogg", ".wav")):
+                    bot.send_audio(uid, f, title=fname, caption=cap)
+                elif low_name.endswith(".gif") or "image/gif" in low_mt:
+                    bot.send_animation(uid, f, caption=cap)
+                elif low_name.endswith((".jpg", ".jpeg")) or "image/jpeg" in low_mt:
+                    bot.send_photo(uid, f, caption=cap)
                 else:
                     bot.send_document(uid, f, visible_file_name=fname, caption=cap)
             return {"ok": True, "message": "📩 Файл отправлен в твой чат с @MetaBreakerAI!"}
@@ -1441,13 +1465,28 @@ def api_send_to_chat(body: SendToChatReq, request: Request, x_tg_init_data: str 
             bot.send_photo(uid, bio, caption=cap)
             return {"ok": True, "message": "📩 Картинка отправлена в твой чат с @MetaBreakerAI!"}
 
+        if body.audio_data_url and "," in body.audio_data_url:
+            raw = base64.b64decode(body.audio_data_url.split(",", 1)[1])
+            bio = io.BytesIO(raw)
+            bio.name = "metabreaker_voice.mp3"
+            bot.send_audio(uid, bio, title="MetaBreaker Voice", caption=cap)
+            return {"ok": True, "message": "📩 Аудио отправлено в твой чат с @MetaBreakerAI!"}
+
         if body.text.strip():
             chunk = body.text.strip()[:3900]
-            bot.send_message(uid, f"⚡ <b>{cap}</b>\n\n{chunk}", parse_mode="HTML")
+            try:
+                bot.send_message(
+                    uid,
+                    f"⚡ <b>{html_lib.escape(cap)}</b>\n\n{html_lib.escape(chunk)}",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                bot.send_message(uid, f"⚡ {cap}\n\n{chunk}")
             return {"ok": True, "message": "📩 Текст отправлен в твой чат с @MetaBreakerAI!"}
     except HTTPException:
         raise
     except Exception as e:
+        logger.exception("api_send_to_chat error for uid=%s: %s", uid, e)
         raise HTTPException(status_code=500, detail=f"Не удалось отправить в Telegram: {e}")
 
     raise HTTPException(status_code=400, detail="Нет данных для отправки")
