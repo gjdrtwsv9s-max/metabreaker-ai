@@ -99,6 +99,7 @@ import empire_module
 import release_manager
 import keitaro_module
 import cpa_chat_parser
+import iphone_video_gen
 import license_issuer
 
 init_db()
@@ -1897,6 +1898,27 @@ def handle_text(message):
         "🔥 Усталость Крео": ("v9_fatigue", "🔥 <b>Детектор Усталости Креатива (Ad Fatigue 0–100%)</b>\nФормат: <code>Frequency | CTR_старт | CTR_сейчас | CPM_старт | CPM_сейчас</code>\nПример: <code>2.6 | 2.8 | 1.4 | 9 | 15</code>"),
     }
 
+    if text == "🎬 iPhone Live Видео":
+        clear_user_flow(user_id)
+        kb = types.InlineKeyboardMarkup(row_width=1)
+        kb.add(
+            types.InlineKeyboardButton("💸 Поток Пушей (Lock Screen + звук)", callback_data="ivid:ask:push_rain"),
+            types.InlineKeyboardButton("💬 Живая переписка ТГ («печатает...»)", callback_data="ivid:ask:live_chat"),
+            types.InlineKeyboardButton("📈 Живой рост баланса + Dynamic Island", callback_data="ivid:ask:balance_surge"),
+            types.InlineKeyboardButton("⚡ Мгновенное Демо (Поток пушей)", callback_data="ivid:demo:push_rain"),
+            types.InlineKeyboardButton("⚡ Мгновенное Демо (Сбер +45 000 ₽)", callback_data="ivid:demo:balance_surge"),
+        )
+        bot.reply_to(
+            message,
+            "🎬 <b>iPhone Live Видео (iOS 18 MP4 9:16 со звуком)</b>\n\n"
+            "Эксклюзив MetaBreaker: генерирует <b>живую запись экрана iPhone 16 Pro</b> в HD MP4 со звуками iOS, "
+            "анимированным Dynamic Island и уникальным MD5 — идеально под Reels / TikTok / Shorts / FB Ads!\n\n"
+            "👇 Выбери режим или запусти мгновенное демо:",
+            reply_markup=kb,
+            parse_mode="HTML",
+        )
+        return
+
     if text in action_prompts:
         new_state, prompt_msg = action_prompts[text]
         user_states[user_id] = new_state
@@ -3175,6 +3197,38 @@ body{{font-family:'Montserrat',sans-serif}}.glow-btn:hover{{box-shadow:0 0 25px 
             bot.reply_to(message, f"❌ Ошибка: {e}")
         finally:
             safe_remove(out)
+
+    elif state in ("waiting_ivid_push_rain", "waiting_ivid_live_chat", "waiting_ivid_balance_surge"):
+        if not check_credits(user_id, "video", message):
+            return
+        mode = state.replace("waiting_ivid_", "")
+        status = bot.reply_to(message, "🎬 Монтирую iPhone Live Видео (iOS 18 MP4 + звук)...")
+        out_p = None
+        try:
+            try:
+                bot.send_chat_action(message.chat.id, "upload_video")
+            except Exception:
+                pass
+            res = iphone_video_gen.generate_iphone_live_video(mode, text, message.message_id)
+            out_p = res["path"]
+            safe_delete(message.chat.id, status.message_id)
+            with open(out_p, "rb") as vf:
+                bot.send_video(
+                    message.chat.id,
+                    vf,
+                    supports_streaming=True,
+                    caption=(
+                        f"🎬 <b>iPhone Live Видео готово!</b>\n"
+                        f"⏱ {res['duration']}с • 📦 {res['size_mb']} МБ • 🔑 MD5: <code>{res['md5']}</code>"
+                    ),
+                    parse_mode="HTML",
+                )
+            spend_credit(user_id, "video")
+            user_states.pop(user_id, None)
+        except Exception as e:
+            safe_edit_text(message.chat.id, status.message_id, f"❌ Ошибка рендера: {e}")
+        finally:
+            safe_remove(out_p)
 
     elif state == "waiting_for_push_data":
         if not check_credits(user_id, "creative", message):
@@ -4692,6 +4746,72 @@ def handle_pro_table_callbacks(call):
             bot.send_message(call.message.chat.id, f"❌ Ошибка экспорта: {e}")
         finally:
             safe_remove(csv_p)
+
+
+@bot.callback_query_handler(func=lambda c: c.data and c.data.startswith("ivid:"))
+def handle_iphone_live_video_callbacks(call):
+    user_id = call.from_user.id
+    parts = call.data.split(":")
+    action = parts[1] if len(parts) > 1 else "ask"
+    mode = parts[2] if len(parts) > 2 else "push_rain"
+    safe_answer_callback(call.id)
+
+    if action == "demo":
+        if not check_credits(user_id, "video", call.message):
+            return
+        demos = {
+            "push_rain": (
+                "Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽\n"
+                "СберБанк | Зачисление +28 500 ₽ • СБП\n"
+                "Binance | Deposit Confirmed: +1 250.00 USDT\n"
+                "Telegram | Артём: Выплата пришла, льём дальше!"
+            ),
+            "live_chat": "Артём | Привет! Выплата уже ушла? | Да, отправил 1 250 USDT на TRC20! | Огонь, уже на кошельке!",
+            "balance_surge": "sber | 14500 | 45000 | Выплата CPA-партнёрки",
+        }
+        status = bot.send_message(call.message.chat.id, "🎬 Монтирую демо iPhone Live Видео (iOS 18 MP4 + звук)...")
+        out_p = None
+        try:
+            res = iphone_video_gen.generate_iphone_live_video(mode, demos.get(mode, ""), call.message.message_id)
+            out_p = res["path"]
+            safe_delete(call.message.chat.id, status.message_id)
+            with open(out_p, "rb") as vf:
+                bot.send_video(
+                    call.message.chat.id,
+                    vf,
+                    supports_streaming=True,
+                    caption=(
+                        f"🎬 <b>iPhone Live Видео (Демо) готово!</b>\n"
+                        f"⏱ {res['duration']}с • 📦 {res['size_mb']} МБ • 🔑 MD5: <code>{res['md5']}</code>"
+                    ),
+                    parse_mode="HTML",
+                )
+            spend_credit(user_id, "video")
+        except Exception as e:
+            safe_edit_text(call.message.chat.id, status.message_id, f"❌ Ошибка рендера: {e}")
+        finally:
+            safe_remove(out_p)
+        return
+
+    prompts = {
+        "push_rain": (
+            "💸 <b>Поток живых Пушей на iPhone Lock Screen</b>\n\n"
+            "Отправь от 2 до 6 уведомлений (по одному на строку, формат <code>Приложение | Текст</code>):\n"
+            "<code>Т-Банк | Пополнение +45 000 ₽\nСберБанк | Зачисление +28 500 ₽\nBinance | +1 250 USDT</code>"
+        ),
+        "live_chat": (
+            "💬 <b>Живая переписка Telegram (с эффектом «печатает...»)</b>\n\n"
+            "Формат: <code>Имя | Сообщение 1 | Сообщение 2 | Сообщение 3</code>\n"
+            "Пример: <code>Артём | Привет, выплата ушла? | Да, скинул 1 250 USDT! | Огонь, пришло!</code>"
+        ),
+        "balance_surge": (
+            "📈 <b>Живой рост баланса + Dynamic Island</b>\n\n"
+            "Формат: <code>стиль (sber/tbank/crypto/stripe/kaspi) | было | пришло | отправитель</code>\n"
+            "Пример: <code>sber | 14500 | 45000 | Выплата CPA-партнёрки</code>"
+        ),
+    }
+    user_states[user_id] = f"waiting_ivid_{mode}"
+    bot.send_message(call.message.chat.id, prompts.get(mode, prompts["push_rain"]), parse_mode="HTML")
 
 
 # --- АВТО-ПЕРЕСЫЛКА ПОСТОВ ИЗ КАНАЛА В БОТ ---

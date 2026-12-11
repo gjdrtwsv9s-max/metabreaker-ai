@@ -205,9 +205,9 @@ def get_creative_kb():
     markup.row(types.KeyboardButton("🧽 Убрать вотермарк"), types.KeyboardButton("💧 Свой вотермарк"))
     markup.row(types.KeyboardButton("🛡️ Anti-AI Шум"), types.KeyboardButton("📄 White Page (ZIP)"))
     markup.row(types.KeyboardButton("🌐 HTML Преленд"), types.KeyboardButton("📝 Генератор отзывов"))
-    markup.row(types.KeyboardButton("📱 Пуш"), types.KeyboardButton("💬 Переписка"))
-    markup.row(types.KeyboardButton("💳 Крипто-Чек"), types.KeyboardButton("💳 Скрин Кошелька"))
-    markup.row(types.KeyboardButton("💳 Платежи (Stripe/PayPal)"))
+    markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("📱 Пуш"))
+    markup.row(types.KeyboardButton("💬 Переписка"), types.KeyboardButton("💳 Крипто-Чек"))
+    markup.row(types.KeyboardButton("💳 Скрин Кошелька"), types.KeyboardButton("💳 Платежи (Stripe/PayPal)"))
     markup.row(types.KeyboardButton("⬅️ Назад"))
     return markup
 
@@ -225,12 +225,12 @@ def get_ai_kb():
 
 def get_video_kb():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("⚡ Хук-Сплиттер 3×1"), types.KeyboardButton("🚀 AI Reels 9:16"))
-    markup.row(types.KeyboardButton("✂️ Авто-JumpCut"), types.KeyboardButton("🎚️ Ad-Spec Видео"))
-    markup.row(types.KeyboardButton("📱 9:16 Reels (Blur)"), types.KeyboardButton("🔤 Авто-Субтитры"))
-    markup.row(types.KeyboardButton("🗣️ Дубляж видео"), types.KeyboardButton("📥 Скачать видео"))
-    markup.row(types.KeyboardButton("✂️ Обрезка"), types.KeyboardButton("🎞️ Конвертер (MP3/GIF)"))
-    markup.row(types.KeyboardButton("⬅️ Назад"))
+    markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("⚡ Хук-Сплиттер 3×1"))
+    markup.row(types.KeyboardButton("🚀 AI Reels 9:16"), types.KeyboardButton("✂️ Авто-JumpCut"))
+    markup.row(types.KeyboardButton("🎚️ Ad-Spec Видео"), types.KeyboardButton("📱 9:16 Reels (Blur)"))
+    markup.row(types.KeyboardButton("🔤 Авто-Субтитры"), types.KeyboardButton("🗣️ Дубляж видео"))
+    markup.row(types.KeyboardButton("📥 Скачать видео"), types.KeyboardButton("✂️ Обрезка"))
+    markup.row(types.KeyboardButton("🎞️ Конвертер (MP3/GIF)"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 

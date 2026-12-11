@@ -424,6 +424,12 @@
     </div>
 
     <div class="tools-grid">
+      <div class="tool-card" onclick="openSub('video','iphonelive')">
+        <span class="tag-hot">🔥 EXCLUSIVE</span>
+        <div class="tool-icon">📱</div>
+        <div class="tool-name">iPhone Live Видео</div>
+        <div class="tool-desc">Живые скринкасты iPhone iOS 18 MP4: поток пушей, чат «печатает...», рост баланса + звук</div>
+      </div>
       <div class="tool-card" onclick="openSub('tools','cpachats')">
         <span class="tag-pro">🔒 VIP ADDON</span>
         <div class="tool-icon">💬</div>
@@ -1118,7 +1124,8 @@
   <!-- ==================== 4. ВИДЕО-СТУДИЯ ==================== -->
   <section id="page-video" class="page">
     <div class="subtabs">
-      <div class="subtab active" data-sub="video-faceless" onclick="openSub('video','faceless')">🚀 AI Reels</div>
+      <div class="subtab active" data-sub="video-iphonelive" onclick="openSub('video','iphonelive')">📱 iPhone Live MP4</div>
+      <div class="subtab" data-sub="video-faceless" onclick="openSub('video','faceless')">🚀 AI Reels</div>
       <div class="subtab" data-sub="video-hsplit" onclick="openSub('video','hsplit')">⚡ Сплиттер 3×1</div>
       <div class="subtab" data-sub="video-ctabar" onclick="openSub('video','ctabar')">🎬 CTA-Бар</div>
       <div class="subtab" data-sub="video-intercept" onclick="openSub('video','intercept')">🔄 Перехват URL</div>
@@ -1130,6 +1137,34 @@
       <div class="subtab" data-sub="video-dl" onclick="openSub('video','dl')">📥 Скачать</div>
       <div class="subtab" data-sub="video-trim" onclick="openSub('video','trim')">✂️ Обрезка</div>
       <div class="subtab" data-sub="video-conv" onclick="openSub('video','conv')">🎞️ MP3/GIF</div>
+    </div>
+
+    <!-- EXCLUSIVE: ЖИВАЯ ЗАПИСЬ ЭКРАНА IPHONE 16 PRO / iOS 18 (MP4 9:16 СО ЗВУКОМ) -->
+    <div id="sub-video-iphonelive" class="glass">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <div style="font-size:15px;font-weight:900;">📱 iPhone Live Видео (iOS 18 MP4)</div>
+        <span class="badge badge-pro" style="font-size:10px;">9:16 • ЗВУК iOS</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+        Генерирует живой анимированный скринкаст iPhone 16 Pro в HD MP4 (Reels / TikTok / Shorts / FB Ads) со звуками iOS, живым Dynamic Island и уникальным MD5!
+      </div>
+      <select id="iv-mode" class="select" onchange="updateIphoneLiveHint()">
+        <option value="push_rain">💸 Поток живых Пушей (Lock Screen + звук iOS)</option>
+        <option value="live_chat">💬 Живая переписка Telegram (эффект «печатает...»)</option>
+        <option value="balance_surge">📈 Живой рост баланса + анимация Dynamic Island</option>
+      </select>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <button type="button" class="chip" onclick="applyIphonePreset('push_rain')">💸 Пуши: Банки + Крипта</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('live_chat')">💬 Чат: Выплата USDT</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('balance_sber')">📈 Сбер +45 000 ₽</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('balance_crypto')">💎 Crypto +$2,500</button>
+      </div>
+      <textarea id="iv-data" class="textarea" rows="4" placeholder="Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽&#10;СберБанк | Зачисление +28 500 ₽ • СБП&#10;Binance | Deposit Confirmed: +1 250.00 USDT&#10;Telegram | Артём: Выплата пришла, льём дальше!">Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽
+СберБанк | Зачисление +28 500 ₽ • СБП
+Binance | Deposit Confirmed: +1 250.00 USDT
+Telegram | Артём: Выплата пришла, льём дальше!</textarea>
+      <button id="btn-iv" class="btn btn-glow" onclick="runIphoneLiveVideo()">🎬 Смонтировать iPhone Live MP4</button>
+      <div id="iv-res"></div>
     </div>
 
     <!-- v8.0: ХУК-СПЛИТТЕР ВИДЕО 3×1 (ZIP) -->
@@ -1193,7 +1228,7 @@
     </div>
 
     <!-- AI FACELESS REELS ИЗ 1 ФРАЗЫ -->
-    <div id="sub-video-faceless" class="glass">
+    <div id="sub-video-faceless" class="glass" style="display:none">
       <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🚀 AI Faceless Reels 9:16 из 1 фразы</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Автомонтаж как в сервисах за $49/мес: ИИ сам пишет 3 сцены, рисует 3 вертикальных арта, делает Ken Burns зум, озвучивает и накладывает субтитры!</div>
       <input id="fl-topic" class="input" placeholder="Тема ролика (например: 3 привычки миллионеров)">
@@ -3856,6 +3891,59 @@ async function runCpaChatsParser() {
   } finally {
     btn.disabled = false;
     btn.textContent = '🚀 Спарсить CPA чаты и каналы (10–25с)';
+  }
+}
+
+/* EXCLUSIVE: IPHONE LIVE VIDEO MP4 (iOS 18 SCREEN RECORDING) */
+function updateIphoneLiveHint() {
+  const m = document.getElementById('iv-mode').value;
+  const el = document.getElementById('iv-data');
+  const hints = {
+    push_rain: 'По 1 пушу на строку (Приложение | Текст):\nТ-Банк | Пополнение +45 000 ₽\nСберБанк | Зачисление +28 500 ₽\nBinance | +1 250 USDT',
+    live_chat: 'Формат: Имя | Сообщение 1 | Сообщение 2 | ...\nАртём | Привет, выплата ушла? | Да, отправил 1 250 USDT! | Огонь, уже пришло!',
+    balance_surge: 'Формат: стиль (sber/tbank/crypto/stripe/kaspi) | было | пришло | отправитель\nsber | 14500 | 45000 | Выплата CPA-партнёрки',
+  };
+  el.placeholder = hints[m] || '';
+}
+function applyIphonePreset(key) {
+  haptic();
+  const sel = document.getElementById('iv-mode');
+  const el = document.getElementById('iv-data');
+  if (key === 'push_rain') {
+    sel.value = 'push_rain';
+    el.value = 'Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽\nСберБанк | Зачисление +28 500 ₽ • СБП\nBinance | Deposit Confirmed: +1 250.00 USDT\nTelegram | Артём: Выплата пришла, льём дальше!';
+  } else if (key === 'live_chat') {
+    sel.value = 'live_chat';
+    el.value = 'Артём | Привет! Выплата по офферу уже ушла? | Да, только что отправил 1 250 USDT на TRC20! | Огонь, уже на кошельке! Масштабируемся завтра? | Конечно, заливаем ×3 с самого утра!';
+  } else if (key === 'balance_sber') {
+    sel.value = 'balance_surge';
+    el.value = 'sber | 14500 | 45000 | Выплата CPA-партнёрки';
+  } else if (key === 'balance_crypto') {
+    sel.value = 'balance_surge';
+    el.value = 'crypto | 1240 | 2500 | USDT TRC20 Payout';
+  }
+  updateIphoneLiveHint();
+  toast('✅ Пресет подставлен — жми «Смонтировать»!');
+}
+async function runIphoneLiveVideo() {
+  const mode = document.getElementById('iv-mode').value;
+  const data = document.getElementById('iv-data').value.trim();
+  const btn = document.getElementById('btn-iv');
+  btn.disabled = true;
+  btn.textContent = '🎬 Рендерю iOS 18 MP4 + звук (5–15с)...';
+  try {
+    const d = await apiPost('/api/v10/iphone-video', { mode, data });
+    if (d.me) renderMe(d.me);
+    launchConfetti(); haptic('heavy');
+    document.getElementById('iv-res').innerHTML = renderVideoCard(
+      d.video_url,
+      `<div class="result-box">✅ Готово: <b>${d.duration}с</b> • <b>${d.size_mb} МБ</b> • 9:16 HD + звук iOS • MD5: <code>${d.md5}</code></div>`
+    );
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🎬 Смонтировать iPhone Live MP4';
   }
 }
 

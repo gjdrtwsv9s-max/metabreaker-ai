@@ -58,6 +58,7 @@ import keitaro_module
 import autopilot_module
 import empire_module
 import cpa_chat_parser
+import iphone_video_gen
 import license_issuer
 
 database.init_db()
@@ -2967,6 +2968,35 @@ def api_license_verify_online(body: LicenseVerifyReq):
     """Опциональная онлайн-проверка отзыва (revoked) и HWID-привязки."""
     ok, msg = database.check_license_online_db(body.kid, body.hwid)
     return {"ok": ok, "message": msg}
+
+
+class IphoneLiveVideoReq(BaseModel):
+    mode: str = "push_rain"  # push_rain | live_chat | balance_surge
+    data: str = ""
+
+
+@app.post("/api/v10/iphone-video")
+def api_v10_iphone_video(body: IphoneLiveVideoReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+    """🎬 Генератор анимированных скринкастов iPhone 16 Pro / iOS 18 MP4 со звуком (9:16)."""
+    user = _resolve_user(request, x_tg_init_data)
+    _ensure_credits(user["id"], "video")
+    mid = random.randint(100000, 999999)
+    try:
+        res = iphone_video_gen.generate_iphone_live_video(body.mode, body.data, mid)
+        dl_url = _register_download(res["path"], f"MetaBreaker_iPhone_{body.mode}_{res['md5']}.mp4", "video/mp4")
+        database.spend_credit(user["id"], "video")
+        database.log_project(user["id"], "video", f"🎬 iPhone Live ({body.mode})", (body.data or body.mode)[:60], dl_url)
+        return {
+            "ok": True,
+            "video_url": dl_url,
+            "duration": res["duration"],
+            "md5": res["md5"],
+            "size_mb": res["size_mb"],
+            "me": _build_me_payload(user),
+        }
+    except Exception as e:
+        logger.exception("api_v10_iphone_video error: %s", e)
+        raise HTTPException(status_code=400, detail=f"Ошибка рендера iPhone-видео: {e}")
 
 
 @app.get("/api/download/{file_id}")
