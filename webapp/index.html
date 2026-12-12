@@ -4,358 +4,373 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>MetaBreaker Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #07080B;
-    --surface: #101116;
-    --surface-2: #15171E;
-    --surface-in: #0B0C10;
-    --border: rgba(255, 255, 255, 0.072);
-    --border-hi: rgba(255, 255, 255, 0.16);
-    --text: #F5F6FA;
-    --muted: #848B9B;
-    --muted-2: #585E6D;
-    --accent: #F5F6FA;
-    --accent2: #93C5FD;
-    --gold: #E5C07B;
-    --emerald: #22C55E;
-    --rose: #EF4444;
+    --bg: #F4F3EE;
+    --surface: #FFFFFF;
+    --surface-2: #ECEAE3;
+    --surface-in: #F7F6F2;
+    --border: #E2DFD6;
+    --border-hi: #C8C4B8;
+    --ink: #141413;
+    --text: #141413;
+    --muted: #6E6C64;
+    --muted-2: #9B988E;
+    --accent: #141413;
+    --accent2: #141413;
+    --signal: #D94826;
+    --emerald: #15803D;
+    --rose: #B91C1C;
+    --gold: #9A6700;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--sans);
     background: var(--bg);
-    background-image: radial-gradient(120% 340px at 50% -40px, rgba(255,255,255,0.055), transparent 72%);
-    background-repeat: no-repeat;
-    color: var(--text);
-    min-height: 100vh; overflow-x: hidden; padding-bottom: 92px;
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+    padding-bottom: 84px;
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "tnum";
+    font-feature-settings: "tnum" on;
   }
 
   .top-neon-line, .bg-mesh, .cyber-grid, .orb, .theme-bar { display: none !important; }
 
-  .container { max-width: 520px; margin: 0 auto; padding: 14px 14px 26px; }
+  .container { max-width: 520px; margin: 0 auto; padding: 12px 16px 28px; }
 
-  /* Скульптурные карточки с тонким верхним бликом */
-  .glass {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    padding: 16px;
-    margin-bottom: 12px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.048), 0 8px 24px rgba(0,0,0,0.24);
-  }
-
-  /* Чистый заголовок без рамки (стиль Revolut / Apple) */
-  .top-header {
+  /* ШВЕЙЦАРСКАЯ РЕДАКЦИОННАЯ ШАПКА (MASTHEAD) */
+  .masthead {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 4px 2px 14px;
+    padding: 4px 0 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
   }
   .user-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
   .avatar {
-    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-    background: var(--surface-2); border: 1px solid var(--border-hi);
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    background: var(--ink); color: var(--bg);
     display: flex; align-items: center; justify-content: center;
-    font-weight: 600; font-size: 14px; color: var(--text); overflow: hidden;
+    font-family: var(--mono); font-weight: 600; font-size: 13px; overflow: hidden;
   }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .user-name { font-size: 15.5px; font-weight: 600; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
-  .user-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
-  .badge {
-    display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
-    font-size: 10.5px; font-weight: 600; flex-shrink: 0; letter-spacing: 0.03em;
-  }
-  .badge-free { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
-  .badge-pro { background: rgba(229, 192, 123, 0.12); color: var(--gold); border: 1px solid rgba(229, 192, 123, 0.32); }
-  .badge-admin { background: var(--text); color: var(--bg); }
+  .user-name { font-size: 15px; font-weight: 700; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+  .user-sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; letter-spacing: 0.01em; }
 
-  /* Поиск */
-  .search-wrap { position: relative; margin-bottom: 12px; }
-  .search-inp {
-    width: 100%; height: 42px; background: var(--surface); color: var(--text);
-    border: 1px solid var(--border); border-radius: 13px; padding: 0 14px 0 38px;
-    font-family: inherit; font-size: 13.5px; font-weight: 400; outline: none;
-    transition: border-color 0.16s, background 0.16s;
+  .badge {
+    display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 4px;
+    font-family: var(--mono); font-size: 10px; font-weight: 600; flex-shrink: 0; letter-spacing: 0.06em; text-transform: uppercase;
   }
-  .search-inp::placeholder { color: var(--muted-2); }
-  .search-inp:focus { border-color: var(--border-hi); background: var(--surface-2); }
+  .badge-free { background: transparent; color: var(--muted); border: 1px solid var(--border-hi); }
+  .badge-pro { background: #141413; color: #F4F3EE; }
+  .badge-admin { background: var(--signal); color: #FFFFFF; }
+
+  /* ПОИСК — ЧИСТАЯ АРХИТЕКТУРНАЯ СТРОКА */
+  .search-wrap { position: relative; margin-bottom: 14px; }
+  .search-inp {
+    width: 100%; height: 40px; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 8px; padding: 0 14px 0 36px;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 500; outline: none;
+    transition: border-color 0.14s ease;
+  }
+  .search-inp::placeholder { color: var(--muted-2); font-weight: 400; }
+  .search-inp:focus { border-color: var(--ink); }
   .search-ic {
-    position: absolute; left: 13px; top: 13px; width: 16px; height: 16px;
+    position: absolute; left: 12px; top: 12px; width: 15px; height: 15px;
     color: var(--muted-2); pointer-events: none; z-index: 2;
     display: flex; align-items: center; justify-content: center;
   }
   .search-results {
-    display: none; margin-top: 6px; background: #14151B;
-    border: 1px solid var(--border-hi); border-radius: 14px; padding: 5px;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.62); max-height: 250px; overflow-y: auto;
+    display: none; margin-top: 6px; background: var(--surface);
+    border: 1px solid var(--ink); border-radius: 8px; padding: 4px;
+    box-shadow: 0 12px 28px rgba(20,20,19,0.09); max-height: 250px; overflow-y: auto;
   }
   .search-results.open { display: block; }
   .sr-item {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 9px 10px; border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 500;
+    padding: 9px 10px; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500;
   }
-  .sr-item:hover, .sr-item:active { background: rgba(255,255,255,0.06); }
-  .sr-cat { font-size: 10px; color: var(--muted); font-weight: 500; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,0.05); }
+  .sr-item:hover, .sr-item:active { background: var(--bg); }
+  .sr-cat { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; }
 
-  /* Единая полоса баланса (Revolut / Stripe стиль) */
+  /* ШВЕЙЦАРСКАЯ СТРОКА БАЛАНСА (БЕЗ КОРОБОК — МЕЖДУ ДВУМЯ ЛИНИЯМИ) */
   .credits-grid {
     display: grid; grid-template-columns: repeat(4, 1fr);
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 15px; margin-bottom: 14px; overflow: hidden;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.045);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
   }
   .cred-pill {
-    padding: 11px 4px; text-align: center; position: relative;
+    padding: 10px 4px; text-align: left; position: relative;
   }
-  .cred-pill + .cred-pill::before {
-    content: ""; position: absolute; left: 0; top: 12px; bottom: 12px;
-    width: 1px; background: rgba(255,255,255,0.06);
-  }
-  .cred-val { font-size: 16.5px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  .cred-lbl { font-size: 10px; color: var(--muted); margin-top: 3px; font-weight: 500; letter-spacing: 0.01em; }
+  .cred-pill:not(:first-child) { padding-left: 12px; border-left: 1px solid var(--border); }
+  .cred-lbl { font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
+  .cred-val { font-family: var(--mono); font-size: 16px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; line-height: 1.1; }
 
-  /* Флагманская Hero-карточка на Главной */
-  .spotlight {
-    position: relative; overflow: hidden;
-    background: linear-gradient(160deg, #161821 0%, #101116 68%);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 20px; padding: 18px; margin-bottom: 16px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 14px 32px rgba(0,0,0,0.34);
+  /* РЕДАКЦИОННЫЙ HERO (ТИПОГРАФИКА — ЭТО И ЕСТЬ ДИЗАЙН) */
+  .editorial-hero {
+    padding: 2px 0 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 22px;
   }
-  .spot-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .spot-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 10.5px; font-weight: 600; color: var(--text);
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09);
-    padding: 3px 9px; border-radius: 999px; letter-spacing: 0.02em;
+  .ed-kicker {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+    color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase;
+    margin-bottom: 12px;
   }
-  .spot-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
-  .spot-meta { font-size: 11px; color: var(--muted); font-weight: 500; }
-  .spotlight h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 6px; }
-  .spotlight p { font-size: 13px; color: var(--muted); line-height: 1.48; margin-bottom: 14px; }
-  .spot-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
+  .ed-kicker-l { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
+  .signal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); display: inline-block; }
+  .editorial-hero h1 {
+    font-size: 27px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1;
+    color: var(--ink); margin-bottom: 11px; max-width: 340px;
+  }
+  .editorial-hero p {
+    font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 18px; max-width: 380px;
+  }
+  .ed-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .ed-link {
+    background: none; border: none; padding: 6px 0; cursor: pointer;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 600; color: var(--ink);
+    border-bottom: 1px solid var(--ink); letter-spacing: -0.01em;
+  }
+  .ed-link:active { opacity: 0.6; }
 
-  /* Кнопки — тактильный минимализм */
-  .btn {
-    width: 100%; border: none; border-radius: 12px; padding: 11px 14px;
-    font-family: inherit; font-size: 13.5px; font-weight: 600; color: var(--text);
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    transition: opacity 0.14s, transform 0.12s, background 0.14s;
-    letter-spacing: -0.01em;
+  /* ШВЕЙЦАРСКИЙ НУМЕРОВАННЫЙ КАТАЛОГ (БЕЗ BENTO-КОРОБОК И ИКОНОК В КВАДРАТАХ) */
+  .sec-row-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 8px;
   }
-  .btn:active { transform: scale(0.98); opacity: 0.88; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-glow {
-    background: #F5F6FA; color: #090A0D; font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 #FFFFFF;
+  .sec-label {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
   }
-  .btn-gold { background: var(--gold); color: #12100B; font-weight: 600; }
-  .btn-emerald { background: #16A34A; color: #FFFFFF; font-weight: 600; }
-  .btn-dark { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-weight: 500; }
-  .btn-sm { padding: 8px 12px; font-size: 12px; border-radius: 10px; width: auto; }
+  .catalog {
+    background: var(--surface);
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--border);
+    margin: 0 -16px 20px;
+    padding: 0 16px;
+  }
+  .cat-item {
+    display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 10px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: opacity 0.14s ease;
+  }
+  .cat-item:last-child { border-bottom: none; }
+  .cat-item:active { opacity: 0.55; }
+  .cat-num { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted-2); }
+  .cat-main { min-width: 0; }
+  .cat-title { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .cat-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.38; }
+  .cat-tag { font-family: var(--mono); font-size: 9.5px; font-weight: 600; color: var(--signal); letter-spacing: 0.04em; text-transform: uppercase; }
+  .cat-arrow { font-family: var(--mono); font-size: 14px; color: var(--muted-2); padding-left: 6px; }
 
-  /* Секции и Bento-сетка с векторными иконками */
-  .section-title {
-    font-size: 11px; font-weight: 600; color: var(--muted);
-    text-transform: uppercase; letter-spacing: 0.08em;
-    margin: 18px 2px 10px; display: flex; justify-content: space-between; align-items: center;
+  /* РАСКРЫВАЕМЫЕ РАЗДЕЛЫ (ЧИСТЫЕ ЛИНИИ) */
+  .ed-drawer {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
   }
-  .tools-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
-  .tool-card {
-    position: relative; background: var(--surface);
-    border: 1px solid var(--border); border-radius: 16px; padding: 14px; cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.042);
-    transition: border-color 0.16s, background 0.16s, transform 0.12s;
-    display: flex; flex-direction: column;
+  .ed-drawer summary {
+    padding: 14px 0; cursor: pointer; list-style: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
-  .tool-card:active { transform: scale(0.98); border-color: var(--border-hi); background: var(--surface-2); }
-  .tool-icon {
-    width: 34px; height: 34px; border-radius: 10px; margin-bottom: 11px;
-    background: var(--surface-2); border: 1px solid rgba(255,255,255,0.075);
-    display: flex; align-items: center; justify-content: center; color: var(--text);
-  }
-  .tool-icon svg { width: 17px; height: 17px; stroke-width: 1.75; }
-  .tool-name { font-size: 13.5px; font-weight: 600; margin-bottom: 3px; letter-spacing: -0.02em; color: var(--text); }
-  .tool-desc { font-size: 11.5px; color: var(--muted); line-height: 1.38; font-weight: 400; }
-  .tool-tag {
-    position: absolute; top: 12px; right: 12px;
-    font-size: 9.5px; font-weight: 600; color: var(--muted);
-    padding: 2px 7px; border-radius: 999px;
-    background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.06);
-  }
-  .tool-tag.gold { color: var(--gold); border-color: rgba(229,192,123,0.28); background: rgba(229,192,123,0.08); }
-
-  /* Раскрывающийся каталог дополнительных инструментов */
-  .more-drawer {
-    margin-top: 12px; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 16px; overflow: hidden;
-  }
-  .more-drawer summary {
-    padding: 13px 15px; font-size: 13px; font-weight: 600; color: var(--text);
-    cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center;
-  }
-  .more-drawer summary::-webkit-details-marker { display: none; }
-  .more-drawer summary::after { content: "Открыть"; font-size: 11.5px; color: var(--muted); font-weight: 500; }
-  .more-drawer[open] summary::after { content: "Свернуть"; }
-  .more-list { border-top: 1px solid var(--border); padding: 6px; display: grid; gap: 2px; }
+  .ed-drawer summary::-webkit-details-marker { display: none; }
+  .ed-drawer-t { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink); }
+  .ed-drawer-m { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .ed-drawer-body { padding: 4px 0 14px; border-top: 1px solid var(--border); }
   .more-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 10px; border-radius: 10px; cursor: pointer;
-    transition: background 0.14s;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer;
   }
-  .more-row:active { background: rgba(255,255,255,0.05); }
-  .more-row-t { font-size: 13px; font-weight: 500; color: var(--text); }
-  .more-row-s { font-size: 11px; color: var(--muted); margin-top: 1px; }
-  .more-chev { color: var(--muted-2); font-size: 14px; }
+  .more-row:last-child { border-bottom: none; }
+  .more-row:active { opacity: 0.55; }
+  .more-row-t { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .more-row-s { font-size: 12px; color: var(--muted); margin-top: 1px; }
 
-  /* Компактный сворачиваемый Ежедневный бонус (Колесо Фортуны) */
-  .wheel-drawer { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
-  .wheel-drawer summary {
-    padding: 13px 15px; cursor: pointer; list-style: none;
-    display: flex; justify-content: space-between; align-items: center;
+  /* ИНВЕРТИРОВАННАЯ ТЁМНАЯ ПЛИТА PRO (ЕДИНСТВЕННЫЙ КОНТРАСТНЫЙ ЯКОРЬ) */
+  .pro-slab {
+    margin-top: 18px;
+    background: var(--ink); color: var(--bg);
+    border-radius: 10px; padding: 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
   }
-  .wheel-drawer summary::-webkit-details-marker { display: none; }
-  .wheel-body { padding: 4px 15px 16px; text-align: center; border-top: 1px solid var(--border); }
-  .wheel-stage { position: relative; width: 168px; height: 168px; margin: 12px auto 12px; }
+  .pro-slab-k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #A3A096; margin-bottom: 4px; }
+  .pro-slab h3 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: #FFFFFF; }
+  .pro-slab p { font-size: 12px; color: #A3A096; margin-top: 3px; }
+  .pro-slab-btn {
+    flex-shrink: 0; border: none; border-radius: 7px; padding: 10px 14px;
+    background: #FFFFFF; color: var(--ink);
+    font-family: var(--sans); font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .pro-slab-btn:active { opacity: 0.8; }
+
+  /* КОЛЕСО ФОРТУНЫ (СДЕРЖАННАЯ МЕХАНИКА DIETER RAMS) */
+  .wheel-stage { position: relative; width: 164px; height: 164px; margin: 14px auto; }
   .wheel-pointer {
     position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 5;
-    width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent;
-    border-top: 16px solid #F5F6FA;
+    width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent;
+    border-top: 14px solid var(--signal);
   }
   .wheel-disc {
-    width: 168px; height: 168px; border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.16);
+    width: 164px; height: 164px; border-radius: 50%;
+    border: 2px solid var(--ink);
     background: conic-gradient(
-      #1D1F27 0deg 60deg,
-      #14161D 60deg 120deg,
-      #1E2420 120deg 180deg,
-      #1A1D2B 180deg 240deg,
-      #231E26 240deg 300deg,
-      #2B2518 300deg 360deg
+      #FFFFFF 0deg 60deg,
+      #ECEAE3 60deg 120deg,
+      #FFFFFF 120deg 180deg,
+      #ECEAE3 180deg 240deg,
+      #FFFFFF 240deg 300deg,
+      #141413 300deg 360deg
     );
     transition: transform 4.2s cubic-bezier(0.14, 0.85, 0.2, 1);
     position: relative;
   }
   .wheel-center {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-    width: 40px; height: 40px; border-radius: 50%; background: var(--bg);
-    border: 1.5px solid var(--border-hi); display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 600; color: var(--text); z-index: 4;
+    width: 40px; height: 40px; border-radius: 50%; background: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 600; color: #FFFFFF; z-index: 4;
   }
-  .wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 12px; }
-  .w-pill { font-size: 10.5px; font-weight: 500; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+  .wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px; }
+  .w-pill { font-family: var(--mono); font-size: 10.5px; font-weight: 500; padding: 3px 8px; border-radius: 4px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
 
-  /* Элегантная PRO-полоса внизу Главной */
-  .pro-strip {
-    margin-top: 12px; padding: 15px 16px; border-radius: 16px;
-    background: linear-gradient(135deg, rgba(229,192,123,0.08), rgba(16,17,22,0.95) 60%);
-    border: 1px solid rgba(229,192,123,0.24);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  /* ОБЩИЕ КАРТОЧКИ И ЭЛЕМЕНТЫ ОСТАЛЬНЫХ ВКЛАДОК (ЧИСТЫЙ БУМАЖНЫЙ СТИЛЬ) */
+  .glass {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
   }
-  .pro-strip h3 { font-size: 14px; font-weight: 600; color: var(--gold); letter-spacing: -0.015em; }
-  .pro-strip p { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
-  /* Формы, чипсы и подвкладки */
+  .btn {
+    width: 100%; border: none; border-radius: 8px; padding: 12px 16px;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 600; color: var(--ink);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: opacity 0.14s ease, transform 0.12s ease;
+    letter-spacing: -0.01em;
+  }
+  .btn:active { transform: scale(0.985); opacity: 0.82; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-glow { background: var(--ink); color: #FFFFFF; }
+  .btn-gold { background: var(--signal); color: #FFFFFF; }
+  .btn-emerald { background: #15803D; color: #FFFFFF; }
+  .btn-dark { background: var(--bg); border: 1px solid var(--border-hi); color: var(--ink); }
+  .btn-sm { padding: 8px 12px; font-size: 12px; border-radius: 7px; width: auto; }
+
   .input, .textarea, .select {
-    width: 100%; background: var(--surface-in); color: var(--text);
-    border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
-    font-family: inherit; font-size: 13px; outline: none; margin-bottom: 9px;
-    transition: border-color 0.15s;
+    width: 100%; background: var(--surface-in); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-family: var(--sans); font-size: 13.5px; outline: none; margin-bottom: 9px;
+    transition: border-color 0.14s, background 0.14s;
   }
-  .input:focus, .textarea:focus, .select:focus { border-color: var(--border-hi); }
-  .textarea { resize: vertical; min-height: 74px; }
+  .input:focus, .textarea:focus, .select:focus { border-color: var(--ink); background: var(--surface); }
+  .textarea { resize: vertical; min-height: 76px; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .chip { background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 500; cursor: pointer; }
-  .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  .chip { background: var(--bg); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .chip.active { background: var(--ink); color: #FFFFFF; border-color: var(--ink); font-weight: 600; }
 
-  .subtabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding: 2px 1px 4px; scrollbar-width: none; }
+  .subtabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; border-bottom: 1px solid var(--border); }
   .subtabs::-webkit-scrollbar { display: none; }
   .subtab {
-    flex-shrink: 0; white-space: nowrap; padding: 7px 12px; border-radius: 10px;
-    background: var(--surface); border: 1px solid var(--border);
-    color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer;
+    flex-shrink: 0; white-space: nowrap; padding: 6px 11px; border-radius: 6px;
+    background: transparent; border: 1px solid transparent;
+    color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer;
     transition: all 0.14s ease;
   }
-  .subtab.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  .subtab.active { background: var(--ink); color: #FFFFFF; font-weight: 600; }
 
   .chat-box { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-  .bubble { padding: 10px 13px; border-radius: 14px; font-size: 13px; line-height: 1.48; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
-  .bubble-user { align-self: flex-end; background: #2563EB; color: white; border-bottom-right-radius: 4px; }
-  .bubble-ai { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .bubble { padding: 10px 13px; border-radius: 10px; font-size: 13px; line-height: 1.5; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
+  .bubble-user { align-self: flex-end; background: var(--ink); color: #FFFFFF; }
+  .bubble-ai { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); color: var(--ink); }
 
   .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
-  .score-box { background: var(--surface-in); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; }
-  .score-num { font-size: 21px; font-weight: 600; }
-  .score-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; font-weight: 500; }
+  .score-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 6px; text-align: center; }
+  .score-num { font-family: var(--mono); font-size: 20px; font-weight: 600; }
+  .score-lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
-  .compare-wrap { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-top: 10px; background: #000; }
+  .compare-wrap { position: relative; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin-top: 10px; background: #000; }
   .compare-wrap img { display: block; width: 100%; height: auto; }
-  .compare-after { position: absolute; inset: 0; overflow: hidden; width: 50%; border-right: 2px solid #F5F6FA; }
+  .compare-after { position: absolute; inset: 0; overflow: hidden; width: 50%; border-right: 2px solid var(--signal); }
   .compare-after img { width: 100%; max-width: none; height: 100%; object-fit: cover; }
-  .compare-range { width: 100%; margin-top: 8px; accent-color: #F5F6FA; }
+  .compare-range { width: 100%; margin-top: 8px; accent-color: var(--ink); }
 
-  .plan-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 10px; }
-  .plan-card.featured { border: 1px solid rgba(229,192,123,0.45); background: #141418; }
+  .plan-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 10px; }
+  .plan-card.featured { border: 1.5px solid var(--ink); }
   .plan-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .plan-title { font-size: 15px; font-weight: 600; }
-  .plan-price { font-size: 16px; font-weight: 600; color: var(--gold); }
-  .plan-sub { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .plan-title { font-size: 15px; font-weight: 700; }
+  .plan-price { font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--signal); }
+  .plan-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
 
   .compare-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .compare-table td, .compare-table th { padding: 8px 5px; border-bottom: 1px solid var(--border); text-align: left; }
-  .compare-table td:last-child { color: #4ADE80; font-weight: 600; text-align: center; }
+  .compare-table td:last-child { color: var(--emerald); font-weight: 700; text-align: center; }
   .compare-table td:nth-child(2) { color: var(--muted); text-align: center; }
 
-  .result-box { background: var(--surface-in); border: 1px solid var(--border); border-radius: 13px; padding: 12px; margin-top: 10px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-  .result-img, .preview-img, .preview-vid { width: 100%; display: block; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: #000; }
+  .result-box { background: var(--surface-in); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; font-size: 12.5px; line-height: 1.52; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+  .result-img, .preview-img, .preview-vid { width: 100%; display: block; border-radius: 8px; margin-top: 8px; border: 1px solid var(--border); background: #141413; }
   .roi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
-  .roi-stat { background: var(--surface-in); border: 1px solid var(--border); border-radius: 11px; padding: 10px; }
-  .roi-stat .k { font-size: 10px; color: var(--muted); }
-  .roi-stat .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .roi-stat { background: var(--surface-in); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .roi-stat .k { font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .roi-stat .v { font-family: var(--mono); font-size: 15px; font-weight: 600; margin-top: 3px; color: var(--ink); }
 
-  /* ЧИСТЫЙ ДИЗАЙНЕРСКИЙ BOTTOM DOCK С ВЕКТОРНЫМИ SVG */
+  /* АРХИТЕКТУРНАЯ НИЖНЯЯ ПАНЕЛЬ (THINGS 3 / READ.CV — ОТ КРАЯ ДО КРАЯ, 1PX ЛИНИЯ) */
   .tabbar {
-    position: fixed; bottom: calc(8px + env(safe-area-inset-bottom)); left: 12px; right: 12px; z-index: 60;
-    max-width: 496px; margin: 0 auto;
-    background: rgba(16, 17, 22, 0.9); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
-    border: 1px solid rgba(255,255,255,0.09); border-radius: 20px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,255,255,0.06);
-    display: grid; grid-template-columns: repeat(6, 1fr); padding: 5px;
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
+    background: rgba(244, 243, 238, 0.94);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    max-width: 520px; margin: 0 auto;
   }
   .tab-btn {
     position: relative; background: none; border: none; color: var(--muted-2); cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    font-family: inherit; font-size: 9.5px; font-weight: 500; padding: 6px 2px; border-radius: 14px;
-    transition: color 0.16s ease, background 0.16s ease;
+    font-family: var(--sans); font-size: 10px; font-weight: 500; padding: 4px 2px 6px;
+    transition: color 0.14s ease;
   }
   .tab-btn .ic { display: flex; align-items: center; justify-content: center; height: 20px; }
-  .tab-btn .ic svg { width: 19px; height: 19px; stroke-width: 1.75; }
-  .tab-btn.active { color: var(--text); background: rgba(255,255,255,0.075); font-weight: 600; }
-  .tab-btn.pro-tab.active { color: var(--gold); background: rgba(229,192,123,0.1); }
+  .tab-btn .ic svg { width: 18px; height: 18px; stroke-width: 1.65; }
+  .tab-btn.active { color: var(--ink); font-weight: 700; }
+  .tab-btn.active::after {
+    content: ""; position: absolute; bottom: 0; width: 4px; height: 4px;
+    border-radius: 50%; background: var(--signal);
+  }
+  .tab-btn.pro-tab.active { color: var(--signal); }
 
   .toast {
     position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-110px);
-    background: #171921; color: var(--text); border: 1px solid var(--border-hi);
-    padding: 10px 16px; border-radius: 13px; font-size: 12.5px; font-weight: 500;
-    z-index: 999; box-shadow: 0 12px 32px rgba(0,0,0,0.55);
-    transition: transform 0.22s cubic-bezier(.22,1,.36,1); max-width: 92%; text-align: center;
+    background: var(--ink); color: #FFFFFF;
+    padding: 10px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    z-index: 999; box-shadow: 0 10px 26px rgba(20,20,19,0.22);
+    transition: transform 0.2s ease; max-width: 92%; text-align: center;
   }
   .toast.show { transform: translateX(-50%) translateY(0); }
 
-  .page { display: none; animation: fadeIn 0.18s ease; }
+  .page { display: none; animation: fadeIn 0.15s ease; }
   .page.active { display: block; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   .battle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  .battle-card { position: relative; background: var(--surface-in); border: 1px solid var(--border); border-radius: 13px; padding: 8px; text-align: center; }
-  .battle-card.winner { border-color: var(--gold); }
-  .battle-card img { width: 100%; border-radius: 9px; aspect-ratio: 1/1; object-fit: cover; }
-  .crown-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--gold); color: #12100B; font-size: 10px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .battle-card { position: relative; background: var(--surface-in); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+  .battle-card.winner { border-color: var(--ink); border-width: 1.5px; }
+  .battle-card img { width: 100%; border-radius: 6px; aspect-ratio: 1/1; object-fit: cover; }
+  .crown-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #FFFFFF; font-family: var(--mono); font-size: 9.5px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
   #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 998; }
 </style>
 </head>
@@ -364,13 +379,13 @@
 <div id="toast" class="toast"></div>
 
 <div class="container">
-  <!-- ЧИСТАЯ ШАПКА ПРОФИЛЯ -->
-  <header class="top-header">
+  <!-- ШВЕЙЦАРСКИЙ MASTHEAD -->
+  <header class="masthead">
     <div class="user-left">
       <div id="u-avatar" class="avatar">M</div>
       <div style="min-width:0">
-        <div id="u-name" class="user-name">MetaBreaker Studio</div>
-        <div id="u-sub" class="user-sub">Загрузка профиля...</div>
+        <div id="u-name" class="user-name">MetaBreaker</div>
+        <div id="u-sub" class="user-sub">Загрузка...</div>
       </div>
     </div>
     <div id="u-badge" class="badge badge-free">FREE</div>
@@ -379,119 +394,140 @@
   <!-- ПОИСК -->
   <div class="search-wrap">
     <span class="search-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-    <input id="global-search" class="search-inp" placeholder="Поиск по инструментам..." oninput="runGlobalSearch(this.value)">
+    <input id="global-search" class="search-inp" placeholder="Найти инструмент..." oninput="runGlobalSearch(this.value)">
     <div id="search-results" class="search-results"></div>
   </div>
 
-  <!-- ЕДИНАЯ ПОЛОСА БАЛАНСА (REVOLUT STYLE) -->
+  <!-- БАЛАНС — ЧИСТАЯ ТАБЛИЧНАЯ СТРОКА -->
   <div class="credits-grid">
-    <div class="cred-pill"><div id="c-creative" class="cred-val">—</div><div class="cred-lbl">Креативы</div></div>
-    <div class="cred-pill"><div id="c-ai" class="cred-val">—</div><div class="cred-lbl">ИИ</div></div>
-    <div class="cred-pill"><div id="c-video" class="cred-val">—</div><div class="cred-lbl">Видео</div></div>
-    <div class="cred-pill"><div id="c-tools" class="cred-val">—</div><div class="cred-lbl">Тулзы</div></div>
+    <div class="cred-pill"><div class="cred-lbl">Крео</div><div id="c-creative" class="cred-val">—</div></div>
+    <div class="cred-pill"><div class="cred-lbl">ИИ</div><div id="c-ai" class="cred-val">—</div></div>
+    <div class="cred-pill"><div class="cred-lbl">Видео</div><div id="c-video" class="cred-val">—</div></div>
+    <div class="cred-pill"><div class="cred-lbl">Тулзы</div><div id="c-tools" class="cred-val">—</div></div>
   </div>
 
   <!-- ==================== 1. ГЛАВНАЯ ==================== -->
   <section id="page-home" class="page active">
-    <!-- ФЛАГМАНСКАЯ КАРТОЧКА -->
-    <div class="spotlight">
-      <div class="spot-top">
-        <span class="spot-pill"><span class="spot-dot"></span>Новое</span>
-        <span id="global-ops" class="spot-meta">0 операций</span>
+    <!-- РЕДАКЦИОННЫЙ HERO -->
+    <div class="editorial-hero">
+      <div class="ed-kicker">
+        <span class="ed-kicker-l"><span class="signal-dot"></span>00 / iPhone Live</span>
+        <span id="global-ops">0 оп.</span>
       </div>
-      <h2>iPhone Live Видео</h2>
-      <p>Анимированные записи экрана iPhone 16 Pro со звуком iOS — поток пушей, переписка «печатает...» и рост баланса в MP4 9:16.</p>
-      <div class="spot-actions">
-        <button class="btn btn-glow" onclick="openSub('video','iphonelive')">Создать видео →</button>
-        <button class="btn btn-dark" onclick="openSub('creative','mock')">Макеты iOS</button>
-      </div>
-    </div>
-
-    <div class="section-title">
-      <span>Основные инструменты</span>
-      <span style="font-size:11px;color:var(--muted-2);text-transform:none;letter-spacing:0;">Быстрый доступ</span>
-    </div>
-
-    <div class="tools-grid">
-      <div class="tool-card" onclick="openSub('creative','mock')">
-        <span class="tool-tag">iOS 18</span>
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="10" y1="18" x2="14" y2="18"/></svg></div>
-        <div class="tool-name">Макеты iPhone</div>
-        <div class="tool-desc">Пуши, переписки, чеки банков, крипто и отзывы</div>
-      </div>
-      <div class="tool-card" onclick="openSub('creative','fullland')">
-        <span class="tool-tag">D2C</span>
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="20" x2="9" y2="9"/></svg></div>
-        <div class="tool-name">Лендинг 1-клик</div>
-        <div class="tool-desc">Чистая HTML-вёрстка с отзывами, FAQ и UTM</div>
-      </div>
-      <div class="tool-card" onclick="openSub('tools','cpachats')">
-        <span class="tool-tag gold">VIP</span>
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
-        <div class="tool-name">Парсер CPA</div>
-        <div class="tool-desc">Живые чаты и каналы MediaBuying без ботов</div>
-      </div>
-      <div class="tool-card" onclick="openSub('ai','img')">
-        <span class="tool-tag">FLUX</span>
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></div>
-        <div class="tool-name">ИИ-Фото и Чат</div>
-        <div class="tool-desc">Генерация FLUX, копирайтинг и разбор связок</div>
-      </div>
-      <div class="tool-card" onclick="openSub('creative','muniq')">
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></div>
-        <div class="tool-name">Уникализатор</div>
-        <div class="tool-desc">Мульти-уник ZIP, HD-апскейл и чистка метаданных</div>
-      </div>
-      <div class="tool-card" onclick="openSub('ai','mvoice')">
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></div>
-        <div class="tool-name">Озвучка ×5 ГЕО</div>
-        <div class="tool-desc">Перевод, голос MP3 и SRT субтитры в одном ZIP</div>
-      </div>
-      <div class="tool-card" onclick="openSub('creative','wp2')">
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
-        <div class="tool-name">White Page 2.0</div>
-        <div class="tool-desc">4-страничный сайт со статьями и Cookie</div>
-      </div>
-      <div class="tool-card" onclick="openSub('ai','doctor')">
-        <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
-        <div class="tool-name">Доктор связок</div>
-        <div class="tool-desc">Диагноз слива по метрикам и Policy Shield</div>
+      <h1>Живые скринкасты iPhone со звуком</h1>
+      <p>Поток банковских пушей, переписка с «печатает...» и накрутка баланса в MP4 9:16 — готово за несколько секунд.</p>
+      <div class="ed-actions">
+        <button class="btn btn-glow btn-sm" style="padding:11px 18px;font-size:13.5px;" onclick="openSub('video','iphonelive')">Создать видео →</button>
+        <button class="ed-link" onclick="openSub('creative','mock')">Статичные макеты iOS</button>
       </div>
     </div>
 
-    <!-- РАСКРЫВАЮЩИЙСЯ СПИСОК ДОПОЛНИТЕЛЬНЫХ ИНСТРУМЕНТОВ -->
-    <details class="more-drawer">
-      <summary>Все PRO-инструменты (12)</summary>
-      <div class="more-list">
-        <div class="more-row" onclick="openSub('ai','hl10x')"><div><div class="more-row-t">Усилитель заголовков 10×</div><div class="more-row-s">10 формул заголовков с прогнозом CTR</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('creative','capcut')"><div><div class="more-row-t">CapCut плашки ×5 (PNG)</div><div class="more-row-s">Прозрачные хук-бары 1080×360 в ZIP</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('creative','nugc')"><div><div class="more-row-t">Натив UGC-креативы</div><div class="more-row-s">Заметки, До/После, Опросник, iOS 18</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('video','ctabar')"><div><div class="more-row-t">Видео CTA-Бар</div><div class="more-row-s">Хук сверху и плашка CTA снизу на видео</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('ai','reelsseo')"><div><div class="more-row-t">Reels SEO-Бустер</div><div class="more-row-s">Описание, 15 тегов и первые комментарии</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('ai','spynav')"><div><div class="more-row-t">Spy-Навигатор</div><div class="more-row-s">Meta Ad Library + TikTok + 3 контр-хука</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('creative','fp')"><div><div class="more-row-t">Fan Page Пак</div><div class="more-row-s">Аватар, обложка и 5 постов прогрева FB</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('ai','quiz')"><div><div class="more-row-t">Квиз-Воронка HTML</div><div class="more-row-s">5 вопросов + готовый файл с пробросом UTM</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('tools','currency');runCurrency()"><div><div class="more-row-t">Конвертер выплат</div><div class="more-row-s">Живые курсы валют с учётом комиссии</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('tools','dommon');loadDomMonitors()"><div><div class="more-row-t">Монитор доменов 24/7</div><div class="more-row-s">Проверка HTTP и SSL с алертами в Telegram</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('tools','breakeven');runBreakEven()"><div><div class="more-row-t">Матрица безубыточности</div><div class="more-row-s">Расчёт Апрув × CPC</div></div><span class="more-chev">›</span></div>
-        <div class="more-row" onclick="openSub('tools','fatigue');runAdFatigue()"><div><div class="more-row-t">Усталость креатива и Чек-лист</div><div class="more-row-s">Индекс выгорания 0–100% и проверка перед заливом</div></div><span class="more-chev">›</span></div>
+    <!-- НУМЕРОВАННЫЙ ШВЕЙЦАРСКИЙ КАТАЛОГ -->
+    <div class="sec-row-head">
+      <span class="sec-label">01 / Основные инструменты</span>
+      <span class="sec-label" style="color:var(--muted-2);">08</span>
+    </div>
+
+    <div class="catalog">
+      <div class="cat-item" onclick="openSub('creative','mock')">
+        <span class="cat-num">01</span>
+        <div class="cat-main">
+          <div class="cat-title">Макеты iPhone iOS 18</div>
+          <div class="cat-sub">Пуши, чаты Telegram/WA, чеки Сбер/Stripe/USDT и отзывы</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('creative','fullland')">
+        <span class="cat-num">02</span>
+        <div class="cat-main">
+          <div class="cat-title">Лендинг в 1 клик</div>
+          <div class="cat-sub">Чистая коммерческая HTML-вёрстка с отзывами, FAQ и UTM</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('tools','cpachats')">
+        <span class="cat-num">03</span>
+        <div class="cat-main">
+          <div class="cat-title">Парсер CPA-чатов <span class="cat-tag">VIP</span></div>
+          <div class="cat-sub">Живые флуд-чаты и каналы MediaBuying без ботов</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('ai','img')">
+        <span class="cat-num">04</span>
+        <div class="cat-main">
+          <div class="cat-title">ИИ-студия (FLUX + Чат)</div>
+          <div class="cat-sub">Генерация фото, тексты, сценарии Reels и разбор связок</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('creative','muniq')">
+        <span class="cat-num">05</span>
+        <div class="cat-main">
+          <div class="cat-title">Уникализатор и HD</div>
+          <div class="cat-sub">Мульти-уник ZIP, улучшение фото и чистка метаданных</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('ai','mvoice')">
+        <span class="cat-num">06</span>
+        <div class="cat-main">
+          <div class="cat-title">Озвучка ×5 ГЕО</div>
+          <div class="cat-sub">Перевод, голос MP3 и субтитры SRT в одном архиве</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('creative','wp2')">
+        <span class="cat-num">07</span>
+        <div class="cat-main">
+          <div class="cat-title">White Page 2.0</div>
+          <div class="cat-sub">4-страничный сайт со статьями и Cookie для модерации</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+      <div class="cat-item" onclick="openSub('ai','doctor')">
+        <span class="cat-num">08</span>
+        <div class="cat-main">
+          <div class="cat-title">Доктор связок</div>
+          <div class="cat-sub">Диагностика слива по метрикам и проверка Policy Shield</div>
+        </div>
+        <span class="cat-arrow">→</span>
+      </div>
+    </div>
+
+    <!-- РАСКРЫВАЕМЫЙ СПИСОК PRO-МОДУЛЕЙ -->
+    <details class="ed-drawer">
+      <summary>
+        <span class="ed-drawer-t">Все остальные модули</span>
+        <span class="ed-drawer-m">12 +</span>
+      </summary>
+      <div class="ed-drawer-body">
+        <div class="more-row" onclick="openSub('ai','hl10x')"><div><div class="more-row-t">Усилитель заголовков 10×</div><div class="more-row-s">10 формул заголовков с прогнозом CTR</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('creative','capcut')"><div><div class="more-row-t">CapCut плашки ×5</div><div class="more-row-s">Прозрачные PNG хук-бары 1080×360</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('creative','nugc')"><div><div class="more-row-t">Натив UGC-креативы</div><div class="more-row-s">Заметки, До/После, Опросник, iOS 18</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('video','ctabar')"><div><div class="more-row-t">Видео CTA-Бар</div><div class="more-row-s">Хук сверху и плашка CTA снизу на видео</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('ai','reelsseo')"><div><div class="more-row-t">Reels SEO-Бустер</div><div class="more-row-s">Описание, 15 тегов и первые комментарии</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('ai','spynav')"><div><div class="more-row-t">Spy-Навигатор</div><div class="more-row-s">Meta Ad Library + TikTok + 3 контр-хука</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('creative','fp')"><div><div class="more-row-t">Fan Page Пак</div><div class="more-row-s">Аватар, обложка и 5 постов для прогрева FB</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('ai','quiz')"><div><div class="more-row-t">Квиз-Воронка HTML</div><div class="more-row-s">5 вопросов + готовый файл с UTM</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('tools','currency');runCurrency()"><div><div class="more-row-t">Конвертер выплат</div><div class="more-row-s">Живые курсы валют с комиссией</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('tools','dommon');loadDomMonitors()"><div><div class="more-row-t">Монитор доменов 24/7</div><div class="more-row-s">Проверка HTTP/SSL с алертами в Telegram</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('tools','breakeven');runBreakEven()"><div><div class="more-row-t">Матрица безубыточности</div><div class="more-row-s">Расчёт Апрув × CPC</div></div><span class="cat-arrow">→</span></div>
+        <div class="more-row" onclick="openSub('tools','fatigue');runAdFatigue()"><div><div class="more-row-t">Усталость креатива и Чек-лист</div><div class="more-row-s">Индекс выгорания 0–100% и проверка залива</div></div><span class="cat-arrow">→</span></div>
       </div>
     </details>
 
-    <!-- ЕЖЕДНЕВНЫЙ БОНУС (АККУРАТНЫЙ СВОРАЧИВАЕМЫЙ БЛОК) -->
-    <details class="wheel-drawer">
+    <!-- ЕЖЕДНЕВНЫЙ БОНУС -->
+    <details class="ed-drawer" style="border-top:none;margin-top:-12px;">
       <summary>
-        <div>
-          <div style="font-size:13px;font-weight:600;color:var(--text);">Ежедневный бонус</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:1px;">До +20 кредитов или 1 день PRO каждые 24ч</div>
-        </div>
-        <span id="streak-pill" style="font-size:11.5px;font-weight:600;color:var(--gold);">Серия: 0 дн.</span>
+        <span class="ed-drawer-t">Ежедневный бонус</span>
+        <span id="streak-pill" class="ed-drawer-m" style="color:var(--signal);">Серия: 0 дн.</span>
       </summary>
-      <div class="wheel-body">
+      <div class="ed-drawer-body" style="text-align:center;">
         <div class="wheel-stage">
           <div class="wheel-pointer"></div>
           <div id="wheel-disc" class="wheel-disc"></div>
-          <div class="wheel-center">24ч</div>
+          <div class="wheel-center">24H</div>
         </div>
         <div class="wheel-legend">
           <span class="w-pill">+2</span>
@@ -499,44 +535,45 @@
           <span class="w-pill">+5</span>
           <span class="w-pill">+10</span>
           <span class="w-pill">+20</span>
-          <span class="w-pill" style="color:var(--gold);border-color:rgba(229,192,123,0.3);">1д PRO</span>
+          <span class="w-pill" style="background:var(--ink);color:#fff;border-color:var(--ink);">1д PRO</span>
         </div>
         <button id="btn-spin" class="btn btn-glow" onclick="spinWheel()">Крутить рулетку</button>
-        <div id="wheel-msg" style="font-size:12px;color:#4ADE80;margin-top:8px;font-weight:600;"></div>
+        <div id="wheel-msg" style="font-size:12px;color:var(--emerald);margin-top:8px;font-weight:600;"></div>
       </div>
     </details>
 
-    <!-- ТИХАЯ ПРЕМИАЛЬНАЯ ПОЛОСА PRO -->
-    <div class="pro-strip">
+    <!-- ИНВЕРТИРОВАННАЯ ТЁМНАЯ ПЛИТА PRO -->
+    <div class="pro-slab">
       <div>
-        <h3>Безлимит PRO</h3>
-        <p>Все модули без лимитов • тест 3 дня за 29 ⭐</p>
+        <div class="pro-slab-k">Безлимит • Все модули</div>
+        <h3>MetaBreaker PRO</h3>
+        <p>Тест 3 дня за 29 ⭐ или месяц без ограничений</p>
       </div>
-      <button class="btn btn-dark btn-sm" style="border-color:rgba(229,192,123,0.35);color:var(--gold);" onclick="switchTab('pro')">Тарифы</button>
+      <button class="pro-slab-btn" onclick="switchTab('pro')">Тарифы →</button>
     </div>
   </section>
 
   <!-- ==================== 2. ИИ-СТУДИЯ ==================== -->
   <section id="page-ai" class="page">
     <div class="subtabs">
-      <div class="subtab active" data-sub="ai-angles" onclick="openSub('ai','angles')">🧠 5 Углов</div>
-      <div class="subtab" data-sub="ai-hl10x" onclick="openSub('ai','hl10x')">⚡ 10× Заголовки</div>
-      <div class="subtab" data-sub="ai-reelsseo" onclick="openSub('ai','reelsseo')">🎯 Reels SEO</div>
-      <div class="subtab" data-sub="ai-mvoice" onclick="openSub('ai','mvoice')">🎙️ Озвучка ×5</div>
-      <div class="subtab" data-sub="ai-spynav" onclick="openSub('ai','spynav')">🕵️‍♂️ Spy-Нав</div>
-      <div class="subtab" data-sub="ai-quiz" onclick="openSub('ai','quiz')">🎣 Квиз HTML</div>
-      <div class="subtab" data-sub="ai-tgads" onclick="openSub('ai','tgads')">✈️ TG Ads ≤160</div>
-      <div class="subtab" data-sub="ai-doctor" onclick="openSub('ai','doctor')">🩺 Доктор</div>
-      <div class="subtab" data-sub="ai-policy" onclick="openSub('ai','policy')">🛡️ Policy Shield</div>
-      <div class="subtab" data-sub="ai-audit" onclick="openSub('ai','audit')">🎯 Аудитор</div>
-      <div class="subtab" data-sub="ai-battle" onclick="openSub('ai','battle')">⚔️ A/B Битва</div>
-      <div class="subtab" data-sub="ai-ugc" onclick="openSub('ai','ugc')">🎬 UGC-ТЗ</div>
-      <div class="subtab" data-sub="ai-comments" onclick="openSub('ai','comments')">💬 Комменты</div>
-      <div class="subtab" data-sub="ai-chat" onclick="openSub('ai','chat')">💬 Чат</div>
-      <div class="subtab" data-sub="ai-img" onclick="openSub('ai','img')">🎨 Фото</div>
-      <div class="subtab" data-sub="ai-reels" onclick="openSub('ai','reels')">🎬 Reels</div>
-      <div class="subtab" data-sub="ai-text" onclick="openSub('ai','text')">📝 Тексты</div>
-      <div class="subtab" data-sub="ai-voice" onclick="openSub('ai','voice')">🎙️ Голос</div>
+      <div class="subtab active" data-sub="ai-angles" onclick="openSub('ai','angles')">5 Углов</div>
+      <div class="subtab" data-sub="ai-hl10x" onclick="openSub('ai','hl10x')">10× Заголовки</div>
+      <div class="subtab" data-sub="ai-reelsseo" onclick="openSub('ai','reelsseo')">Reels SEO</div>
+      <div class="subtab" data-sub="ai-mvoice" onclick="openSub('ai','mvoice')">Озвучка ×5</div>
+      <div class="subtab" data-sub="ai-spynav" onclick="openSub('ai','spynav')">Spy-Нав</div>
+      <div class="subtab" data-sub="ai-quiz" onclick="openSub('ai','quiz')">Квиз HTML</div>
+      <div class="subtab" data-sub="ai-tgads" onclick="openSub('ai','tgads')">TG Ads ≤160</div>
+      <div class="subtab" data-sub="ai-doctor" onclick="openSub('ai','doctor')">Доктор</div>
+      <div class="subtab" data-sub="ai-policy" onclick="openSub('ai','policy')">Policy Shield</div>
+      <div class="subtab" data-sub="ai-audit" onclick="openSub('ai','audit')">Аудитор</div>
+      <div class="subtab" data-sub="ai-battle" onclick="openSub('ai','battle')">A/B Битва</div>
+      <div class="subtab" data-sub="ai-ugc" onclick="openSub('ai','ugc')">UGC-ТЗ</div>
+      <div class="subtab" data-sub="ai-comments" onclick="openSub('ai','comments')">Комменты</div>
+      <div class="subtab" data-sub="ai-chat" onclick="openSub('ai','chat')">Чат</div>
+      <div class="subtab" data-sub="ai-img" onclick="openSub('ai','img')">Фото</div>
+      <div class="subtab" data-sub="ai-reels" onclick="openSub('ai','reels')">Reels</div>
+      <div class="subtab" data-sub="ai-text" onclick="openSub('ai','text')">Тексты</div>
+      <div class="subtab" data-sub="ai-voice" onclick="openSub('ai','voice')">Голос</div>
     </div>
 
     <!-- v7.0: 5 БОЕВЫХ УГЛОВ ОФФЕРА -->
@@ -690,7 +727,7 @@
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи 2 варианта креатива — ИИ сравнит их как топ-медиабайер и выберет, какой соберёт выше CTR!</div>
       <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;color:#818CF8;">🅰️ Креатив A:</div>
       <input type="file" id="ab-file-a" accept="image/*" class="input">
-      <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;color:#38BDF8;">🅱️ Креатив B:</div>
+      <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;color:#0369A1;">🅱️ Креатив B:</div>
       <input type="file" id="ab-file-b" accept="image/*" class="input">
       <button id="btn-battle" class="btn btn-gold" onclick="runAbBattle()">⚔️ Начать A/B Битву!</button>
       <div id="battle-res"></div>
@@ -778,26 +815,26 @@
   <!-- ==================== 3. КРЕАТИВЫ ==================== -->
   <section id="page-creative" class="page">
     <div class="subtabs">
-      <div class="subtab active" data-sub="creative-banner" onclick="openSub('creative','banner')">🎨 Баннер</div>
-      <div class="subtab" data-sub="creative-fullland" onclick="openSub('creative','fullland')">⚡ Лендинг HTML</div>
-      <div class="subtab" data-sub="creative-capcut" onclick="openSub('creative','capcut')">🎬 CapCut ×5</div>
-      <div class="subtab" data-sub="creative-nugc" onclick="openSub('creative','nugc')">🎭 Натив UGC</div>
-      <div class="subtab" data-sub="creative-wp2" onclick="openSub('creative','wp2')">🌐 WhitePage 2.0</div>
-      <div class="subtab" data-sub="creative-fp" onclick="openSub('creative','fp')">⚡ Fan Page Пак</div>
-      <div class="subtab" data-sub="creative-adprev" onclick="openSub('creative','adprev');updateAdPreview()">📱 Превью</div>
-      <div class="subtab" data-sub="creative-flex" onclick="openSub('creative','flex')">🖼️ Флекс PNG</div>
-      <div class="subtab" data-sub="creative-matrix" onclick="openSub('creative','matrix')">🏭 Матрица 3×3</div>
-      <div class="subtab" data-sub="creative-safezone" onclick="openSub('creative','safezone')">📐 Safe-Zone</div>
-      <div class="subtab" data-sub="creative-branddna" onclick="openSub('creative','branddna')">🔎 Brand DNA</div>
-      <div class="subtab" data-sub="creative-multigeo" onclick="openSub('creative','multigeo')">🌍 Мульти-ГЕО</div>
-      <div class="subtab" data-sub="creative-carousel" onclick="openSub('creative','carousel')">🎠 Карусель</div>
-      <div class="subtab" data-sub="creative-remix" onclick="openSub('creative','remix')">🔥 Spy Ремикс</div>
-      <div class="subtab" data-sub="creative-pre" onclick="openSub('creative','pre')">🌐 Преленд 2.0</div>
-      <div class="subtab" data-sub="creative-muniq" onclick="openSub('creative','muniq')">📦 Мульти-Уник</div>
-      <div class="subtab" data-sub="creative-hd" onclick="openSub('creative','hd')">✨ HD Фото</div>
-      <div class="subtab" data-sub="creative-edit" onclick="openSub('creative','edit')">🖼️ Редактор</div>
-      <div class="subtab" data-sub="creative-wp" onclick="openSub('creative','wp')">📄 White Page</div>
-      <div class="subtab" data-sub="creative-mock" onclick="openSub('creative','mock')">📱 Макеты</div>
+      <div class="subtab active" data-sub="creative-banner" onclick="openSub('creative','banner')">Баннер</div>
+      <div class="subtab" data-sub="creative-fullland" onclick="openSub('creative','fullland')">Лендинг HTML</div>
+      <div class="subtab" data-sub="creative-capcut" onclick="openSub('creative','capcut')">CapCut ×5</div>
+      <div class="subtab" data-sub="creative-nugc" onclick="openSub('creative','nugc')">Натив UGC</div>
+      <div class="subtab" data-sub="creative-wp2" onclick="openSub('creative','wp2')">WhitePage 2.0</div>
+      <div class="subtab" data-sub="creative-fp" onclick="openSub('creative','fp')">Fan Page Пак</div>
+      <div class="subtab" data-sub="creative-adprev" onclick="openSub('creative','adprev');updateAdPreview()">Превью</div>
+      <div class="subtab" data-sub="creative-flex" onclick="openSub('creative','flex')">Флекс PNG</div>
+      <div class="subtab" data-sub="creative-matrix" onclick="openSub('creative','matrix')">Матрица 3×3</div>
+      <div class="subtab" data-sub="creative-safezone" onclick="openSub('creative','safezone')">Safe-Zone</div>
+      <div class="subtab" data-sub="creative-branddna" onclick="openSub('creative','branddna')">Brand DNA</div>
+      <div class="subtab" data-sub="creative-multigeo" onclick="openSub('creative','multigeo')">Мульти-ГЕО</div>
+      <div class="subtab" data-sub="creative-carousel" onclick="openSub('creative','carousel')">Карусель</div>
+      <div class="subtab" data-sub="creative-remix" onclick="openSub('creative','remix')">Spy Ремикс</div>
+      <div class="subtab" data-sub="creative-pre" onclick="openSub('creative','pre')">Преленд 2.0</div>
+      <div class="subtab" data-sub="creative-muniq" onclick="openSub('creative','muniq')">Мульти-Уник</div>
+      <div class="subtab" data-sub="creative-hd" onclick="openSub('creative','hd')">HD Фото</div>
+      <div class="subtab" data-sub="creative-edit" onclick="openSub('creative','edit')">Редактор</div>
+      <div class="subtab" data-sub="creative-wp" onclick="openSub('creative','wp')">White Page</div>
+      <div class="subtab" data-sub="creative-mock" onclick="openSub('creative','mock')">Макеты</div>
     </div>
 
     <!-- v7.0: PRODUCT BANNER STUDIO -->
@@ -1092,19 +1129,19 @@
   <!-- ==================== 4. ВИДЕО-СТУДИЯ ==================== -->
   <section id="page-video" class="page">
     <div class="subtabs">
-      <div class="subtab active" data-sub="video-iphonelive" onclick="openSub('video','iphonelive')">📱 iPhone Live MP4</div>
-      <div class="subtab" data-sub="video-faceless" onclick="openSub('video','faceless')">🚀 AI Reels</div>
-      <div class="subtab" data-sub="video-hsplit" onclick="openSub('video','hsplit')">⚡ Сплиттер 3×1</div>
-      <div class="subtab" data-sub="video-ctabar" onclick="openSub('video','ctabar')">🎬 CTA-Бар</div>
-      <div class="subtab" data-sub="video-intercept" onclick="openSub('video','intercept')">🔄 Перехват URL</div>
-      <div class="subtab" data-sub="video-jumpcut" onclick="openSub('video','jumpcut')">✂️ JumpCut</div>
-      <div class="subtab" data-sub="video-adspec" onclick="openSub('video','adspec')">🎚️ Ad-Spec</div>
-      <div class="subtab" data-sub="video-reels916" onclick="openSub('video','reels916')">📱 9:16 Blur</div>
-      <div class="subtab" data-sub="video-sub" onclick="openSub('video','sub')">🔤 Субтитры</div>
-      <div class="subtab" data-sub="video-dub" onclick="openSub('video','dub')">🗣️ Дубляж</div>
-      <div class="subtab" data-sub="video-dl" onclick="openSub('video','dl')">📥 Скачать</div>
-      <div class="subtab" data-sub="video-trim" onclick="openSub('video','trim')">✂️ Обрезка</div>
-      <div class="subtab" data-sub="video-conv" onclick="openSub('video','conv')">🎞️ MP3/GIF</div>
+      <div class="subtab active" data-sub="video-iphonelive" onclick="openSub('video','iphonelive')">iPhone Live MP4</div>
+      <div class="subtab" data-sub="video-faceless" onclick="openSub('video','faceless')">AI Reels</div>
+      <div class="subtab" data-sub="video-hsplit" onclick="openSub('video','hsplit')">Сплиттер 3×1</div>
+      <div class="subtab" data-sub="video-ctabar" onclick="openSub('video','ctabar')">CTA-Бар</div>
+      <div class="subtab" data-sub="video-intercept" onclick="openSub('video','intercept')">Перехват URL</div>
+      <div class="subtab" data-sub="video-jumpcut" onclick="openSub('video','jumpcut')">JumpCut</div>
+      <div class="subtab" data-sub="video-adspec" onclick="openSub('video','adspec')">Ad-Spec</div>
+      <div class="subtab" data-sub="video-reels916" onclick="openSub('video','reels916')">9:16 Blur</div>
+      <div class="subtab" data-sub="video-sub" onclick="openSub('video','sub')">Субтитры</div>
+      <div class="subtab" data-sub="video-dub" onclick="openSub('video','dub')">Дубляж</div>
+      <div class="subtab" data-sub="video-dl" onclick="openSub('video','dl')">Скачать</div>
+      <div class="subtab" data-sub="video-trim" onclick="openSub('video','trim')">Обрезка</div>
+      <div class="subtab" data-sub="video-conv" onclick="openSub('video','conv')">MP3/GIF</div>
     </div>
 
     <!-- EXCLUSIVE: ЖИВАЯ ЗАПИСЬ ЭКРАНА IPHONE 16 PRO / iOS 18 (MP4 9:16 СО ЗВУКОМ) -->
@@ -1270,26 +1307,26 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
   <!-- ==================== 5. ИНСТРУМЕНТЫ ==================== -->
   <section id="page-tools" class="page">
     <div class="subtabs">
-      <div class="subtab active" data-sub="tools-keitaro" onclick="openSub('tools','keitaro');loadKeitaroConfig()">🟣 Keitaro</div>
-      <div class="subtab" data-sub="tools-cpachats" onclick="openSub('tools','cpachats')">💬 CPA-Чаты</div>
-      <div class="subtab" data-sub="tools-currency" onclick="openSub('tools','currency');runCurrency()">💳 Валюты</div>
-      <div class="subtab" data-sub="tools-dommon" onclick="openSub('tools','dommon');loadDomMonitors()">🔔 Монитор 24/7</div>
-      <div class="subtab" data-sub="tools-breakeven" onclick="openSub('tools','breakeven');runBreakEven()">📊 Безубыточность</div>
-      <div class="subtab" data-sub="tools-fatigue" onclick="openSub('tools','fatigue');runAdFatigue()">🔥 Усталость</div>
-      <div class="subtab" data-sub="tools-tracker" onclick="openSub('tools','tracker');loadTracker()">📈 Трекер</div>
-      <div class="subtab" data-sub="tools-abstat" onclick="openSub('tools','abstat')">📊 A/B Z-Test</div>
-      <div class="subtab" data-sub="tools-scale" onclick="openSub('tools','scale')">📅 Скейл 14д</div>
-      <div class="subtab" data-sub="tools-checklist" onclick="openSub('tools','checklist');loadChecklist()">🧪 Чек-лист</div>
-      <div class="subtab" data-sub="tools-sim" onclick="openSub('tools','sim');calcUnitSim()">💸 Симулятор</div>
-      <div class="subtab" data-sub="tools-naming" onclick="openSub('tools','naming')">🏷️ Нейминг/UTM</div>
-      <div class="subtab" data-sub="tools-geo" onclick="openSub('tools','geo');loadGeoPulse()">🌎 ГЕО-Пульт</div>
-      <div class="subtab" data-sub="tools-speed" onclick="openSub('tools','speed')">⚡ Speed/WebP</div>
-      <div class="subtab" data-sub="tools-bundle" onclick="openSub('tools','bundle')">⚡ Связка 1-клик</div>
-      <div class="subtab" data-sub="tools-roi" onclick="openSub('tools','roi')">📊 ROI</div>
-      <div class="subtab" data-sub="tools-lp" onclick="openSub('tools','lp')">🌐 Лендинг</div>
-      <div class="subtab" data-sub="tools-dom" onclick="openSub('tools','dom')">🛡️ Домен</div>
-      <div class="subtab" data-sub="tools-qr" onclick="openSub('tools','qr')">📱 QR</div>
-      <div class="subtab" data-sub="tools-more" onclick="openSub('tools','more')">🧹 Прокси PRO</div>
+      <div class="subtab active" data-sub="tools-keitaro" onclick="openSub('tools','keitaro');loadKeitaroConfig()">Keitaro</div>
+      <div class="subtab" data-sub="tools-cpachats" onclick="openSub('tools','cpachats')">CPA-Чаты</div>
+      <div class="subtab" data-sub="tools-currency" onclick="openSub('tools','currency');runCurrency()">Валюты</div>
+      <div class="subtab" data-sub="tools-dommon" onclick="openSub('tools','dommon');loadDomMonitors()">Монитор 24/7</div>
+      <div class="subtab" data-sub="tools-breakeven" onclick="openSub('tools','breakeven');runBreakEven()">Безубыточность</div>
+      <div class="subtab" data-sub="tools-fatigue" onclick="openSub('tools','fatigue');runAdFatigue()">Усталость</div>
+      <div class="subtab" data-sub="tools-tracker" onclick="openSub('tools','tracker');loadTracker()">Трекер</div>
+      <div class="subtab" data-sub="tools-abstat" onclick="openSub('tools','abstat')">A/B Z-Test</div>
+      <div class="subtab" data-sub="tools-scale" onclick="openSub('tools','scale')">Скейл 14д</div>
+      <div class="subtab" data-sub="tools-checklist" onclick="openSub('tools','checklist');loadChecklist()">Чек-лист</div>
+      <div class="subtab" data-sub="tools-sim" onclick="openSub('tools','sim');calcUnitSim()">Симулятор</div>
+      <div class="subtab" data-sub="tools-naming" onclick="openSub('tools','naming')">Нейминг/UTM</div>
+      <div class="subtab" data-sub="tools-geo" onclick="openSub('tools','geo');loadGeoPulse()">ГЕО-Пульт</div>
+      <div class="subtab" data-sub="tools-speed" onclick="openSub('tools','speed')">Speed/WebP</div>
+      <div class="subtab" data-sub="tools-bundle" onclick="openSub('tools','bundle')">Связка 1-клик</div>
+      <div class="subtab" data-sub="tools-roi" onclick="openSub('tools','roi')">ROI</div>
+      <div class="subtab" data-sub="tools-lp" onclick="openSub('tools','lp')">Лендинг</div>
+      <div class="subtab" data-sub="tools-dom" onclick="openSub('tools','dom')">Домен</div>
+      <div class="subtab" data-sub="tools-qr" onclick="openSub('tools','qr')">QR</div>
+      <div class="subtab" data-sub="tools-more" onclick="openSub('tools','more')">Прокси PRO</div>
     </div>
 
     <!-- ПАРСЕР ЖИВЫХ ФЛУД-ЧАТОВ И КАНАЛОВ ПО CPA И MEDIABUYING (ОТДЕЛЬНЫЙ ПЛАТНЫЙ VIP-МОДУЛЬ) -->
@@ -1304,7 +1341,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
       <!-- Paywall для пользователей без купленного аддона -->
       <div id="cpac-paywall" style="display:none;background:linear-gradient(145deg,rgba(245,158,11,0.14),rgba(15,23,42,0.92));border:1px solid rgba(251,191,36,0.45);border-radius:16px;padding:14px;margin-bottom:6px;">
-        <div style="font-size:14px;font-weight:900;color:#FDE047;margin-bottom:6px;">🔒 Отдельная платная VIP-функция</div>
+        <div style="font-size:14px;font-weight:900;color:#9A6700;margin-bottom:6px;">🔒 Отдельная платная VIP-функция</div>
         <div style="font-size:12px;color:#E2E8F0;line-height:1.45;margin-bottom:11px;">
           Этот парсер не входит в обычную PRO-подписку и покупается отдельным модулем (+ сразу выдаёт ключ и Windows Setup.exe):<br>
           • 💬📢 <b>Живые флуд-чаты и CPA-каналы</b> (0 людей, 0 ботов)<br>
@@ -1450,10 +1487,10 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       </div>
       <div id="kt-out"></div>
 
-      <div style="margin-top:12px;border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;">
+      <div style="margin-top:12px;border-top:1px solid #E2DFD6;padding-top:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <span style="font-size:13px;font-weight:900;color:#FCA5A5;">🚨 Keitaro Auto-Guard 24/7</span>
-          <span id="kg-badge" style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.18);color:#CBD5E1;font-weight:800;">ВЫКЛ</span>
+          <span id="kg-badge" style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.18);color:#525049;font-weight:800;">ВЫКЛ</span>
         </div>
         <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Каждые 15 мин проверяет слив без лидов, просадку ROI, SSL доменов и шлёт алерт в ТГ с кнопкой 1-клик Стоп + вечерний P&amp;L дайджест в 22:00!</div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:7px;cursor:pointer;">
@@ -1474,7 +1511,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <div id="kg-out" style="font-size:11.5px;color:var(--muted);"></div>
       </div>
 
-      <div style="margin-top:12px;border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;">
+      <div style="margin-top:12px;border-top:1px solid #E2DFD6;padding-top:10px;">
         <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">🔔 Последние S2S-постбэки (Лиды / Апрувы)</div>
         <div id="kt-pb-feed" style="font-size:11.5px;color:var(--muted);">Пока нет постбэков — вставь URL выше в Keitaro или нажми «🧪 Тест-лид».</div>
       </div>
@@ -1487,8 +1524,8 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div><label style="font-size:11px;color:#818CF8">🅰️ Клики A</label><input id="ab-ca" type="number" class="input" value="400"></div>
         <div><label style="font-size:11px;color:#818CF8">🅰️ Лиды A</label><input id="ab-la" type="number" class="input" value="12"></div>
-        <div><label style="font-size:11px;color:#34D399">🅱️ Клики B</label><input id="ab-cb" type="number" class="input" value="420"></div>
-        <div><label style="font-size:11px;color:#34D399">🅱️ Лиды B</label><input id="ab-lb" type="number" class="input" value="23"></div>
+        <div><label style="font-size:11px;color:#15803D">🅱️ Клики B</label><input id="ab-cb" type="number" class="input" value="420"></div>
+        <div><label style="font-size:11px;color:#15803D">🅱️ Лиды B</label><input id="ab-lb" type="number" class="input" value="23"></div>
       </div>
       <button class="btn btn-glow" onclick="runAbStat()">📊 Рассчитать Z-Test</button>
       <div id="abstat-res"></div>
@@ -1712,8 +1749,8 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
   <section id="page-pro" class="page">
     <!-- ТРИПВАЙР PRO 3 ДНЯ ЗА 29 STARS -->
     <div class="plan-card" style="border:1px solid rgba(52,211,153,0.55);background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(99,102,241,0.12));">
-      <div style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.22);color:#6EE7B7;font-size:10.5px;font-weight:900;margin-bottom:6px;">🔥 ХИТ ДЛЯ СТАРТА • ПОПРОБУЙ БЕЗЛИМИТ</div>
-      <div class="plan-head"><div class="plan-title">⚡ Тест-драйв PRO (3 дня)</div><div class="plan-price" style="color:#34D399;">29 ⭐</div></div>
+      <div style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.22);color:#15803D;font-size:10.5px;font-weight:900;margin-bottom:6px;">🔥 ХИТ ДЛЯ СТАРТА • ПОПРОБУЙ БЕЗЛИМИТ</div>
+      <div class="plan-head"><div class="plan-title">⚡ Тест-драйв PRO (3 дня)</div><div class="plan-price" style="color:#15803D;">29 ⭐</div></div>
       <div class="plan-sub">Полный безлимит на все 50+ инструментов Media Buyer OS на 72 часа. Окупается с первого креатива!</div>
       <button class="btn btn-emerald" onclick="buyStars('stars_pro_3')">⚡ Включить PRO на 3 дня за 29 ⭐</button>
     </div>
@@ -1731,7 +1768,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- v9.0: ПАРТНЁРСКАЯ ПРОГРАММА 2.0 (РЕВШАРА 25% В STARS) -->
     <div id="partner-card" class="glass" style="border-color:rgba(250,204,21,0.42);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(139,92,246,0.08));">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#FDE047;">🤝 Партнёрка 2.0 (Ревшара 25% в Stars)</span>
+        <span style="font-size:14.5px;font-weight:900;color:#9A6700;">🤝 Партнёрка 2.0 (Ревшара 25% в Stars)</span>
         <button class="btn btn-dark btn-sm" onclick="loadPartner()">🔄</button>
       </div>
       <div id="partner-body" style="font-size:12px;color:var(--muted);">Загрузка партнёрского кабинета...</div>
@@ -1775,7 +1812,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       </div>
       <div class="plan-card" style="margin:0">
         <div style="font-size:13.5px;font-weight:800;">🚀 +25 кред.</div>
-        <div style="font-size:16px;font-weight:900;color:#34D399;margin:4px 0 8px;">75 ⭐</div>
+        <div style="font-size:16px;font-weight:900;color:#15803D;margin:4px 0 8px;">75 ⭐</div>
         <button class="btn btn-dark btn-sm" style="width:100%" onclick="buyStars('stars_pack_25')">Купить</button>
       </div>
     </div>
@@ -1818,7 +1855,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- СЕКРЕТНАЯ МИНИ-АДМИНКА (ТОЛЬКО ДЛЯ АДМИНА) -->
     <div id="admin-panel" class="glass" style="display:none;border-color:rgba(168,85,247,0.5);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#C4B5FD;">👑 Мини-Админка</span>
+        <span style="font-size:14.5px;font-weight:900;color:#3730A3;">👑 Мини-Админка</span>
         <button class="btn btn-dark btn-sm" onclick="loadAdmin()">🔄</button>
       </div>
       <div id="admin-stats" class="result-box" style="margin-top:0;margin-bottom:10px;">Загрузка...</div>
@@ -1836,9 +1873,9 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       </div>
 
       <!-- АВТО-ПУБЛИКАТОР ОБНОВЛЕНИЙ -->
-      <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:10px;margin-top:4px;">
+      <div style="border-top:1px solid #E2DFD6;padding-top:10px;margin-top:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-size:13.5px;font-weight:900;color:#6EE7B7;">🚀 Авто-публикатор обновлений</span>
+          <span style="font-size:13.5px;font-weight:900;color:#15803D;">🚀 Авто-публикатор обновлений</span>
           <button id="btn-rel-toggle" class="btn btn-dark btn-sm" onclick="toggleAutoRelease()">🤖 Авто: ...</button>
         </div>
         <div id="rel-status" style="font-size:11.5px;color:var(--muted);margin-bottom:7px;">Загрузка статуса релизов...</div>
@@ -1851,8 +1888,8 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
           <button id="btn-rel-pub" class="btn btn-emerald btn-sm" style="flex:1" onclick="publishReleaseNow()">🚀 Опубликовать сейчас</button>
         </div>
         <textarea id="rel-text" class="textarea" rows="3" placeholder="Оставь пустым для публикации из releases.json, или отредактируй текст поста здесь..."></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
-          <span style="font-size:12px;font-weight:800;color:#FCD34D;">🔥 Авто-дожим Free → PRO (29 ⭐ / 24ч)</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid #E2DFD6;">
+          <span style="font-size:12px;font-weight:800;color:#9A6700;">🔥 Авто-дожим Free → PRO (29 ⭐ / 24ч)</span>
           <button id="btn-nudge-tog" class="btn btn-dark btn-sm" onclick="toggleAdminNudge()">...</button>
         </div>
       </div>
@@ -2085,12 +2122,12 @@ async function runAbBattle() {
         <div class="battle-card ${winA ? 'winner' : ''}">
           ${winA ? '<div class="crown-badge">👑 ПОБЕДИТЕЛЬ</div>' : ''}
           <img src="${d.preview_a}">
-          <div style="font-size:13px;font-weight:900;margin-top:6px;">Крео A • <span style="color:#34D399">${b.score_a}/100</span></div>
+          <div style="font-size:13px;font-weight:900;margin-top:6px;">Крео A • <span style="color:#15803D">${b.score_a}/100</span></div>
         </div>
         <div class="battle-card ${!winA ? 'winner' : ''}">
           ${!winA ? '<div class="crown-badge">👑 ПОБЕДИТЕЛЬ</div>' : ''}
           <img src="${d.preview_b}">
-          <div style="font-size:13px;font-weight:900;margin-top:6px;">Крео B • <span style="color:#38BDF8">${b.score_b}/100</span></div>
+          <div style="font-size:13px;font-weight:900;margin-top:6px;">Крео B • <span style="color:#0369A1">${b.score_b}/100</span></div>
         </div>
       </div>
       <div class="result-box">🏆 <b>Почему победил Крео ${winA ? 'A' : 'B'}:</b>\n${escapeHtml(b.reason || '')}\n\n💡 <b>Совет:</b> ${escapeHtml(b.advice || '')}</div>
@@ -2629,7 +2666,7 @@ async function runPolicyShield() {
     const rc = sh.risk_score >= 65 ? '#FB7185' : (sh.risk_score >= 35 ? '#FBBF24' : '#34D399');
     const trs = (sh.triggers || []).map(t => `🔴 <b>${escapeHtml(t.phrase)}</b> — ${escapeHtml(t.reason)}`).join('<br>') || '✅ Критичных триггеров не найдено';
     const rws = (sh.safe_rewrites || []).map((r, i) => `<div style="background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.25);padding:8px;border-radius:10px;margin-top:6px;"><b>Вариант ${i+1}:</b> ${escapeHtml(r)}</div>`).join('');
-    document.getElementById('pol-res').innerHTML = `<div class="result-box"><div style="font-size:15px;font-weight:900;color:${rc};margin-bottom:6px;">Риск отклонения: ${sh.risk_score}/100 (${sh.risk_level})</div>${trs}<div style="margin-top:10px;font-weight:800;color:#6EE7B7;">✅ Безопасные высококонверсионные рерайты:</div>${rws}${tgSendBtnHtml({ text: (sh.safe_rewrites||[]).join('\n\n---\n\n'), caption: '🛡️ Policy Shield Рерайты' })}</div>`;
+    document.getElementById('pol-res').innerHTML = `<div class="result-box"><div style="font-size:15px;font-weight:900;color:${rc};margin-bottom:6px;">Риск отклонения: ${sh.risk_score}/100 (${sh.risk_level})</div>${trs}<div style="margin-top:10px;font-weight:800;color:#15803D;">✅ Безопасные высококонверсионные рерайты:</div>${rws}${tgSendBtnHtml({ text: (sh.safe_rewrites||[]).join('\n\n---\n\n'), caption: '🛡️ Policy Shield Рерайты' })}</div>`;
   } catch(e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = '🛡️ Проверить на триггеры бана'; }
 }
 
@@ -2647,7 +2684,7 @@ async function runGeoComments() {
   const btn = document.getElementById('btn-cmt'); btn.disabled = true; btn.textContent = '⏳ Пишу живые комменты...';
   try {
     const d = await apiPost('/api/mb/comments', { offer, geo: document.getElementById('cmt-geo').value, count: +document.getElementById('cmt-cnt').value || 10 });
-    const list = (d.comments || []).map(c => `<div style="border-bottom:1px solid rgba(255,255,255,0.08);padding:6px 0"><b>${escapeHtml(c.name)}</b> <span style="color:var(--muted);font-size:11px">• ${escapeHtml(c.time)} • 👍 ${c.likes}</span><br>${escapeHtml(c.text)}</div>`).join('');
+    const list = (d.comments || []).map(c => `<div style="border-bottom:1px solid #E2DFD6;padding:6px 0"><b>${escapeHtml(c.name)}</b> <span style="color:var(--muted);font-size:11px">• ${escapeHtml(c.time)} • 👍 ${c.likes}</span><br>${escapeHtml(c.text)}</div>`).join('');
     const plain = (d.comments || []).map(c => `${c.name}: ${c.text}`).join('\n');
     const htmlId = regSendPayload({ text: d.html_snippet, caption: '💬 HTML-блок комментариев (' + offer + ')' });
     document.getElementById('cmt-res').innerHTML = `<div class="result-box">${list}<button class="btn btn-emerald btn-sm" style="width:100%;margin-top:8px;" onclick="navigator.clipboard.writeText(_SEND_CACHE['${htmlId}'].text).then(()=>toast('✅ HTML-блок скопирован!'))">📋 Скопировать HTML-блок для преленда</button>${tgSendBtnHtml({ text: plain, caption: '💬 Комменты под ГЕО: ' + offer })}</div>`;
@@ -2705,8 +2742,8 @@ function renderTracker(d) {
   const s = d.summary || { total_spend: 0, total_revenue: 0, total_profit: 0, avg_roi: 0 };
   const pc = s.total_profit >= 0 ? '#34D399' : '#FB7185';
   document.getElementById('trk-summary').innerHTML = `
-    <div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:12px;"><div style="font-size:10.5px;color:var(--muted)">Спенд (с ком.)</div><div style="font-size:16px;font-weight:900">$${s.total_spend}</div></div>
-    <div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:12px;"><div style="font-size:10.5px;color:var(--muted)">Чистый профит</div><div style="font-size:16px;font-weight:900;color:${pc}">$${s.total_profit} (${s.avg_roi}%)</div></div>`;
+    <div style="background:#F7F6F2;padding:10px;border-radius:12px;"><div style="font-size:10.5px;color:var(--muted)">Спенд (с ком.)</div><div style="font-size:16px;font-weight:900">$${s.total_spend}</div></div>
+    <div style="background:#F7F6F2;padding:10px;border-radius:12px;"><div style="font-size:10.5px;color:var(--muted)">Чистый профит</div><div style="font-size:16px;font-weight:900;color:${pc}">$${s.total_profit} (${s.avg_roi}%)</div></div>`;
   const camps = d.campaigns || [];
   const canvas = document.getElementById('trk-chart');
   if (camps.length >= 2) {
@@ -2729,7 +2766,7 @@ function renderTracker(d) {
 
   document.getElementById('trk-list').innerHTML = camps.length ? camps.map(c => {
     const vc = c.verdict === 'scale' ? '🟢 SCALE' : (c.verdict === 'hold' ? '🟡 HOLD' : '🔴 STOP');
-    return `<div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:10px;margin-bottom:7px;font-size:12px;">
+    return `<div style="background:#F7F6F2;border-radius:12px;padding:10px;margin-bottom:7px;font-size:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <b>${escapeHtml(c.offer)} (${escapeHtml(c.geo)} • ${escapeHtml(c.source)})</b>
         <span>${vc} <button style="background:none;border:none;color:#FB7185;cursor:pointer;font-weight:800" onclick="delTracker(${c.id})">✕</button></span>
@@ -2867,13 +2904,13 @@ async function loadQuests() {
     const d = await r.json();
     document.getElementById('quests-list').innerHTML = (d.quests || []).map(q => {
       const pct = Math.min(100, Math.round((q.progress / q.target) * 100));
-      const act = q.claimed ? '<span style="color:#34D399;font-weight:800">✅ Получено</span>'
+      const act = q.claimed ? '<span style="color:#15803D;font-weight:800">✅ Получено</span>'
         : (q.ready ? `<button class="btn btn-gold btn-sm" onclick="claimQuest('${q.id}')">🎁 Забрать ${q.reward_label}</button>`
         : `<span style="color:#818CF8;font-weight:700">${q.progress}/${q.target} • ${q.reward_label}</span>`);
-      return `<div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:9px;margin-bottom:7px;">
+      return `<div style="background:#F7F6F2;border-radius:12px;padding:9px;margin-bottom:7px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><b>${q.title}</b>${act}</div>
         <div style="font-size:11px;color:var(--muted);margin:3px 0 5px;">${q.desc}</div>
-        <div style="height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;"><div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#6366f1,#34d399);"></div></div>
+        <div style="height:5px;border-radius:99px;background:#ECEAE3;overflow:hidden;"><div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#6366f1,#34d399);"></div></div>
       </div>`;
     }).join('');
     document.getElementById('lb-list').innerHTML = (d.leaderboard || []).map(u =>
@@ -2894,7 +2931,7 @@ async function loadProjects() {
     const d = await r.json();
     const list = d.projects || [];
     document.getElementById('projects-list').innerHTML = list.length ? list.map(p => `
-      <div style="background:rgba(255,255,255,0.04);border-radius:11px;padding:8px 10px;margin-bottom:6px;">
+      <div style="background:#F7F6F2;border-radius:11px;padding:8px 10px;margin-bottom:6px;">
         <div style="display:flex;justify-content:space-between;"><b>${escapeHtml(p.title)}</b><span style="font-size:10px;color:var(--muted)">${p.created_at}</span></div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px;">${escapeHtml(p.summary)}</div>
         ${p.download_url ? `<div style="display:flex;gap:6px;margin-top:6px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${p.download_url}" download>📥 Скачать</a><button class="btn btn-dark btn-sm" style="flex:1" onclick="sendToChat('${regSendPayload({ download_url: p.download_url, caption: p.title })}', this)">📩 В чат</button></div>` : ''}
@@ -2913,9 +2950,9 @@ async function runAngleMatrix() {
     const d = await apiPost('/api/v7/angles', { offer, geo: document.getElementById('ang-geo').value });
     launchConfetti();
     const cards = (d.angles || []).map((a, i) => `
-      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(129,140,248,0.22);border-radius:12px;padding:10px;margin-bottom:7px;">
-        <div style="display:flex;justify-content:space-between;"><b>${i+1}. ${escapeHtml(a.type)}</b><span style="color:#34D399;font-weight:800">CTR ~${escapeHtml(a.est_ctr || '2.8%')}</span></div>
-        <div style="margin:4px 0;color:#FCD34D;font-weight:700;">🔥 ${escapeHtml(a.hook)}</div>
+      <div style="background:#F7F6F2;border:1px solid rgba(129,140,248,0.22);border-radius:12px;padding:10px;margin-bottom:7px;">
+        <div style="display:flex;justify-content:space-between;"><b>${i+1}. ${escapeHtml(a.type)}</b><span style="color:#15803D;font-weight:800">CTR ~${escapeHtml(a.est_ctr || '2.8%')}</span></div>
+        <div style="margin:4px 0;color:#9A6700;font-weight:700;">🔥 ${escapeHtml(a.hook)}</div>
         <div style="font-size:11.5px;color:var(--muted);">🎥 ${escapeHtml(a.visual_idea)} • 🎯 ${escapeHtml(a.audience)}</div>
       </div>`).join('');
     const plain = (d.angles || []).map((a, i) => `${i+1}. [${a.type}] ${a.hook} (${a.visual_idea})`).join('\n');
@@ -2952,7 +2989,7 @@ async function runBrandDna() {
         <div style="font-size:10.5px;font-weight:800;margin-top:4px;">${c.hex}</div>
         <div style="font-size:9.5px;color:var(--muted)">${c.pct}%</div>
       </div>`).join('');
-    document.getElementById('dna-res').innerHTML = `<div class="result-box"><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px;">${swatches}</div><div style="font-size:11.5px;margin-bottom:6px;">🎨 <b>Фон преленда:</b><br><code>${escapeHtml(d.css_bg)}</code></div><div style="font-size:11.5px;margin-bottom:6px;">🔥 <b>Кнопка CTA:</b><br><code>${escapeHtml(d.css_btn)}</code></div><div style="font-size:11px;color:#6EE7B7;">💡 ${escapeHtml(d.tip)}</div></div>`;
+    document.getElementById('dna-res').innerHTML = `<div class="result-box"><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px;">${swatches}</div><div style="font-size:11.5px;margin-bottom:6px;">🎨 <b>Фон преленда:</b><br><code>${escapeHtml(d.css_bg)}</code></div><div style="font-size:11.5px;margin-bottom:6px;">🔥 <b>Кнопка CTA:</b><br><code>${escapeHtml(d.css_btn)}</code></div><div style="font-size:11px;color:#15803D;">💡 ${escapeHtml(d.tip)}</div></div>`;
   } catch(e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = '🔎 Вытащить палитру HEX + CSS'; }
 }
 
@@ -2995,8 +3032,8 @@ async function runScalePlan() {
       expected_roi: +document.getElementById('sc-roi').value || 35,
       days: 14,
     });
-    const rows = (d.schedule || []).map(r => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:11.5px;"><span><b>Д${r.day}</b> • $${r.budget} <span style="color:#34D399">(+$${r.est_profit})</span></span><span style="color:var(--muted);text-align:right">${escapeHtml(r.action)}</span></div>`).join('');
-    document.getElementById('scale-res').innerHTML = `<div class="result-box"><div style="font-weight:900;margin-bottom:6px;">💰 Оборот 14д: $${d.total_spend} • Профит: <span style="color:#34D399">+$${d.total_profit}</span></div>${rows}<div style="margin-top:8px;font-size:11px;color:#FCD34D;">🛡️ ${escapeHtml(d.stop_loss_rule)}</div></div>`;
+    const rows = (d.schedule || []).map(r => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:11.5px;"><span><b>Д${r.day}</b> • $${r.budget} <span style="color:#15803D">(+$${r.est_profit})</span></span><span style="color:var(--muted);text-align:right">${escapeHtml(r.action)}</span></div>`).join('');
+    document.getElementById('scale-res').innerHTML = `<div class="result-box"><div style="font-weight:900;margin-bottom:6px;">💰 Оборот 14д: $${d.total_spend} • Профит: <span style="color:#15803D">+$${d.total_profit}</span></div>${rows}<div style="margin-top:8px;font-size:11px;color:#9A6700;">🛡️ ${escapeHtml(d.stop_loss_rule)}</div></div>`;
   } catch(e) { toast(e.message); }
 }
 
@@ -3007,7 +3044,7 @@ async function loadChecklist() {
     const d = await r.json();
     const items = d.items || [];
     document.getElementById('chk-list').innerHTML = items.map((it, i) => `
-      <label style="display:flex;gap:8px;align-items:flex-start;padding:7px 8px;background:rgba(255,255,255,0.04);border-radius:10px;margin-bottom:6px;font-size:12px;cursor:pointer;">
+      <label style="display:flex;gap:8px;align-items:flex-start;padding:7px 8px;background:#F7F6F2;border-radius:10px;margin-bottom:6px;font-size:12px;cursor:pointer;">
         <input type="checkbox" class="v7-chk-cb" onchange="updateChkProg()" style="margin-top:2px;transform:scale(1.15);">
         <span>${i+1}. ${escapeHtml(it)}</span>
       </label>`).join('');
@@ -3156,7 +3193,7 @@ async function loadKeitaroReport() {
     const pc = (s.profit || 0) >= 0 ? '#34D399' : '#FB7185';
     const rowsHtml = (d.rows || []).map(r => {
       const rc = r.profit >= 0 ? '#34D399' : '#FB7185';
-      return `<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:8px;margin-bottom:6px;font-size:11.5px;">
+      return `<div style="background:#F7F6F2;border-radius:10px;padding:8px;margin-bottom:6px;font-size:11.5px;">
         <div style="display:flex;justify-content:space-between;"><b>${escapeHtml(r.name)}</b><b style="color:${rc}">${r.profit >= 0 ? '+' : ''}$${r.profit} (${r.roi}%)</b></div>
         <div style="color:var(--muted);margin-top:2px;">Клики: ${r.clicks} • Лиды: ${r.leads} • Апрув: ${r.sales} • CR: ${r.cr}% • Спенд: $${r.cost} • Доход: $${r.revenue}</div>
       </div>`;
@@ -3164,8 +3201,8 @@ async function loadKeitaroReport() {
 
     document.getElementById('kt-out').innerHTML = `<div class="result-box">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-        <div style="background:rgba(255,255,255,0.05);padding:8px;border-radius:10px;"><div style="font-size:10px;color:var(--muted)">Клики / Лиды / Апрув</div><b>${s.clicks} / ${s.leads} / ${s.sales}</b></div>
-        <div style="background:rgba(255,255,255,0.05);padding:8px;border-radius:10px;"><div style="font-size:10px;color:var(--muted)">Профит / ROI</div><b style="color:${pc}">${s.profit >= 0 ? '+' : ''}$${s.profit} (${s.roi}%)</b></div>
+        <div style="background:#F7F6F2;padding:8px;border-radius:10px;"><div style="font-size:10px;color:var(--muted)">Клики / Лиды / Апрув</div><b>${s.clicks} / ${s.leads} / ${s.sales}</b></div>
+        <div style="background:#F7F6F2;padding:8px;border-radius:10px;"><div style="font-size:10px;color:var(--muted)">Профит / ROI</div><b style="color:${pc}">${s.profit >= 0 ? '+' : ''}$${s.profit} (${s.roi}%)</b></div>
       </div>
       ${rowsHtml}
       <button class="btn btn-emerald btn-sm" style="width:100%;margin-top:6px;" onclick="importKeitaroToTracker()">💾 Импортировать в Профит-Трекер</button>
@@ -3192,7 +3229,7 @@ async function loadKeitaroCampaigns() {
       const act = c.state === 'active';
       const nextSt = act ? 'disabled' : 'active';
       const uPid = regSendPayload({ text: c.url });
-      return `<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:9px;margin-bottom:6px;font-size:11.5px;">
+      return `<div style="background:#F7F6F2;border-radius:10px;padding:9px;margin-bottom:6px;font-size:11.5px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <span>${act ? '🟢' : '⏸️'} <b>#${c.id} ${escapeHtml(c.name)}</b></span>
           <button class="btn ${act ? 'btn-dark' : 'btn-emerald'} btn-sm" onclick="toggleKtCamp(${c.id}, '${nextSt}')">${act ? '⏸️ Стоп' : '▶️ Старт'}</button>
@@ -3238,7 +3275,7 @@ async function runTgAds() {
     const d = await apiPost('/api/v8/tg-ads', { topic, geo });
     renderMe(d.me);
     const adsHtml = (d.ads || []).map((a, i) => `
-      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:8px;margin-bottom:6px;">
+      <div style="background:#F7F6F2;border:1px solid #E2DFD6;border-radius:10px;padding:8px;margin-bottom:6px;">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:#A5B4FC;margin-bottom:3px;">
           <b>#${i+1} ${escapeHtml(a.angle)}</b>
           <span style="color:${a.chars<=160?'#34D399':'#FB7185'}">${a.chars}/160 симв.</span>
@@ -3247,7 +3284,7 @@ async function runTgAds() {
         <button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(a.text)});toast('📋 Скопировано!')">📋 Копировать</button>
       </div>`).join('');
     const chHtml = (d.channels || []).map(c => `• ${escapeHtml(c)}`).join('<br>');
-    document.getElementById('tga-res').innerHTML = `<div class="result-box">${adsHtml}<div style="margin-top:8px;font-size:12px;"><b>🎯 Тематики каналов-доноров:</b><br>${chHtml}</div><div style="margin-top:6px;font-size:11.5px;color:#FCD34D;">💡 ${escapeHtml(d.cpm_tip || '')}</div></div>`;
+    document.getElementById('tga-res').innerHTML = `<div class="result-box">${adsHtml}<div style="margin-top:8px;font-size:12px;"><b>🎯 Тематики каналов-доноров:</b><br>${chHtml}</div><div style="margin-top:6px;font-size:11.5px;color:#9A6700;">💡 ${escapeHtml(d.cpm_tip || '')}</div></div>`;
   } catch(e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = '✈️ Сгенерировать 10 TG Ads объявлений'; }
 }
@@ -3314,9 +3351,9 @@ function updateAdPreview() {
       <div style="background:#242F3D;border-radius:12px;padding:11px 13px;border-left:3px solid #64B5F6;">
         <div style="display:flex;justify-content:space-between;font-size:11px;color:#64B5F6;font-weight:800;margin-bottom:4px;"><span>${brand}</span><span>Рекламное сообщение</span></div>
         <div style="font-size:12.5px;line-height:1.4;margin-bottom:8px;">${escapeHtml(rawText.slice(0,160))}</div>
-        <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:7px;text-align:center;color:#64B5F6;font-size:12px;font-weight:800;">${cta}</div>
+        <div style="border-top:1px solid #E2DFD6;padding-top:7px;text-align:center;color:#64B5F6;font-size:12px;font-weight:800;">${cta}</div>
       </div></div>`;
-    meta.innerHTML = over ? `<span style="color:#FB7185;font-weight:800;">⚠️ Превышен лимит Telegram Ads: ${rawText.length}/160 симв. (лишнее обрезано)!</span>` : `<span style="color:#34D399;">✅ Идеально под лимит Telegram Ads: ${rawText.length}/160 симв.</span>`;
+    meta.innerHTML = over ? `<span style="color:#FB7185;font-weight:800;">⚠️ Превышен лимит Telegram Ads: ${rawText.length}/160 симв. (лишнее обрезано)!</span>` : `<span style="color:#15803D;">✅ Идеально под лимит Telegram Ads: ${rawText.length}/160 симв.</span>`;
   }
 }
 
@@ -3412,10 +3449,10 @@ async function loadTeam() {
       return;
     }
     const mems = (t.members || []).map((m, i) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><span>${i+1}. <b>${escapeHtml(m.name)}</b> <span style="opacity:.6">(${m.role})</span></span><span style="color:${m.profit>=0?'#34D399':'#FB7185'};font-weight:800;">$${m.profit>=0?'+':''}${m.profit} · ${m.ops} оп.</span></div>`).join('');
-    const assets = (t.assets || []).map(a => `<div style="background:rgba(255,255,255,0.04);padding:7px;border-radius:8px;margin-top:5px;"><div style="font-weight:800;color:#E2E8F0;">${escapeHtml(a.title)}</div><div style="font-size:11px;color:var(--muted);">${escapeHtml(a.author)} · ${a.created_at} ${a.note?'— '+escapeHtml(a.note):''}</div></div>`).join('') || '<div style="opacity:.7">Лента команды пока пуста</div>';
+    const assets = (t.assets || []).map(a => `<div style="background:#F7F6F2;padding:7px;border-radius:8px;margin-top:5px;"><div style="font-weight:800;color:#E2E8F0;">${escapeHtml(a.title)}</div><div style="font-size:11px;color:var(--muted);">${escapeHtml(a.author)} · ${a.created_at} ${a.note?'— '+escapeHtml(a.note):''}</div></div>`).join('') || '<div style="opacity:.7">Лента команды пока пуста</div>';
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div><div style="font-size:14px;font-weight:900;color:#fff;">${escapeHtml(t.name)}</div><div style="font-size:11px;">Код: <code style="color:#7DD3FC">${t.invite_code}</code> · Профит: <b style="color:#34D399">$${t.total_profit}</b></div></div>
+        <div><div style="font-size:14px;font-weight:900;color:#fff;">${escapeHtml(t.name)}</div><div style="font-size:11px;">Код: <code style="color:#7DD3FC">${t.invite_code}</code> · Профит: <b style="color:#15803D">$${t.total_profit}</b></div></div>
         <div style="display:flex;gap:5px;"><button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText('${t.invite_code}');toast('🔑 Код скопирован!')">📋</button><button class="btn btn-dark btn-sm" onclick="leaveTeamUi()">🚪</button></div>
       </div>
       <div style="margin-bottom:8px;">${mems}</div>
@@ -3545,7 +3582,7 @@ async function loadDomMonitors() {
     if (!ms.length) { el.innerHTML = 'Пока нет доменов — добавь URL выше для круглосуточного контроля!'; return; }
     el.innerHTML = ms.map(m => {
       const ico = m.status === 'ok' ? '🟢' : (m.status === 'ssl_expiring' ? '🟡' : (m.status === 'down' ? '🔴' : '⏳'));
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px;background:rgba(255,255,255,0.04);border-radius:10px;margin-bottom:5px;">
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px;background:#F7F6F2;border-radius:10px;margin-bottom:5px;">
         <div><div style="font-weight:800;color:#fff">${ico} ${escapeHtml(m.url)}</div><div style="font-size:10.5px;color:var(--muted)">HTTP ${m.code || '—'} · SSL ${m.ssl_days >= 0 ? m.ssl_days + 'д' : '—'} · ${m.checked || 'ожидает'}</div></div>
         <button class="btn btn-dark btn-sm" onclick="delDomMonitor(${m.id})">🗑️</button>
       </div>`;
@@ -3594,7 +3631,7 @@ async function runQuizFunnel() {
     const d = await apiPost('/api/v9/quiz-funnel', { offer, geo: document.getElementById('qz-geo').value });
     renderMe(d.me);
     const qs = (d.questions || []).map((q, i) => `<div style="margin-top:4px;font-size:11.5px;"><b>${i+1}. ${escapeHtml(q.q)}</b><br><span style="color:var(--muted)">${(q.options||[]).map(escapeHtml).join(' • ')}</span></div>`).join('');
-    document.getElementById('qz-res').innerHTML = `<div class="result-box"><b>🎣 ${escapeHtml(d.title)}</b><br><span style="color:#34D399;font-size:11.5px;">🎁 ${escapeHtml(d.bonus)}</span>${qs}<div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center" href="${d.download_url}" download>⬇️ Скачать HTML</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','🎣 Квиз-Воронка HTML')">📤 В чат ТГ</button></div></div>`;
+    document.getElementById('qz-res').innerHTML = `<div class="result-box"><b>🎣 ${escapeHtml(d.title)}</b><br><span style="color:#15803D;font-size:11.5px;">🎁 ${escapeHtml(d.bonus)}</span>${qs}<div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center" href="${d.download_url}" download>⬇️ Скачать HTML</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','🎣 Квиз-Воронка HTML')">📤 В чат ТГ</button></div></div>`;
   } catch(e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = '🎣 Собрать Квиз-Воронку (HTML)'; }
 }
@@ -3622,9 +3659,9 @@ async function loadPartner() {
     const d = await r.json();
     el.innerHTML = `
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;text-align:center;">
-        <div style="background:rgba(255,255,255,0.05);padding:7px;border-radius:10px;"><div style="font-size:16px;font-weight:900;color:#FDE047">${d.balance_stars} ⭐</div><div style="font-size:10px;color:var(--muted)">Баланс</div></div>
-        <div style="background:rgba(255,255,255,0.05);padding:7px;border-radius:10px;"><div style="font-size:16px;font-weight:900;color:#34D399">${d.earned_total} ⭐</div><div style="font-size:10px;color:var(--muted)">Всего</div></div>
-        <div style="background:rgba(255,255,255,0.05);padding:7px;border-radius:10px;"><div style="font-size:16px;font-weight:900;color:#7DD3FC">${d.refs_total} / ${d.refs_pro}</div><div style="font-size:10px;color:var(--muted)">Реф / PRO</div></div>
+        <div style="background:#F7F6F2;padding:7px;border-radius:10px;"><div style="font-size:16px;font-weight:900;color:#9A6700">${d.balance_stars} ⭐</div><div style="font-size:10px;color:var(--muted)">Баланс</div></div>
+        <div style="background:#F7F6F2;padding:7px;border-radius:10px;"><div style="font-size:16px;font-weight:900;color:#15803D">${d.earned_total} ⭐</div><div style="font-size:10px;color:var(--muted)">Всего</div></div>
+        <div style="background:#F7F6F2;padding:7px;border-radius:10px;"><div style="font-size:16px;font-weight:900;color:#7DD3FC">${d.refs_total} / ${d.refs_pro}</div><div style="font-size:10px;color:var(--muted)">Реф / PRO</div></div>
       </div>
       <div style="font-size:11px;margin-bottom:8px;">С каждой оплаты PRO твоих друзей тебе капает <b>25% в Stars</b>. Обменяй на PRO или выведи от 100 ⭐!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px;">
@@ -3728,7 +3765,7 @@ async function runFullLanding() {
       geo: document.getElementById('fl2-geo').value, offer_url: document.getElementById('fl2-url').value,
     });
     renderMe(d.me);
-    document.getElementById('fl2-res').innerHTML = `<div class="result-box"><b>⚡ ${escapeHtml(d.h1)}</b><br><span style="color:#34D399;font-size:11.5px;">${escapeHtml(d.badge)}</span><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url}" download>⬇️ Скачать HTML</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','⚡ Готовый HTML-лендинг')">📤 В чат ТГ</button></div></div>`;
+    document.getElementById('fl2-res').innerHTML = `<div class="result-box"><b>⚡ ${escapeHtml(d.h1)}</b><br><span style="color:#15803D;font-size:11.5px;">${escapeHtml(d.badge)}</span><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url}" download>⬇️ Скачать HTML</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','⚡ Готовый HTML-лендинг')">📤 В чат ТГ</button></div></div>`;
   } catch(e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = '⚡ Собрать готовый HTML-Лендинг'; }
 }
@@ -3739,7 +3776,7 @@ async function runHeadline10x() {
   try {
     const d = await apiPost('/api/v10/headline-10x', { headline, geo: document.getElementById('hl-geo').value });
     renderMe(d.me);
-    const items = (d.variants || []).map((v, i) => `<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:11px;padding:8px;margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;"><b style="color:var(--accent2)">#${i+1} ${escapeHtml(v.formula)}</b><span style="color:#34D399;font-weight:800;">CTR ${v.ctr_score}/100</span></div><div style="font-size:12.5px;margin-bottom:5px;">${escapeHtml(v.text)}</div><button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(v.text)});toast('📋 Скопировано!')">📋 Копировать</button></div>`).join('');
+    const items = (d.variants || []).map((v, i) => `<div style="background:#F7F6F2;border:1px solid #E2DFD6;border-radius:11px;padding:8px;margin-bottom:6px;"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;"><b style="color:var(--accent2)">#${i+1} ${escapeHtml(v.formula)}</b><span style="color:#15803D;font-weight:800;">CTR ${v.ctr_score}/100</span></div><div style="font-size:12.5px;margin-bottom:5px;">${escapeHtml(v.text)}</div><button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(v.text)});toast('📋 Скопировано!')">📋 Копировать</button></div>`).join('');
     document.getElementById('hl-res').innerHTML = `<div class="result-box">${items}</div>`;
   } catch(e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = '⚡ Усилить в 10× заголовков'; }
@@ -3764,7 +3801,7 @@ async function runCurrency() {
       fee_pct: parseFloat(document.getElementById('fx-fee').value) || 0,
     });
     const cards = Object.entries(d.converted || {}).map(([k, v]) => `<div class="roi-stat"><div class="k">${k}</div><div class="v" style="font-size:14px;">${v.toLocaleString('ru-RU')}</div></div>`).join('');
-    document.getElementById('fx-conv-res').innerHTML = `<div class="result-box"><div style="font-size:11.5px;margin-bottom:6px;">Чистыми после комиссии ${d.fee_pct}%: <b style="color:#34D399">${d.net} ${d.from_cur}</b> <span style="opacity:.6">(${d.source})</span></div><div class="roi-grid">${cards}</div></div>`;
+    document.getElementById('fx-conv-res').innerHTML = `<div class="result-box"><div style="font-size:11.5px;margin-bottom:6px;">Чистыми после комиссии ${d.fee_pct}%: <b style="color:#15803D">${d.net} ${d.from_cur}</b> <span style="opacity:.6">(${d.source})</span></div><div class="roi-grid">${cards}</div></div>`;
   } catch(e) {}
 }
 
@@ -3776,7 +3813,7 @@ async function runReelsSeo() {
     renderMe(d.me);
     const tags = (d.hashtags || []).join(' ');
     const comms = (d.first_comments || []).map((c, i) => `• ${escapeHtml(c)}`).join('<br>');
-    document.getElementById('rs-res').innerHTML = `<div class="result-box"><b>📝 SEO-Описание:</b><br>${escapeHtml(d.caption)}<br><br><b>#️⃣ 15 Хэштегов:</b><br><span style="color:var(--accent2)">${escapeHtml(tags)}</span><br><br><b>💬 3 первых коммента для буста:</b><br>${comms}<br><br><span style="color:#FDE047;font-size:11.5px;">⏰ Лучшее время: ${escapeHtml(d.best_time)}</span><div style="margin-top:8px;"><button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(d.caption + '\n\n' + tags)});toast('📋 Описание + теги скопированы!')">📋 Копировать всё</button></div></div>`;
+    document.getElementById('rs-res').innerHTML = `<div class="result-box"><b>📝 SEO-Описание:</b><br>${escapeHtml(d.caption)}<br><br><b>#️⃣ 15 Хэштегов:</b><br><span style="color:var(--accent2)">${escapeHtml(tags)}</span><br><br><b>💬 3 первых коммента для буста:</b><br>${comms}<br><br><span style="color:#9A6700;font-size:11.5px;">⏰ Лучшее время: ${escapeHtml(d.best_time)}</span><div style="margin-top:8px;"><button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(d.caption + '\n\n' + tags)});toast('📋 Описание + теги скопированы!')">📋 Копировать всё</button></div></div>`;
   } catch(e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = '🎯 Собрать SEO-Пак под охваты'; }
 }
@@ -3789,7 +3826,7 @@ async function loadMyParserLicense() {
     box.innerHTML = `<div class="result-box" style="font-size:12px;">
       <b>🔑 Лицензия для Windows EXE (${escapeHtml(d.tier)})</b><br>
       🆔 ID: <code>${escapeHtml(d.kid)}</code> • ⏳ <b>${escapeHtml(d.expires_label)}</b><br>
-      <div style="margin:6px 0;padding:7px;border-radius:9px;background:rgba(0,0,0,0.45);word-break:break-all;font-family:monospace;font-size:11px;color:var(--accent2);">${escapeHtml(d.key)}</div>
+      <div style="margin:6px 0;padding:7px;border-radius:9px;background:#ECEAE3;word-break:break-all;font-family:monospace;font-size:11px;color:var(--accent2);">${escapeHtml(d.key)}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
         <button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(d.key)});toast('🔑 Ключ скопирован!')">📋 Копировать ключ</button>
         ${d.setup_url ? `<button class="btn btn-glow btn-sm" onclick="sendToBot('${d.setup_url}','💿 CPA_Flood_Chat_Parser_Setup.exe (Windows 10/11)',this)">📤 Setup в ТГ</button>` : ''}
@@ -3825,8 +3862,8 @@ async function runCpaChatsParser() {
     _lastParsedChatsText = chats.map(c => c.url).join('\n');
     const summary = `
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:9px;">
-        <div class="roi-stat"><div class="k">💬 ЧАТОВ</div><div class="v" style="font-size:16px;color:#34D399">${d.chats_count ?? 0}</div></div>
-        <div class="roi-stat"><div class="k">📢 КАНАЛОВ</div><div class="v" style="font-size:16px;color:#38BDF8">${d.channels_count ?? 0}</div></div>
+        <div class="roi-stat"><div class="k">💬 ЧАТОВ</div><div class="v" style="font-size:16px;color:#15803D">${d.chats_count ?? 0}</div></div>
+        <div class="roi-stat"><div class="k">📢 КАНАЛОВ</div><div class="v" style="font-size:16px;color:#0369A1">${d.channels_count ?? 0}</div></div>
         <div class="roi-stat"><div class="k">🛡 ОТСЕЯНО</div><div class="v" style="font-size:16px;color:#FB7185">${d.rejected_non_chats}</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
@@ -3842,12 +3879,12 @@ async function runCpaChatsParser() {
           ? `📣 <b>${c.members.toLocaleString('ru-RU')}</b> подп. • ${escapeHtml(c.chat_kind)} • ${escapeHtml(c.vertical)}`
           : `👥 <b>${c.members.toLocaleString('ru-RU')}</b> • 🟢 <b>${c.online}</b> онлайн (${c.online_pct}%) • ${escapeHtml(c.chat_kind)} • ${escapeHtml(c.vertical)}`;
         return `
-        <div style="background:rgba(255,255,255,0.04);border:1px solid ${isCh ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.09)'};border-radius:13px;padding:9px 10px;margin-bottom:7px;">
+        <div style="background:#F7F6F2;border:1px solid ${isCh ? 'rgba(56,189,248,0.22)' : '#E2DFD6'};border-radius:13px;padding:9px 10px;margin-bottom:7px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
-            <a href="${c.url}" target="_blank" style="color:#fff;font-weight:800;font-size:13px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx+1}. ${isCh ? '📢' : '💬'} ${escapeHtml(c.title)}</a>
+            <a href="${c.url}" target="_blank" style="color:#141413;font-weight:700;font-size:13px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx+1}. ${isCh ? '📢' : '💬'} ${escapeHtml(c.title)}</a>
             <span style="font-size:10px;font-weight:800;color:var(--accent2);white-space:nowrap;">${escapeHtml(c.username)}</span>
           </div>
-          <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">${stats}</div>
+          <div style="font-size:11px;color:#525049;margin-bottom:4px;">${stats}</div>
           ${c.description ? `<div style="font-size:11px;color:var(--muted);line-height:1.35;">${escapeHtml(c.description.slice(0, 140))}</div>` : ''}
         </div>`;
       }).join('')
@@ -3855,7 +3892,7 @@ async function runCpaChatsParser() {
     out.innerHTML = `<div class="result-box">${summary}${cards}</div>`;
   } catch(e) {
     toast(e.message);
-    out.innerHTML = `<div class="result-box" style="color:#FDA4AF;font-size:12px;">Ошибка: ${escapeHtml(e.message)}</div>`;
+    out.innerHTML = `<div class="result-box" style="color:#B91C1C;font-size:12px;">Ошибка: ${escapeHtml(e.message)}</div>`;
   } finally {
     btn.disabled = false;
     btn.textContent = '🚀 Спарсить CPA чаты и каналы (10–25с)';
