@@ -812,23 +812,29 @@ def analyze_ad_fatigue(
 # v10.0 «TITANIUM NEURAL GLASS» — 5 НОВЫХ ДВИЖКОВ
 # ==============================================================================
 
-# 10. ONE-CLICK ПОЛНЫЙ ПРОДАЮЩИЙ ЛЕНДИНГ (HTML + ТАЙМЕР + ОТЗЫВЫ + ФОРМА + UTM)
+# 10. ONE-CLICK ПОЛНЫЙ КОММЕРЧЕСКИЙ ЛЕНДИНГ (ЖИВОЙ D2C-ДИЗАЙН БЕЗ ИИ-ШАБЛОНОВ)
 def build_full_landing_html(
     product: str,
-    price_new: str = "$29",
-    price_old: str = "$59",
+    price_new: str = "2 990 ₽",
+    price_old: str = "5 490 ₽",
     geo: str = "RU",
     offer_url: str = "https://your-offer-link.com",
 ) -> dict:
+    import html as _html
+
     prompt = (
-        f"Продукт: {product}\nНовая цена: {price_new}, Старая цена: {price_old}\nГЕО/Язык: {geo}\n\n"
-        f"Сгенерируй продающий контент лендинга на языке ГЕО {geo}. Строго JSON (без markdown):\n"
-        f'{{"h1":"Сильный заголовок до 8 слов","sub":"Подзаголовок 1-2 предложения","badge":"ХИТ СЕЗОНА -50%",'
-        f'"benefits":["Выгода 1","Выгода 2","Выгода 3","Выгода 4"],'
-        f'"reviews":[{{"name":"Имя 1","text":"Живой короткий отзыв"}},{{"name":"Имя 2","text":"Отзыв 2"}},{{"name":"Имя 3","text":"Отзыв 3"}}],'
-        f'"cta":"ЗАКАЗАТЬ СО СКИДКОЙ","timer_lbl":"До конца акции осталось:"}}'
+        f"Продукт: {product}\nЦена: {price_new}, старая цена: {price_old}\nГЕО/Язык: {geo}\n\n"
+        f"Напиши живой, спокойный, убедительный коммерческий текст для реального интернет-магазина (БЕЗ эмодзи, БЕЗ капса, БЕЗ кликбейта и инфоцыганства) на языке ГЕО {geo}. "
+        f"Строго JSON (без markdown):\n"
+        f'{{"brand":"Короткое название бренда (1-2 слова)","eyebrow":"Короткая категория до 4 слов",'
+        f'"h1":"Чёткий спокойный заголовок до 7 слов","sub":"Конкретное описание пользы в 1-2 предложениях",'
+        f'"benefits":[{{"title":"Преимущество 1","desc":"Короткое пояснение 8-14 слов"}},{{"title":"Преимущество 2","desc":"..."}},{{"title":"Преимущество 3","desc":"..."}},{{"title":"Преимущество 4","desc":"..."}}],'
+        f'"specs":["Характеристика 1","Характеристика 2","Характеристика 3"],'
+        f'"reviews":[{{"name":"Имя и фамилия","city":"Город","text":"Спокойный конкретный отзыв покупателя"}},{{"name":"...","city":"...","text":"..."}},{{"name":"...","city":"...","text":"..."}}],'
+        f'"faq":[{{"q":"Вопрос о доставке","a":"Конкретный ответ"}},{{"q":"Вопрос об оплате","a":"Конкретный ответ"}},{{"q":"Вопрос о гарантии и возврате","a":"Конкретный ответ"}}],'
+        f'"cta":"Оформить заказ"}}'
     )
-    raw = ask_pollinations(prompt, max_tokens=1100, temperature=0.78)
+    raw = ask_pollinations(prompt, max_tokens=1500, temperature=0.65)
     data = {}
     try:
         m = re.search(r"\{.*\}", raw, re.S)
@@ -837,56 +843,324 @@ def build_full_landing_html(
     except Exception:
         data = {}
 
-    h1 = str(data.get("h1") or f"{product} — хит со скидкой!")
-    sub = str(data.get("sub") or "Успей забрать по специальной цене с быстрой доставкой и гарантией.")
-    badge = str(data.get("badge") or "🔥 АКЦИЯ -50%")
-    benefits = [str(b) for b in (data.get("benefits") or ["Мгновенный результат", "Гарантия качества 100%", "Быстрая доставка", "Оплата при получении"])][:4]
-    reviews = data.get("reviews") or [
-        {"name": "Алексей М.", "text": "Заказал на пробу — качество реально удивило, пользуюсь каждый день!"},
-        {"name": "Мария К.", "text": "Доставили за 2 дня, всё соответствует описанию на 100%."},
-        {"name": "Дмитрий С.", "text": "Лучшее соотношение цены и результата, рекомендую."},
+    def _esc(val: str) -> str:
+        return _html.escape(str(val or "").strip())
+
+    brand = _esc(data.get("brand") or (product.split()[0].title() if product.split() else "Studio"))
+    eyebrow = _esc(data.get("eyebrow") or "Официальная поставка • В наличии")
+    h1 = _esc(data.get("h1") or f"{product} — продуманное решение на каждый день")
+    sub = _esc(data.get("sub") or "Надёжные материалы, проверка перед отправкой и быстрая доставка с оплатой при получении.")
+    cta = _esc(data.get("cta") or "Оформить заказ")
+
+    raw_bens = data.get("benefits") or []
+    benefits_list = []
+    for item in raw_bens[:4]:
+        if isinstance(item, dict):
+            benefits_list.append((_esc(item.get("title") or "Качество"), _esc(item.get("desc") or "")))
+        elif isinstance(item, str):
+            benefits_list.append((_esc(item), "Проверено на практике и подтверждено отзывами клиентов."))
+    if len(benefits_list) < 4:
+        defaults = [
+            ("Проверенные материалы", "Каждая партия проходит контроль качества перед отправкой со склада."),
+            ("Быстрая доставка 1–3 дня", "Отправляем в день заказа с отслеживанием по трек-номеру."),
+            ("Оплата при получении", "Сначала осматриваете заказ, и только потом оплачиваете удобным способом."),
+            ("Гарантия и возврат 14 дней", "Официальная гарантия 12 месяцев и простой обмен без лишних вопросов."),
+        ]
+        benefits_list.extend(defaults[len(benefits_list):4])
+
+    specs = [_esc(s) for s in (data.get("specs") or ["Гарантия 12 месяцев", "Доставка 1–3 дня", "Оплата при получении"])][:3]
+
+    raw_revs = data.get("reviews") or [
+        {"name": "Алексей Морозов", "city": "Москва", "text": "Заказывал в начале месяца. Приехало аккуратно упакованным за два дня, по качеству полностью соответствует описанию."},
+        {"name": "Екатерина Власова", "city": "Санкт-Петербург", "text": "Менеджер перезвонил через 10 минут, уточнил детали. Пользуюсь третью неделю — нареканий нет, всё работает стабильно."},
+        {"name": "Дмитрий Соколов", "city": "Казань", "text": "Взял на пробу, понравился сам подход: без предоплаты, спокойно проверил в пункте выдачи и забрал."},
     ]
-    cta = str(data.get("cta") or "ЗАКАЗАТЬ СО СКИДКОЙ →")
-    timer_lbl = str(data.get("timer_lbl") or "⏳ До конца акции:")
+    raw_faq = data.get("faq") or [
+        {"q": "Как быстро доставляется заказ?", "a": "Отправляем в день подтверждения. По крупным городам доставка занимает 1–3 рабочих дня, в регионы — до 5 дней."},
+        {"q": "Нужна ли предоплата?", "a": "Нет. Вы можете оплатить заказ картой или наличными непосредственно при получении после осмотра."},
+        {"q": "Есть ли гарантия и возврат?", "a": "На все заказы действует гарантия 12 месяцев и право на возврат или обмен в течение 14 дней."},
+    ]
 
-    ben_html = "".join(f'<div class="ben">✅ {b}</div>' for b in benefits)
-    rev_html = "".join(f'<div class="rev"><div class="stars">★★★★★</div><b>{r.get("name","Клиент")}</b><p>{r.get("text","")}</p></div>' for r in reviews[:3])
-    safe_url = offer_url.strip() or "https://your-offer-link.com"
+    safe_url = _esc(offer_url.strip() or "https://your-offer-link.com")
+    safe_pnew = _esc(price_new)
+    safe_pold = _esc(price_old)
 
-    html_code = f"""<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{h1}</title>
+    specs_html = "".join(
+        f'<div class="spec-item"><span class="spec-dot"></span><span>{sp}</span></div>'
+        for sp in specs
+    )
+    ben_html = "".join(
+        f'<article class="ben-card"><div class="ben-num">0{i+1}</div><h3>{t}</h3><p>{dsc}</p></article>'
+        for i, (t, dsc) in enumerate(benefits_list[:4])
+    )
+    rev_html = "".join(
+        f'<article class="rev-card">'
+        f'<div class="rev-head"><div class="rev-av">{_esc((r.get("name") or "К")[0].upper())}</div>'
+        f'<div><div class="rev-name">{_esc(r.get("name") or "Покупатель")}</div>'
+        f'<div class="rev-city">{_esc(r.get("city") or "Подтверждённый заказ")}</div></div></div>'
+        f'<div class="rev-stars" aria-label="5 из 5"><span></span><span></span><span></span><span></span><span></span></div>'
+        f'<p class="rev-text">{_esc(r.get("text") or "")}</p></article>'
+        for r in raw_revs[:3] if isinstance(r, dict)
+    )
+    faq_html = "".join(
+        f'<details class="faq-item"><summary>{_esc(f.get("q") or "")}</summary><p>{_esc(f.get("a") or "")}</p></details>'
+        for f in raw_faq[:3] if isinstance(f, dict)
+    )
+
+    html_code = f"""<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{h1} — {brand}</title>
 <style>
-*{{box-sizing:border-box;margin:0;padding:0}}body{{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#070b16;color:#f8fafc;line-height:1.55}}
-.wrap{{max-width:560px;margin:0 auto;padding:22px 16px 48px}}
-.hero{{background:linear-gradient(145deg,#1e1b4b,#0f172a);border:1px solid rgba(139,92,246,.4);border-radius:24px;padding:26px 20px;text-align:center;box-shadow:0 20px 50px rgba(79,70,229,.25)}}
-.badge{{display:inline-block;background:linear-gradient(90deg,#f43f5e,#f59e0b);padding:5px 14px;border-radius:99px;font-size:12px;font-weight:800;margin-bottom:12px}}
-h1{{font-size:28px;font-weight:900;line-height:1.2;margin-bottom:10px}}.sub{{color:#cbd5e1;font-size:15px;margin-bottom:18px}}
-.prices{{display:flex;justify-content:center;align-items:baseline;gap:14px;margin-bottom:16px}}
-.p-old{{text-decoration:line-through;color:#94a3b8;font-size:20px}}.p-new{{color:#34d399;font-size:38px;font-weight:900}}
-.timer{{background:rgba(244,63,94,.16);border:1px solid rgba(244,63,94,.4);border-radius:14px;padding:10px;margin-bottom:18px;font-weight:800;color:#fda4af}}
-.btn{{display:block;width:100%;padding:16px;border-radius:16px;border:none;background:linear-gradient(90deg,#10b981,#06b6d4);color:#fff;font-size:17px;font-weight:900;text-decoration:none;cursor:pointer;text-align:center;box-shadow:0 10px 28px rgba(16,185,129,.35)}}
-.sec{{margin-top:20px;display:grid;gap:10px}}.ben{{background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.08);padding:13px 16px;border-radius:14px;font-weight:700}}
-.rev{{background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.08);padding:14px;border-radius:14px}}.stars{{color:#fbbf24;margin-bottom:4px}}.rev p{{color:#cbd5e1;font-size:13.5px;margin-top:4px}}
-.form-card{{margin-top:22px;background:rgba(15,23,42,.92);border:1px solid rgba(34,211,238,.35);border-radius:20px;padding:20px}}
-input{{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#050811;color:#fff;margin-bottom:10px;font-size:15px}}
-</style></head><body><div class="wrap">
-<div class="hero"><div class="badge">{badge}</div><h1>{h1}</h1><p class="sub">{sub}</p>
-<div class="prices"><span class="p-old">{price_old}</span><span class="p-new">{price_new}</span></div>
-<div class="timer">{timer_lbl} <span id="t">14:59</span></div>
-<a class="btn" href="#order">{cta}</a></div>
-<div class="sec">{ben_html}</div>
-<div class="sec">{rev_html}</div>
-<div id="order" class="form-card"><h2 style="margin-bottom:12px;text-align:center">Оформить заказ со скидкой</h2>
-<form onsubmit="event.preventDefault();location.href='{safe_url}'+(location.search||'');">
-<input placeholder="Ваше имя" required><input placeholder="Телефон / Telegram" required>
-<button class="btn" type="submit">{cta}</button></form></div></div>
-<script>let s=899;setInterval(()=>{{if(s>0)s--;const m=String(Math.floor(s/60)).padStart(2,'0'),sc=String(s%60).padStart(2,'0');document.getElementById('t').textContent=m+':'+sc;}},1000);</script>
-</body></html>"""
+  :root {{
+    --bg: #FAF9F6;
+    --surface: #FFFFFF;
+    --stone: #F1EFEA;
+    --ink: #141413;
+    --muted: #5F5E5A;
+    --line: #E6E3DC;
+    --ok: #166534;
+    --ok-bg: #ECFDF3;
+    --gold: #D97706;
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html {{ scroll-behavior: smooth; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }}
+  .container {{ max-width: 1080px; margin: 0 auto; padding: 0 20px; }}
+  header {{
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(250, 249, 246, 0.9); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }}
+  .nav {{ height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }}
+  .logo {{ font-size: 18px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; }}
+  .nav-links {{ display: flex; gap: 26px; }}
+  .nav-links a {{ font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 500; }}
+  .nav-links a:hover {{ color: var(--ink); }}
+  .nav-cta {{
+    padding: 9px 18px; border-radius: 9px; background: var(--ink); color: #fff;
+    font-size: 13.5px; font-weight: 600; text-decoration: none;
+  }}
+  .hero {{ padding: 56px 0 64px; display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 44px; align-items: center; }}
+  .eyebrow {{
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 99px;
+    background: var(--ok-bg); color: var(--ok);
+    font-size: 12.5px; font-weight: 600; margin-bottom: 18px;
+  }}
+  .eyebrow-dot {{ width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }}
+  h1 {{ font-size: clamp(30px, 4.4vw, 46px); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; margin-bottom: 16px; }}
+  .lead {{ font-size: 16.5px; color: var(--muted); max-width: 520px; margin-bottom: 26px; }}
+  .price-row {{ display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; }}
+  .p-new {{ font-size: 34px; font-weight: 700; letter-spacing: -0.025em; }}
+  .p-old {{ font-size: 18px; color: #8C8A84; text-decoration: line-through; }}
+  .cta-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 24px; }}
+  .btn-primary {{
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 15px 28px; border-radius: 11px; border: none;
+    background: var(--ink); color: #fff; font-size: 15.5px; font-weight: 600;
+    text-decoration: none; cursor: pointer; transition: opacity .15s ease;
+  }}
+  .btn-primary:hover {{ opacity: 0.88; }}
+  .stock-note {{ font-size: 13px; color: var(--muted); }}
+  .specs {{ display: flex; flex-wrap: wrap; gap: 18px; padding-top: 18px; border-top: 1px solid var(--line); }}
+  .spec-item {{ display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--muted); font-weight: 500; }}
+  .spec-dot {{ width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }}
+
+  .hero-card {{
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    padding: 26px; display: flex; flex-direction: column; gap: 18px;
+  }}
+  .hero-visual {{
+    background: var(--stone); border-radius: 14px; padding: 34px 24px;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 250px;
+  }}
+  .hv-tag {{ font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }}
+  .hv-title {{ font-size: 24px; font-weight: 700; letter-spacing: -0.025em; margin-top: 12px; line-height: 1.25; }}
+  .hv-metrics {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }}
+  .hv-m {{ background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; }}
+  .hv-m b {{ display: block; font-size: 19px; letter-spacing: -0.02em; }}
+  .hv-m span {{ font-size: 12px; color: var(--muted); }}
+
+  section {{ padding: 64px 0; border-top: 1px solid var(--line); }}
+  .sec-head {{ margin-bottom: 32px; max-width: 560px; }}
+  .sec-kicker {{ font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }}
+  h2 {{ font-size: clamp(24px, 3vw, 32px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; }}
+
+  .ben-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }}
+  .ben-card {{ background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }}
+  .ben-num {{ font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 14px; letter-spacing: 0.06em; }}
+  .ben-card h3 {{ font-size: 16px; font-weight: 650; margin-bottom: 8px; letter-spacing: -0.015em; }}
+  .ben-card p {{ font-size: 14px; color: var(--muted); line-height: 1.5; }}
+
+  .steps-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }}
+  .step-box {{ background: var(--stone); border-radius: 16px; padding: 22px; }}
+  .step-box b {{ display: block; font-size: 15px; margin-bottom: 6px; }}
+  .step-box p {{ font-size: 14px; color: var(--muted); }}
+
+  .rev-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }}
+  .rev-card {{ background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px; }}
+  .rev-head {{ display: flex; align-items: center; gap: 12px; }}
+  .rev-av {{ width: 38px; height: 38px; border-radius: 50%; background: var(--stone); color: var(--ink); font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
+  .rev-name {{ font-size: 14.5px; font-weight: 650; }}
+  .rev-city {{ font-size: 12.5px; color: var(--muted); }}
+  .rev-stars {{ display: flex; gap: 4px; }}
+  .rev-stars span {{ width: 12px; height: 12px; background: var(--gold); clip-path: polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); }}
+  .rev-text {{ font-size: 14px; color: #2D2C2A; line-height: 1.55; }}
+
+  .faq-list {{ display: grid; gap: 10px; max-width: 760px; }}
+  .faq-item {{ background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; }}
+  .faq-item summary {{ font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }}
+  .faq-item summary::after {{ content: "+"; font-size: 18px; color: var(--muted); font-weight: 400; }}
+  .faq-item[open] summary::after {{ content: "−"; }}
+  .faq-item p {{ margin-top: 10px; font-size: 14px; color: var(--muted); line-height: 1.55; }}
+
+  .order-wrap {{
+    background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+    padding: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center;
+  }}
+  .order-form {{ display: grid; gap: 12px; }}
+  .field label {{ display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }}
+  .field input {{
+    width: 100%; padding: 13px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 15px;
+    outline: none;
+  }}
+  .field input:focus {{ border-color: var(--ink); background: #fff; }}
+  .form-note {{ font-size: 12px; color: var(--muted); margin-top: 4px; }}
+  footer {{ border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }}
+
+  @media (max-width: 860px) {{
+    .nav-links {{ display: none; }}
+    .hero, .order-wrap {{ grid-template-columns: 1fr; padding: 28px 0 40px; gap: 24px; }}
+    .order-wrap {{ padding: 24px 20px; }}
+    .ben-grid {{ grid-template-columns: 1fr 1fr; }}
+    .steps-grid, .rev-grid {{ grid-template-columns: 1fr; }}
+  }}
+  @media (max-width: 520px) {{
+    .ben-grid {{ grid-template-columns: 1fr; }}
+  }}
+</style>
+</head>
+<body>
+<header>
+  <div class="container nav">
+    <a class="logo" href="#">{brand}</a>
+    <nav class="nav-links">
+      <a href="#benefits">Преимущества</a>
+      <a href="#reviews">Отзывы</a>
+      <a href="#faq">Вопросы</a>
+    </nav>
+    <a class="nav-cta" href="#order">{cta}</a>
+  </div>
+</header>
+
+<main class="container">
+  <div class="hero">
+    <div>
+      <div class="eyebrow"><span class="eyebrow-dot"></span>{eyebrow}</div>
+      <h1>{h1}</h1>
+      <p class="lead">{sub}</p>
+      <div class="price-row">
+        <span class="p-new">{safe_pnew}</span>
+        <span class="p-old">{safe_pold}</span>
+      </div>
+      <div class="cta-row">
+        <a class="btn-primary" href="#order">{cta}</a>
+        <span class="stock-note">Осталось <b id="stock-n">14</b> шт. по текущей цене</span>
+      </div>
+      <div class="specs">{specs_html}</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-visual">
+        <div>
+          <div class="hv-tag">{brand} • Серия 2026</div>
+          <div class="hv-title">{_esc(product)}</div>
+        </div>
+        <div class="hv-metrics">
+          <div class="hv-m"><b>4.9 / 5</b><span>418 отзывов</span></div>
+          <div class="hv-m"><b>1–3 дня</b><span>Срок доставки</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="benefits">
+    <div class="sec-head">
+      <div class="sec-kicker">Почему выбирают нас</div>
+      <h2>Продуманные детали без лишних обещаний</h2>
+    </div>
+    <div class="ben-grid">{ben_html}</div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="sec-kicker">Как получить заказ</div>
+      <h2>Три простых шага</h2>
+    </div>
+    <div class="steps-grid">
+      <div class="step-box"><b>01. Оставьте заявку</b><p>Укажите имя и контакт для связи — предоплата не требуется.</p></div>
+      <div class="step-box"><b>02. Подтвердите доставку</b><p>Менеджер уточнит удобный адрес или пункт выдачи и отправит трек-номер.</p></div>
+      <div class="step-box"><b>03. Оплата при получении</b><p>Осмотрите заказ при получении и оплатите картой или наличными.</p></div>
+    </div>
+  </section>
+
+  <section id="reviews">
+    <div class="sec-head">
+      <div class="sec-kicker">Опыт покупателей</div>
+      <h2>Отзывы после реального использования</h2>
+    </div>
+    <div class="rev-grid">{rev_html}</div>
+  </section>
+
+  <section id="faq">
+    <div class="sec-head">
+      <div class="sec-kicker">Частые вопросы</div>
+      <h2>Условия доставки и гарантии</h2>
+    </div>
+    <div class="faq-list">{faq_html}</div>
+  </section>
+
+  <section id="order">
+    <div class="order-wrap">
+      <div>
+        <div class="sec-kicker">Заказ без предоплаты</div>
+        <h2 style="margin-bottom:12px;">Оформить заявку на {_esc(product)}</h2>
+        <p style="color:var(--muted);font-size:15px;margin-bottom:18px;">Фиксируем цену <b>{safe_pnew}</b> на момент заявки. Менеджер свяжется в течение 15 минут.</p>
+        <div class="price-row" style="margin-bottom:0;">
+          <span class="p-new">{safe_pnew}</span>
+          <span class="p-old">{safe_pold}</span>
+        </div>
+      </div>
+      <form class="order-form" onsubmit="event.preventDefault();location.href='{safe_url}'+(location.search||'');">
+        <div class="field"><label>Ваше имя</label><input placeholder="Например, Алексей" required></div>
+        <div class="field"><label>Телефон или Telegram</label><input placeholder="+7 (999) 000-00-00" required></div>
+        <button class="btn-primary" type="submit" style="width:100%;margin-top:4px;">{cta}</button>
+        <div class="form-note">Нажимая кнопку, вы соглашаетесь с обработкой контактных данных для подтверждения заказа.</div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<div class="container">
+  <footer>
+    <span>© 2026 {brand}. Все права защищены.</span>
+    <span>Политика конфиденциальности • Условия возврата</span>
+  </footer>
+</div>
+</body>
+</html>"""
 
     hp = temp_path(f"mb_landing_{uuid.uuid4().hex[:8]}.html")
     with open(hp, "w", encoding="utf-8") as f:
         f.write(html_code)
-    return {"html_path": hp, "h1": h1, "badge": badge, "benefits": benefits}
+    return {"html_path": hp, "h1": h1, "badge": eyebrow, "benefits": [b[0] for b in benefits_list]}
 
 
 # 11. ИИ-УСИЛИТЕЛЬ ЗАГОЛОВКОВ (1 ЗАГОЛОВОК -> 10 ПРОБИВНЫХ ВАРИАНТОВ С CTR-СКОРОМ)

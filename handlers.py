@@ -81,6 +81,7 @@ from keyboards import (
     get_whitepage_lang_kb,
     get_shop_kb,
     get_main_kb,
+    get_mockups_kb,
     get_mediabuyer_kb,
     get_creative_kb,
     get_ai_kb,
@@ -1414,7 +1415,7 @@ def handle_text(message):
             parse_mode="HTML",
         )
         return
-    elif text in ("⚡ Студия Mini App", "⚡ Mini App Studio"):
+    elif text in ("⚡ Студия Mini App", "⚡ Mini App Studio", "⚡ Открыть Студию", "⚡ Open Studio"):
         clear_user_flow(user_id)
         live_url = _get_live_webapp_url()
         if live_url:
@@ -1569,9 +1570,36 @@ def handle_text(message):
             parse_mode="HTML",
         )
         return
-    elif text in ("🎨 Креативы", "🎨 Creatives"):
+    elif text in ("🔥 Медиабаер PRO", "🔥 Media Buyer PRO", "⚙️ PRO-комбайны"):
         clear_user_flow(user_id)
-        bot.send_message(message.chat.id, "🎨 <b>Креативы</b>", reply_markup=get_creative_kb(), parse_mode="HTML")
+        bot.send_message(
+            message.chat.id,
+            "⚙️ <b>PRO-комбайны для медиабаеров</b>\nВыбери инструмент или открой Mini App для полного набора:",
+            reply_markup=get_mediabuyer_kb(),
+            parse_mode="HTML",
+        )
+        return
+    elif text in ("📱 Макеты и Видео", "📱 Mockups & Video"):
+        clear_user_flow(user_id)
+        bot.send_message(
+            message.chat.id,
+            "📱 <b>iPhone-макеты и видео</b>\nВыбери, что сгенерировать:",
+            reply_markup=get_mockups_kb(),
+            parse_mode="HTML",
+        )
+        return
+    elif text in ("💎 Подписка", "💳 Подписка", "💳 Subscription"):
+        clear_user_flow(user_id)
+        bot.send_message(
+            message.chat.id,
+            "💎 <b>Подписка MetaBreaker PRO</b>\nВыбери тариф или пакет кредитов:",
+            reply_markup=get_shop_kb(lang),
+            parse_mode="HTML",
+        )
+        return
+    elif text in ("🎨 Креативы", "🎨 Creatives", "🎨 Фото и ИИ", "🎨 Photo & AI"):
+        clear_user_flow(user_id)
+        bot.send_message(message.chat.id, "🎨 <b>Фото и ИИ</b>\nВыбери нужный инструмент:", reply_markup=get_creative_kb(), parse_mode="HTML")
         return
     elif text in ("🤖 ИИ", "🤖 AI"):
         clear_user_flow(user_id)
@@ -2949,50 +2977,25 @@ def handle_text(message):
     elif state == "waiting_for_presell_topic":
         if not check_credits(user_id, "ai", message):
             return
-        status = bot.reply_to(message, "🧠 Придумываю текст и генерирую уникальный фон под тему...")
+        status = bot.reply_to(message, "⏳ Собираю коммерческий лендинг (чистый HTML/CSS)...")
+        hp = None
         try:
-            prompt = (
-                f"Напиши короткий продающий заголовок (до 7 слов) и подзаголовок (1-2 предложения) "
-                f"для оффера на тему: '{text}'. Выведи строго в формате: ЗАГОЛОВОК | ПОДЗАГОЛОВОК"
-            )
-            ai_text = ask_pollinations(prompt, max_tokens=150)
-            if ai_text.startswith("ERROR"):
-                raise RuntimeError(ai_text)
-            parts = ai_text.split("|")
-            headline = html_lib.escape(parts[0].strip().replace("*", "").replace("#", "").replace("`", ""))
-            subheadline = html_lib.escape(parts[1].strip().replace("*", "").replace("#", "").replace("`", "") if len(parts) > 1 else text)
-            bg_url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(f'cinematic dark aesthetic background representing {text}, 8k, photorealistic, no text')}?width=1920&height=1080&nologo=true"
-            html_code = f"""<!DOCTYPE html>
-<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{headline}</title><script src="https://cdn.tailwindcss.com"></script>
-<style>@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap');
-body{{font-family:'Montserrat',sans-serif}}.glow-btn:hover{{box-shadow:0 0 25px rgba(239,68,68,.8);transform:scale(1.05)}}
-.glass{{background:rgba(15,15,20,.75);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.1)}}
-.bg-custom{{background-image:url('{bg_url}');background-size:cover;background-position:center}}</style></head>
-<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center relative overflow-hidden">
-<div class="absolute inset-0 bg-custom opacity-40"></div>
-<div class="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/80 to-transparent"></div>
-<div class="relative z-10 max-w-lg w-full mx-4 p-8 glass rounded-3xl shadow-2xl text-center">
-<div class="inline-block bg-red-600/20 text-red-500 border border-red-500/30 px-4 py-1 rounded-full text-sm font-bold uppercase tracking-wider mb-6">Внимание! Ограниченное предложение</div>
-<h1 class="text-4xl md:text-5xl font-black mb-4 leading-tight text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-200 uppercase">{headline}</h1>
-<p class="text-gray-300 text-lg mb-8 font-medium">{subheadline}</p>
-<div class="flex justify-center gap-4 mb-8">
-<div class="glass px-4 py-3 rounded-xl min-w-[70px]"><div id="hours" class="text-3xl font-bold">05</div><div class="text-xs text-gray-400 uppercase mt-1">Часов</div></div>
-<div class="glass px-4 py-3 rounded-xl min-w-[70px]"><div id="minutes" class="text-3xl font-bold">25</div><div class="text-xs text-gray-400 uppercase mt-1">Минут</div></div>
-<div class="glass px-4 py-3 rounded-xl min-w-[70px]"><div id="seconds" class="text-3xl font-bold">12</div><div class="text-xs text-gray-400 uppercase mt-1">Секунд</div></div>
-</div>
-<a href="https://your-offer-link.com" class="block w-full py-5 rounded-2xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xl uppercase tracking-wider transition-all duration-300 glow-btn">Забрать бонус 🚀</a>
-</div>
-<script>let t=19512;setInterval(()=>{{if(t>0){{t--;hours.innerText=String(Math.floor(t/3600)).padStart(2,'0');minutes.innerText=String(Math.floor(t%3600/60)).padStart(2,'0');seconds.innerText=String(t%60).padStart(2,'0');}}}},1000);</script>
-</body></html>"""
-            bio = io.BytesIO(html_code.encode("utf-8"))
-            bio.name = "presell_style.html"
+            res = empire_module.build_full_landing_html(text.strip(), "2 990 ₽", "5 490 ₽", "RU", "https://your-offer-link.com")
+            hp = res["html_path"]
             safe_delete(message.chat.id, status.message_id)
-            bot.send_document(message.chat.id, bio, caption="✅ Прелендинг готов! Замени <code>https://your-offer-link.com</code>.", parse_mode="HTML")
+            with open(hp, "rb") as f:
+                bot.send_document(
+                    message.chat.id,
+                    ("landing.html", f),
+                    caption="✅ Лендинг готов! Замени <code>https://your-offer-link.com</code> на свою ссылку.",
+                    parse_mode="HTML",
+                )
             spend_credit(user_id, "ai")
             user_states.pop(user_id, None)
         except Exception as e:
             safe_edit_text(message.chat.id, status.message_id, f"❌ Ошибка: {e}")
+        finally:
+            safe_remove(hp)
 
     elif state == "waiting_for_payment_data":
         if not check_credits(user_id, "creative", message):

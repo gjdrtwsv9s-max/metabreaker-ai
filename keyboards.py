@@ -136,98 +136,78 @@ def get_shop_kb(lang: str = "ru"):
 
 
 def get_main_kb(user_id: int, lang: str = "ru", webapp_url: str = ""):
+    """Компактное и понятное главное меню (4 ряда — без перегруза!)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     if lang == "en":
         if webapp_url and webapp_url.startswith("https://"):
-            markup.row(
-                types.KeyboardButton("🔥 Media Buyer PRO"),
-                types.KeyboardButton("⚡ Mini App Studio", web_app=types.WebAppInfo(url=webapp_url)),
-            )
+            markup.row(types.KeyboardButton("⚡ Open Studio", web_app=types.WebAppInfo(url=webapp_url)))
         else:
-            markup.row(types.KeyboardButton("🔥 Media Buyer PRO"), types.KeyboardButton("⚡ Mini App Studio"))
-        markup.row(types.KeyboardButton("🎨 Creatives"), types.KeyboardButton("🤖 AI"))
-        markup.row(types.KeyboardButton("📥 Video"), types.KeyboardButton("🛠 Tools"))
-        markup.row(types.KeyboardButton("🎡 Wheel & Quests"), types.KeyboardButton("💳 Subscription"))
-        markup.row(types.KeyboardButton("👤 Profile"), types.KeyboardButton("👥 Referral"), types.KeyboardButton("🆘 Support"))
+            markup.row(types.KeyboardButton("⚡ Open Studio"))
+        markup.row(types.KeyboardButton("📱 Mockups & Video"), types.KeyboardButton("🎨 Photo & AI"))
+        markup.row(types.KeyboardButton("🛠 Tools"), types.KeyboardButton("👤 Profile"))
         if is_user_admin(user_id):
-            markup.row(types.KeyboardButton("👑 Admin Panel"))
+            markup.row(types.KeyboardButton("💳 Subscription"), types.KeyboardButton("👑 Admin Panel"))
+        else:
+            markup.row(types.KeyboardButton("💳 Subscription"), types.KeyboardButton("🆘 Support"))
     else:
         if webapp_url and webapp_url.startswith("https://"):
-            markup.row(
-                types.KeyboardButton("🔥 Медиабаер PRO"),
-                types.KeyboardButton("⚡ Студия Mini App", web_app=types.WebAppInfo(url=webapp_url)),
-            )
+            markup.row(types.KeyboardButton("⚡ Открыть Студию", web_app=types.WebAppInfo(url=webapp_url)))
         else:
-            markup.row(types.KeyboardButton("🔥 Медиабаер PRO"), types.KeyboardButton("⚡ Студия Mini App"))
-        markup.row(types.KeyboardButton("🎨 Креативы"), types.KeyboardButton("🤖 ИИ"))
-        markup.row(types.KeyboardButton("📥 Видео"), types.KeyboardButton("🛠 Инструменты"))
-        markup.row(types.KeyboardButton("🎡 Колесо и Квесты"), types.KeyboardButton("💳 Подписка"))
-        markup.row(types.KeyboardButton("👤 Профиль"), types.KeyboardButton("👥 Рефералка"), types.KeyboardButton("🆘 Поддержка"))
+            markup.row(types.KeyboardButton("⚡ Открыть Студию"))
+        markup.row(types.KeyboardButton("📱 Макеты и Видео"), types.KeyboardButton("🎨 Фото и ИИ"))
+        markup.row(types.KeyboardButton("🛠 Инструменты"), types.KeyboardButton("👤 Профиль"))
         if is_user_admin(user_id):
-            markup.row(types.KeyboardButton("👑 Админ-панель"))
+            markup.row(types.KeyboardButton("💎 Подписка"), types.KeyboardButton("👑 Админ-панель"))
+        else:
+            markup.row(types.KeyboardButton("💎 Подписка"), types.KeyboardButton("🆘 Поддержка"))
+    return markup
+
+
+def get_mockups_kb():
+    """Компактное меню iPhone-макетов и видео (4 ряда)."""
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("📱 Пуш"))
+    markup.row(types.KeyboardButton("💬 Переписка"), types.KeyboardButton("💳 Платежи (Stripe/PayPal)"))
+    markup.row(types.KeyboardButton("💳 Крипто-Чек"), types.KeyboardButton("📝 Генератор отзывов"))
+    markup.row(types.KeyboardButton("📥 Видео"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 
 def get_mediabuyer_kb():
+    """Компактное PRO-меню для медиабаеров (5 рядов вместо 21!)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("💬 Парсер CPA-Чатов"), types.KeyboardButton("🎭 Натив UGC Крео"))
-    markup.row(types.KeyboardButton("🎙️ Озвучка ×5 ГЕО"), types.KeyboardButton("🌐 WhitePage 2.0"))
-    markup.row(types.KeyboardButton("🕵️‍♂️ Spy-Навигатор"), types.KeyboardButton("⚡ Fan Page Пак"))
-    markup.row(types.KeyboardButton("🔔 Монитор Доменов"))
-    markup.row(types.KeyboardButton("📊 Безубыточность"), types.KeyboardButton("🎣 Квиз-Воронка"))
-    markup.row(types.KeyboardButton("🔥 Усталость Крео"), types.KeyboardButton("🤝 Партнёрка 2.0"))
-    markup.row(types.KeyboardButton("🟣 Keitaro PRO"), types.KeyboardButton("⚡ Хук-Сплиттер 3×1"))
-    markup.row(types.KeyboardButton("✈️ TG Ads ≤160"), types.KeyboardButton("🖼️ Флекс-Карточка"))
-    markup.row(types.KeyboardButton("👥 Команда"), types.KeyboardButton("🧠 5 Углов Оффера"))
-    markup.row(types.KeyboardButton("🎨 Баннер Товара"), types.KeyboardButton("📊 A/B Значимость"))
-    markup.row(types.KeyboardButton("🎬 Видео CTA-Бар"), types.KeyboardButton("🔎 Brand DNA HEX"))
-    markup.row(types.KeyboardButton("📅 План Скейла 14д"), types.KeyboardButton("🧪 Pre-Launch Чек"))
-    markup.row(types.KeyboardButton("🏭 Матрица Тестов 3×3"), types.KeyboardButton("📐 Auto-Pack 1→4"))
-    markup.row(types.KeyboardButton("🌍 Мульти-ГЕО ×5"), types.KeyboardButton("🔥 Spy Ремикс 1-клик"))
-    markup.row(types.KeyboardButton("🎠 AI-Карусель 9:16"), types.KeyboardButton("🌐 Преленд 2.0 (ZIP)"))
-    markup.row(types.KeyboardButton("🩺 ИИ-Доктор Кампаний"), types.KeyboardButton("🛡️ Policy Shield"))
-    markup.row(types.KeyboardButton("🎬 UGC-ТЗ для актёров"), types.KeyboardButton("💬 Комменты под ГЕО"))
-    markup.row(types.KeyboardButton("🚀 AI Reels 9:16"), types.KeyboardButton("✂️ Авто-JumpCut"))
-    markup.row(types.KeyboardButton("🎚️ Ad-Spec Видео"), types.KeyboardButton("⚡ Speed/Pixel Аудит"))
-    markup.row(types.KeyboardButton("🌎 ГЕО-Пульт"), types.KeyboardButton("🏷️ Нейминг + UTM"))
-    markup.row(types.KeyboardButton("🧹 Прокси PRO"), types.KeyboardButton("⬅️ Назад"))
+    markup.row(types.KeyboardButton("💬 Парсер CPA-Чатов"), types.KeyboardButton("🟣 Keitaro PRO"))
+    markup.row(types.KeyboardButton("🌐 WhitePage 2.0"), types.KeyboardButton("🌐 Преленд 2.0 (ZIP)"))
+    markup.row(types.KeyboardButton("🏭 Матрица Тестов 3×3"), types.KeyboardButton("🌍 Мульти-ГЕО ×5"))
+    markup.row(types.KeyboardButton("🛡️ Policy Shield"), types.KeyboardButton("🩺 ИИ-Доктор Кампаний"))
+    markup.row(types.KeyboardButton("🤝 Партнёрка 2.0"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 
 def get_creative_kb():
+    """Компактное меню Фото и ИИ (4 ряда)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("🏭 Матрица Тестов 3×3"), types.KeyboardButton("📐 Auto-Pack 1→4"))
-    markup.row(types.KeyboardButton("🌍 Мульти-ГЕО ×5"), types.KeyboardButton("🔥 Spy Ремикс 1-клик"))
-    markup.row(types.KeyboardButton("🎠 AI-Карусель 9:16"), types.KeyboardButton("🌐 Преленд 2.0 (ZIP)"))
-    markup.row(types.KeyboardButton("🚀 Обычная уник."), types.KeyboardButton("📦 Мульти-Уник (ZIP)"))
-    markup.row(types.KeyboardButton("🧠 ИИ-Уникализация"), types.KeyboardButton("✨ Улучшить фото (HD)"))
-    markup.row(types.KeyboardButton("✍️ Свой текст"), types.KeyboardButton("🌍 Локализатор"))
-    markup.row(types.KeyboardButton("🧽 Убрать вотермарк"), types.KeyboardButton("💧 Свой вотермарк"))
-    markup.row(types.KeyboardButton("🛡️ Anti-AI Шум"), types.KeyboardButton("📄 White Page (ZIP)"))
-    markup.row(types.KeyboardButton("🌐 HTML Преленд"), types.KeyboardButton("📝 Генератор отзывов"))
-    markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("📱 Пуш"))
-    markup.row(types.KeyboardButton("💬 Переписка"), types.KeyboardButton("💳 Крипто-Чек"))
-    markup.row(types.KeyboardButton("💳 Скрин Кошелька"), types.KeyboardButton("💳 Платежи (Stripe/PayPal)"))
-    markup.row(types.KeyboardButton("⬅️ Назад"))
+    markup.row(types.KeyboardButton("💬 Чат с ИИ"), types.KeyboardButton("🎨 Генерация фото"))
+    markup.row(types.KeyboardButton("🚀 Обычная уник."), types.KeyboardButton("✨ Улучшить фото (HD)"))
+    markup.row(types.KeyboardButton("🎙️ Озвучка"), types.KeyboardButton("🎧 Транскрибация (Речь → Текст)"))
+    markup.row(types.KeyboardButton("🌐 HTML Преленд"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 
 def get_ai_kb():
+    """Компактное меню ИИ (4 ряда)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("✈️ TG Ads ≤160"), types.KeyboardButton("🩺 ИИ-Доктор Кампаний"))
-    markup.row(types.KeyboardButton("🛡️ Policy Shield"), types.KeyboardButton("🎬 UGC-ТЗ для актёров"))
-    markup.row(types.KeyboardButton("💬 Комменты под ГЕО"), types.KeyboardButton("💬 Чат с ИИ"))
-    markup.row(types.KeyboardButton("🎨 Генерация фото"), types.KeyboardButton("🎬 Сценарий Reels/TikTok"))
-    markup.row(types.KeyboardButton("📝 Генератор текста"), types.KeyboardButton("🎙️ Озвучка"))
-    markup.row(types.KeyboardButton("🎧 Транскрибация (Речь → Текст)"), types.KeyboardButton("⬅️ Назад"))
+    markup.row(types.KeyboardButton("💬 Чат с ИИ"), types.KeyboardButton("🎨 Генерация фото"))
+    markup.row(types.KeyboardButton("📝 Генератор текста"), types.KeyboardButton("🎬 Сценарий Reels/TikTok"))
+    markup.row(types.KeyboardButton("🎙️ Озвучка"), types.KeyboardButton("🎧 Транскрибация (Речь → Текст)"))
+    markup.row(types.KeyboardButton("🛡️ Policy Shield"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 
 def get_video_kb():
+    """Компактное меню Видео (4 ряда)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("⚡ Хук-Сплиттер 3×1"))
-    markup.row(types.KeyboardButton("🚀 AI Reels 9:16"), types.KeyboardButton("✂️ Авто-JumpCut"))
-    markup.row(types.KeyboardButton("🎚️ Ad-Spec Видео"), types.KeyboardButton("📱 9:16 Reels (Blur)"))
+    markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("🚀 AI Reels 9:16"))
     markup.row(types.KeyboardButton("🔤 Авто-Субтитры"), types.KeyboardButton("🗣️ Дубляж видео"))
     markup.row(types.KeyboardButton("📥 Скачать видео"), types.KeyboardButton("✂️ Обрезка"))
     markup.row(types.KeyboardButton("🎞️ Конвертер (MP3/GIF)"), types.KeyboardButton("⬅️ Назад"))
@@ -235,16 +215,12 @@ def get_video_kb():
 
 
 def get_tools_kb():
+    """Компактное меню Инструментов (4 ряда)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton("🟣 Keitaro PRO"), types.KeyboardButton("⚡ Speed/Pixel Аудит"))
-    markup.row(types.KeyboardButton("🌎 ГЕО-Пульт"), types.KeyboardButton("🏷️ Нейминг + UTM"))
-    markup.row(types.KeyboardButton("🧹 Прокси PRO"), types.KeyboardButton("🌐 Скачать лендинг (ZIP)"))
-    markup.row(types.KeyboardButton("📊 Калькулятор ROI"), types.KeyboardButton("🛡️ Чекер домена"))
-    markup.row(types.KeyboardButton("📱 QR-код"), types.KeyboardButton("🔗 Сократить ссылку"))
-    markup.row(types.KeyboardButton("🔗 UTM"), types.KeyboardButton("🌐 Чекер прокси"))
-    markup.row(types.KeyboardButton("🕵️ Парсер прокси"), types.KeyboardButton("🔗 Keitaro Ссылка"))
-    markup.row(types.KeyboardButton("🔀 Spintax"), types.KeyboardButton("🔑 Анти-Бан Ключи"))
-    markup.row(types.KeyboardButton("⬅️ Назад"))
+    markup.row(types.KeyboardButton("💬 Парсер CPA-Чатов"), types.KeyboardButton("🛡️ Чекер домена"))
+    markup.row(types.KeyboardButton("📄 White Page (ZIP)"), types.KeyboardButton("📱 QR-код"))
+    markup.row(types.KeyboardButton("🔗 Сократить ссылку"), types.KeyboardButton("⚙️ PRO-комбайны"))
+    markup.row(types.KeyboardButton("👥 Рефералка"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 

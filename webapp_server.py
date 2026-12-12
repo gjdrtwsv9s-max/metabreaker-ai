@@ -836,32 +836,13 @@ async def api_whitepage(body: WhitePageReq, request: Request, x_tg_init_data: st
 
 
 @app.post("/api/creative/presell")
-async def api_presell(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_presell(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "ai")
-    raw = ask_pollinations(
-        f"Напиши короткий продающий заголовок (до 7 слов) и подзаголовок (1-2 предложения) для темы '{body.topic}'. Формат: ЗАГОЛОВОК | ПОДЗАГОЛОВОК",
-        max_tokens=150,
-    )
-    parts = raw.split("|") if not raw.startswith("ERROR") else [body.topic, "Ограниченное предложение"]
-    h1 = parts[0].strip().replace("*", "")
-    sub = parts[1].strip().replace("*", "") if len(parts) > 1 else body.topic
-    bg_url = f"https://image.pollinations.ai/prompt/{urllib.parse.quote(f'cinematic dark aesthetic background {body.topic}, 8k, no text')}?width=1920&height=1080&nologo=true"
-    html_code = f"""<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{h1}</title><script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-slate-950 text-white min-h-screen flex items-center justify-center relative">
-<div class="absolute inset-0 opacity-35 bg-cover bg-center" style="background-image:url('{bg_url}')"></div>
-<div class="relative z-10 max-w-lg w-full mx-4 p-8 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/10 text-center shadow-2xl">
-<div class="inline-block px-4 py-1 rounded-full bg-rose-500/20 text-rose-400 text-xs font-bold uppercase mb-5">Ограниченное предложение</div>
-<h1 class="text-4xl font-black mb-4 text-amber-300 uppercase">{h1}</h1>
-<p class="text-slate-300 mb-8">{sub}</p>
-<a href="https://your-offer-link.com" class="block w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-600 font-black text-lg uppercase">Забрать бонус 🚀</a>
-</div></body></html>"""
-    hp = temp_path(f"wa_presell_{uuid.uuid4().hex[:8]}.html")
-    Path(hp).write_text(html_code, encoding="utf-8")
-    dl_url = _register_download(hp, "presell.html", "text/html")
+    res = empire_module.build_full_landing_html(body.topic.strip(), "2 990 ₽", "5 490 ₽", "RU", "https://your-offer-link.com")
+    dl_url = _register_download(res["html_path"], "landing.html", "text/html")
     database.spend_credit(user["id"], "ai")
-    return {"ok": True, "download_url": dl_url, "headline": h1, "me": _build_me_payload(user)}
+    return {"ok": True, "download_url": dl_url, "headline": res["h1"], "me": _build_me_payload(user)}
 
 
 class MockupReq(BaseModel):
