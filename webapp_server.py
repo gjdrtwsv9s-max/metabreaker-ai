@@ -1809,9 +1809,23 @@ def api_mb_presell_pro(body: PresellProReq, request: Request, x_tg_init_data: st
         body.template, body.offer.strip(), body.geo, body.offer_url, body.pixel_id
     )
     dl_url = _register_download(zip_path, f"presell_{body.template}.zip", "application/zip")
+    html_url = ""
+    preview_url = ""
+    if meta.get("html_path") and Path(meta["html_path"]).exists():
+        html_url = _register_download(meta["html_path"], f"presell_{body.template}.html", "text/html")
+        preview_url = html_url.replace("/api/download/", "/api/preview/", 1)
     database.spend_credit(user["id"], "creative")
     database.log_project(user["id"], "creative", f"🌐 Преленд ({body.template}): {body.offer[:25]}", meta["headline"], dl_url)
-    return {"ok": True, "download_url": dl_url, **meta, "me": _build_me_payload(user)}
+    return {
+        "ok": True,
+        "download_url": dl_url,
+        "html_url": html_url,
+        "preview_url": preview_url,
+        "template": meta["template"],
+        "headline": meta["headline"],
+        "cta": meta["cta"],
+        "me": _build_me_payload(user),
+    }
 
 
 # ---------- ВИДЕО v6.0: JUMPCUT, AD-SPEC ПОЛИРОВЩИК, ПЕРЕХВАТЧИК REELS ----------
@@ -2986,6 +3000,16 @@ async def api_download(file_id: str):
     if not item or not os.path.exists(item[0]):
         raise HTTPException(status_code=404, detail="Файл не найден или устарел")
     return FileResponse(item[0], filename=item[1], media_type=item[2])
+
+
+@app.get("/api/preview/{file_id}")
+async def api_preview(file_id: str):
+    item = DOWNLOAD_REGISTRY.get(file_id)
+    if not item or not os.path.exists(item[0]):
+        raise HTTPException(status_code=404, detail="Превью не найдено или устарело")
+    if "html" in (item[2] or "").lower() or (item[1] or "").lower().endswith(".html"):
+        return HTMLResponse(Path(item[0]).read_text(encoding="utf-8", errors="ignore"))
+    return FileResponse(item[0], media_type=item[2])
 
 
 app.mount("/static", StaticFiles(directory=str(WEBAPP_DIR)), name="static")

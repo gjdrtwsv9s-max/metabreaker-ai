@@ -729,6 +729,100 @@ def compress_landing_zip(raw_zip_bytes: bytes) -> tuple[str, dict]:
 # 9. БОЕВОЙ КОНСТРУКТОР ПРЕЛЕНДОВ 2.0 (4 ШАБЛОНА В ZIP + UTM-ПРОБРОС + PIXEL)
 # ==============================================================================
 
+def _presell_ui_strings(geo: str) -> dict:
+    """Локализованные тексты кнопок и интерфейса преленда под выбранное ГЕО."""
+    g = (geo or "RU").upper()
+    if any(k in g for k in ("RU", "KZ", "BY", "UA", "UZ", "РОССИ", "КАЗАХ", "БЕЛАР")):
+        return {
+            "lang": "ru", "step": "Шаг", "of": "из",
+            "a1": "Максимальный результат", "a2": "Быстрый старт без сложностей",
+            "a3": "Уже на этой неделе", "a4": "В течение месяца",
+            "a5": "Да, показать персональные условия",
+            "ready": "Персональный вариант готов",
+            "spin": "Крутить колесо", "won": "Скидка 50% активирована",
+            "editorial": "РЕДАКЦИОННЫЙ ОБЗОР • ОБНОВЛЕНО СЕГОДНЯ",
+            "comments_title": "Комментарии читателей",
+            "c1_name": "Алексей М.", "c1_txt": "Проверил вчера — всё действительно работает, оформил без лишних шагов.",
+            "c2_name": "Марина К.", "c2_txt": "Перешла по ссылке, заявка прошла за пару минут, менеджер сразу связался.",
+            "timer_lbl": "Предложение действует ещё",
+            "verified": "Проверено редакцией • UTM активен",
+        }
+    if any(k in g for k in ("DE", "AT", "CH", "ГЕРМ", "АВСТР", "ШВЕЙЦ")):
+        return {
+            "lang": "de", "step": "Schritt", "of": "von",
+            "a1": "Maximale Ergebnisse erzielen", "a2": "Schneller Start ohne Aufwand",
+            "a3": "Noch diese Woche", "a4": "Innerhalb eines Monats",
+            "a5": "Ja, persönliches Angebot anzeigen",
+            "ready": "Ihr persönliches Angebot ist bereit",
+            "spin": "Glücksrad drehen", "won": "50 % Rabatt aktiviert",
+            "editorial": "REDAKTIONELLER BERICHT • HEUTE AKTUALISIERT",
+            "comments_title": "Leserkommentare",
+            "c1_name": "Lukas W.", "c1_txt": "Gestern getestet — funktioniert einwandfrei und unkompliziert.",
+            "c2_name": "Hannah S.", "c2_txt": "In zwei Minuten abgeschlossen, klare Empfehlung.",
+            "timer_lbl": "Angebot noch gültig für",
+            "verified": "Redaktionell geprüft • Sichere Weiterleitung",
+        }
+    if any(k in g for k in ("PL", "ПОЛЬШ")):
+        return {
+            "lang": "pl", "step": "Krok", "of": "z",
+            "a1": "Maksymalny rezultat", "a2": "Szybki start bez komplikacji",
+            "a3": "Jeszcze w tym tygodniu", "a4": "W ciągu miesiąca",
+            "a5": "Tak, pokaż ofertę specjalną",
+            "ready": "Twoja spersonalizowana oferta jest gotowa",
+            "spin": "Zakręć kołem", "won": "Rabat 50% aktywowany",
+            "editorial": "PRZEGLĄD REDAKCYJNY • ZAKTUALIZOWANO DZIŚ",
+            "comments_title": "Komentarze czytelników",
+            "c1_name": "Marek K.", "c1_txt": "Sprawdziłem wczoraj — działa świetnie, zero problemów.",
+            "c2_name": "Anna N.", "c2_txt": "Wszystko załatwiłam w dwie minuty, polecam.",
+            "timer_lbl": "Oferta wygasa za",
+            "verified": "Zweryfikowano • Bezpieczne przekierowanie",
+        }
+    if any(k in g for k in ("ES", "MX", "CO", "AR", "CL", "PE", "ИСПА", "МЕКС", "КОЛУМБ", "АРГЕН")):
+        return {
+            "lang": "es", "step": "Paso", "of": "de",
+            "a1": "Máximo resultado", "a2": "Inicio rápido y sencillo",
+            "a3": "Esta misma semana", "a4": "En menos de un mes",
+            "a5": "Sí, mostrar mi oferta",
+            "ready": "Tu opción personalizada está lista",
+            "spin": "Girar la ruleta", "won": "Descuento del 50% activado",
+            "editorial": "INFORME ESPECIAL • ACTUALIZADO HOY",
+            "comments_title": "Comentarios de lectores",
+            "c1_name": "Carlos R.", "c1_txt": "Lo probé ayer y funcionó a la primera, muy recomendable.",
+            "c2_name": "Lucía M.", "c2_txt": "Proceso rapidísimo en menos de 2 minutos.",
+            "timer_lbl": "La oferta expira en",
+            "verified": "Verificado • Enlace seguro",
+        }
+    if any(k in g for k in ("BR", "PT", "БРАЗИЛ", "ПОРТУГ")):
+        return {
+            "lang": "pt", "step": "Etapa", "of": "de",
+            "a1": "Resultado máximo", "a2": "Início rápido e simples",
+            "a3": "Ainda esta semana", "a4": "Dentro de um mês",
+            "a5": "Sim, ver oferta exclusiva",
+            "ready": "Sua oferta personalizada está pronta",
+            "spin": "Girar a roleta", "won": "Desconto de 50% ativado",
+            "editorial": "MATÉRIA ESPECIAL • ATUALIZADO HOJE",
+            "comments_title": "Comentários dos leitores",
+            "c1_name": "Rafael S.", "c1_txt": "Testei ontem e funcionou perfeitamente, recomendo.",
+            "c2_name": "Camila O.", "c2_txt": "Tudo concluído em 2 minutos, muito prático.",
+            "timer_lbl": "Oferta válida por",
+            "verified": "Verificado • Redirecionamento seguro",
+        }
+    return {
+        "lang": "en", "step": "Step", "of": "of",
+        "a1": "Maximum performance", "a2": "Fast and simple start",
+        "a3": "This week", "a4": "Within a month",
+        "a5": "Yes, unlock my offer",
+        "ready": "Your personalized option is ready",
+        "spin": "Spin the wheel", "won": "50% Bonus Unlocked",
+        "editorial": "EDITORIAL REVIEW • UPDATED TODAY",
+        "comments_title": "Reader comments",
+        "c1_name": "Alex M.", "c1_txt": "Tried it yesterday — worked smoothly right away.",
+        "c2_name": "Claire D.", "c2_txt": "Took less than two minutes to complete, great experience.",
+        "timer_lbl": "Offer expires in",
+        "verified": "Editorially verified • Secure link",
+    }
+
+
 def generate_battle_presell_zip(
     template: str,
     offer: str,
@@ -736,37 +830,43 @@ def generate_battle_presell_zip(
     offer_url: str = "https://your-offer-link.com",
     pixel_id: str = "",
 ) -> tuple[str, dict]:
-    """Собирает 1 из 4 боевых прелендов (quiz | wheel | news | offer) в ZIP с пробросом UTM и Pixel."""
+    """Собирает 1 из 4 боевых прелендов (quiz | wheel | news | offer) в ZIP + чистый HTML с пробросом UTM и Pixel."""
+    ui = _presell_ui_strings(geo)
     prompt = (
-        f"Create high-converting landing page copy for template='{template}', offer='{offer}', GEO/Language='{geo}'.\n"
+        f"Create high-converting landing page copy strictly in the language of GEO='{geo}' for template='{template}', offer='{offer}'.\n"
+        f"Do not use emojis. Write clean, trustworthy editorial copy.\n"
         f"Return STRICT JSON (no markdown):\n"
-        f'{{"h1": "bold headline max 8 words", "sub": "2 sentence subheadline", "cta": "short action button text", '
+        f'{{"h1": "clear headline max 8 words", "sub": "2 concise sentences", "cta": "short action button text", '
         f'"q1": "quiz question 1", "q2": "quiz question 2", "q3": "quiz question 3", '
-        f'"body_p1": "engaging paragraph 1", "body_p2": "engaging paragraph 2", "badge": "short urgency badge"}}'
+        f'"body_p1": "engaging editorial paragraph 1", "body_p2": "engaging editorial paragraph 2", "badge": "short clean label"}}'
     )
-    raw = ask_pollinations(prompt, max_tokens=600, temperature=0.65)
+    raw = ask_pollinations(prompt, max_tokens=600, temperature=0.6)
     m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
     try:
         copy = json.loads(m.group(0) if m else raw)
     except Exception:
         copy = {}
 
-    h1 = str(copy.get("h1") or f"{offer} — Специальное предложение").replace("<", "")
-    sub = str(copy.get("sub") or "Успейте получить персональные условия прямо сегодня.").replace("<", "")
-    cta = str(copy.get("cta") or "Получить доступ 🚀").replace("<", "")
-    badge = str(copy.get("badge") or "🔥 Ограниченное предложение").replace("<", "")
-    q1 = str(copy.get("q1") or "Какая ваша главная цель сейчас?").replace("<", "")
-    q2 = str(copy.get("q2") or "Как быстро вы хотите увидеть результат?").replace("<", "")
-    q3 = str(copy.get("q3") or "Готовы получить персональный бонус?").replace("<", "")
-    p1 = str(copy.get("body_p1") or sub).replace("<", "")
-    p2 = str(copy.get("body_p2") or "Тысячи пользователей уже оценили новый подход в этом сезоне.").replace("<", "")
+    def _clean(val: str, fb: str) -> str:
+        s = str(val or fb).replace("<", "").replace(">", "").strip()
+        return s or fb
+
+    h1 = _clean(copy.get("h1"), f"{offer} — Специальные условия" if ui["lang"] == "ru" else f"{offer} — Special Access")
+    sub = _clean(copy.get("sub"), "Ответьте на 3 коротких вопроса, чтобы подобрать подходящий формат." if ui["lang"] == "ru" else "Answer 3 quick questions to unlock your tailored access.")
+    cta = _clean(copy.get("cta"), "Перейти к предложению" if ui["lang"] == "ru" else "Continue to Offer")
+    badge = _clean(copy.get("badge"), "ОГРАНИЧЕННЫЙ ДОСТУП" if ui["lang"] == "ru" else "LIMITED ACCESS")
+    q1 = _clean(copy.get("q1"), "Какая задача для вас в приоритете?" if ui["lang"] == "ru" else "What is your main priority right now?")
+    q2 = _clean(copy.get("q2"), "Когда вы планируете получить первый результат?" if ui["lang"] == "ru" else "How soon do you want to see results?")
+    q3 = _clean(copy.get("q3"), "Показать доступный вариант прямо сейчас?" if ui["lang"] == "ru" else "Ready to see your matched option?")
+    p1 = _clean(copy.get("body_p1"), sub)
+    p2 = _clean(copy.get("body_p2"), "За последние недели всё больше пользователей переходят на обновлённый формат без скрытых условий." if ui["lang"] == "ru" else "Over the past weeks, thousands of readers have switched to this streamlined approach.")
 
     clean_offer_url = (offer_url.strip() or "https://your-offer-link.com").replace('"', "")
     px = re.sub(r"[^0-9A-Za-z_-]", "", pixel_id.strip())
     pixel_snippet = (
         f"""<script>!function(f,b,e,v,n,t,s){{if(f.fbq)return;n=f.fbq=function(){{n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)}};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{px}');fbq('track','PageView');</script>"""
         if px
-        else "<!-- Вставь свой FB/TikTok Pixel здесь -->"
+        else "<!-- Meta/TikTok Pixel placeholder -->"
     )
 
     utm_js = f"""<script>
@@ -784,79 +884,123 @@ def generate_battle_presell_zip(
     if template == "quiz":
         body_html = f"""
         <div class="card">
-          <div class="badge">{badge}</div>
+          <div class="meta-bar"><span class="badge">{badge}</span><span class="step-ind" id="stepInd">{ui['step']} 1 {ui['of']} 3</span></div>
+          <div class="progress"><div class="progress-fill" id="pFill" style="width:33%"></div></div>
           <h1>{h1}</h1><p class="sub">{sub}</p>
-          <div id="step1" class="qbox"><h3>1/3. {q1}</h3>
-            <button onclick="nextQ(2)">🔥 Максимальный результат</button>
-            <button onclick="nextQ(2)">⚡ Быстрый старт без сложностей</button>
+          <div id="step1" class="qbox"><h3>01. {q1}</h3>
+            <button onclick="nextQ(2)"><span>{ui['a1']}</span><span class="arr">→</span></button>
+            <button onclick="nextQ(2)"><span>{ui['a2']}</span><span class="arr">→</span></button>
           </div>
-          <div id="step2" class="qbox" style="display:none"><h3>2/3. {q2}</h3>
-            <button onclick="nextQ(3)">🚀 Уже на этой неделе</button>
-            <button onclick="nextQ(3)">📅 В течение месяца</button>
+          <div id="step2" class="qbox" style="display:none"><h3>02. {q2}</h3>
+            <button onclick="nextQ(3)"><span>{ui['a3']}</span><span class="arr">→</span></button>
+            <button onclick="nextQ(3)"><span>{ui['a4']}</span><span class="arr">→</span></button>
           </div>
-          <div id="step3" class="qbox" style="display:none"><h3>3/3. {q3}</h3>
-            <button onclick="nextQ(4)">✅ Да, показать предложение</button>
+          <div id="step3" class="qbox" style="display:none"><h3>03. {q3}</h3>
+            <button onclick="nextQ(4)"><span>{ui['a5']}</span><span class="arr">→</span></button>
           </div>
-          <div id="step4" style="display:none;text-align:center">
-            <h2 style="color:#4ade80">🎉 Ваш персональный вариант готов!</h2>
-            <a class="cta js-offer-link" href="{clean_offer_url}">{cta}</a>
+          <div id="step4" style="display:none;text-align:center;padding:12px 0">
+            <div class="done-tag">{ui['ready']}</div>
+            <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
           </div>
+          <div class="foot">{ui['verified']}</div>
         </div>
-        <script>function nextQ(n){{[1,2,3,4].forEach(i=>document.getElementById('step'+i).style.display=(i===n?'block':'none'));}}</script>"""
+        <script>
+        function nextQ(n){{
+          [1,2,3,4].forEach(i=>document.getElementById('step'+i).style.display=(i===n?'block':'none'));
+          document.getElementById('pFill').style.width=(n===4?100:Math.round(n*33.3))+'%';
+          document.getElementById('stepInd').textContent=n<4?('{ui['step']} '+n+' {ui['of']} 3'):'100%';
+        }}
+        </script>"""
     elif template == "wheel":
         body_html = f"""
         <div class="card" style="text-align:center">
-          <div class="badge">{badge}</div>
+          <div class="badge" style="margin-bottom:14px">{badge}</div>
           <h1>{h1}</h1><p class="sub">{sub}</p>
-          <div id="wheel" style="width:220px;height:220px;border-radius:50%;margin:20px auto;border:6px solid #fbbf24;background:conic-gradient(#6366f1 0 90deg,#ec4899 90deg 180deg,#10b981 180deg 270deg,#f59e0b 270deg 360deg);display:flex;align-items:center;justify-content:center;transition:transform 3.2s cubic-bezier(.15,.85,.15,1);font-weight:900;font-size:24px">🎁</div>
-          <button id="spinBtn" class="cta" onclick="spinIt()">🎡 Крутить колесо скидки</button>
-          <div id="winBox" style="display:none;margin-top:16px">
-            <h2 style="color:#4ade80">🎉 Поздравляем! Скидка -50% активирована!</h2>
-            <a class="cta js-offer-link" href="{clean_offer_url}">{cta}</a>
+          <div class="wheel-wrap">
+            <div class="wheel-ptr"></div>
+            <div id="wheel" class="wheel-ring"><div class="wheel-hub">50%</div></div>
           </div>
+          <button id="spinBtn" class="cta" onclick="spinIt()">{ui['spin']}</button>
+          <div id="winBox" style="display:none;margin-top:18px">
+            <div class="done-tag">{ui['won']}</div>
+            <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
+          </div>
+          <div class="foot">{ui['verified']}</div>
         </div>
         <script>function spinIt(){{document.getElementById('spinBtn').style.display='none';document.getElementById('wheel').style.transform='rotate(1620deg)';setTimeout(()=>document.getElementById('winBox').style.display='block',3300);}}</script>"""
     elif template == "news":
         body_html = f"""
-        <div class="card" style="text-align:left;max-width:680px">
-          <div style="color:#38bdf8;font-size:12px;font-weight:700;text-transform:uppercase;margin-bottom:8px">📰 Специальный обзор • Обновлено сегодня</div>
+        <div class="card" style="text-align:left;max-width:640px">
+          <div class="ed-top">{ui['editorial']}</div>
           <h1>{h1}</h1>
           <p class="sub">{p1}</p>
-          <div style="background:rgba(255,255,255,.05);padding:16px;border-left:4px solid #6366f1;border-radius:10px;margin:18px 0">{p2}</div>
-          <a class="cta js-offer-link" style="text-align:center" href="{clean_offer_url}">{cta}</a>
-          <div style="margin-top:24px;border-top:1px solid rgba(255,255,255,.1);padding-top:14px;font-size:13px;color:#cbd5e1">
-            <b>Комментарии читателей:</b>
-            <p style="margin-top:8px"><b>Алексей:</b> Проверил вчера — реально работает, спасибо за наводку!</p>
-            <p style="margin-top:6px"><b>Марина:</b> Перешла по ссылке, всё оформилось за 2 минуты 👍</p>
+          <div class="quote-box">{p2}</div>
+          <a class="cta js-offer-link" style="text-align:center" href="{clean_offer_url}">{cta} →</a>
+          <div class="comments">
+            <div class="comments-h">{ui['comments_title']}</div>
+            <div class="c-row"><b>{ui['c1_name']}</b><span>{ui['c1_txt']}</span></div>
+            <div class="c-row"><b>{ui['c2_name']}</b><span>{ui['c2_txt']}</span></div>
           </div>
+          <div class="foot">{ui['verified']}</div>
         </div>"""
     else:
         body_html = f"""
         <div class="card" style="text-align:center">
-          <div class="badge">{badge}</div>
+          <div class="badge" style="margin-bottom:14px">{badge}</div>
           <h1>{h1}</h1><p class="sub">{sub}</p>
-          <div style="font-size:28px;font-weight:900;color:#fbbf24;margin:14px 0" id="tmr">09:59</div>
-          <a class="cta js-offer-link" href="{clean_offer_url}">{cta}</a>
+          <div class="timer-lbl">{ui['timer_lbl']}</div>
+          <div class="timer-val" id="tmr">09:59</div>
+          <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
+          <div class="foot">{ui['verified']}</div>
         </div>
         <script>let s=599;setInterval(()=>{{if(s>0)s--;document.getElementById('tmr').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}},1000);</script>"""
 
-    full_html = f"""<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    full_html = f"""<!DOCTYPE html>
+<!-- MetaBreaker Presell ({template}) | Offer: {offer} | GEO: {geo} | UTM: ON | Pixel: {px or 'not set'} -->
+<html lang="{ui['lang']}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{h1}</title>{pixel_snippet}
 <style>
-body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at top,#1e1b4b,#020617);color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}}
-.card{{max-width:520px;width:100%;background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.55)}}
-.badge{{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(244,63,94,.2);color:#fda4af;font-size:12px;font-weight:800;text-transform:uppercase;margin-bottom:14px}}
-h1{{margin:0 0 12px;font-size:28px;line-height:1.18}} .sub{{color:#cbd5e1;font-size:15px;line-height:1.5;margin-bottom:20px}}
-.qbox button{{display:block;width:100%;margin:10px 0;padding:14px 16px;border-radius:14px;border:1px solid rgba(129,140,248,.35);background:rgba(99,102,241,.16);color:#fff;font-size:15px;font-weight:700;cursor:pointer;text-align:left}}
-.cta{{display:block;width:100%;box-sizing:border-box;padding:16px;border-radius:16px;border:none;background:linear-gradient(135deg,#6366f1,#ec4899);color:#fff;font-size:17px;font-weight:900;text-decoration:none;cursor:pointer;margin-top:12px}}
+*{{box-sizing:border-box;margin:0;padding:0}}
+body{{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:#F4F3EE;color:#141413;font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}}
+.card{{max-width:520px;width:100%;background:#FFFFFF;border:1px solid #E2DFD6;border-radius:18px;padding:28px 24px;box-shadow:0 12px 32px rgba(20,20,19,.05)}}
+.meta-bar{{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}}
+.badge{{display:inline-block;padding:5px 10px;border-radius:6px;background:#FDF1ED;color:#D94826;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}}
+.step-ind{{font-size:12px;font-weight:600;color:#6E6C64;font-variant-numeric:tabular-nums}}
+.progress{{height:4px;background:#ECEAE3;border-radius:99px;overflow:hidden;margin-bottom:20px}}
+.progress-fill{{height:100%;background:#141413;transition:width .25s ease}}
+.ed-top{{font-size:11px;font-weight:700;color:#D94826;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}}
+h1{{margin:0 0 12px;font-size:26px;line-height:1.18;letter-spacing:-.03em;color:#141413}}
+.sub{{color:#5C5A54;font-size:15px;line-height:1.55;margin-bottom:22px}}
+.qbox h3{{font-size:16px;font-weight:700;margin-bottom:12px;color:#141413}}
+.qbox button{{display:flex;align-items:center;justify-content:space-between;width:100%;margin:10px 0;padding:15px 16px;border-radius:12px;border:1px solid #DDD9CE;background:#FAF9F5;color:#141413;font-size:15px;font-weight:600;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}}
+.qbox button:hover,.qbox button:active{{border-color:#141413;background:#FFFFFF}}
+.qbox button .arr{{color:#8A877E;font-weight:500}}
+.done-tag{{display:inline-block;padding:7px 14px;border-radius:99px;background:#ECFDF3;color:#15803D;font-size:13px;font-weight:700;margin-bottom:16px}}
+.cta{{display:block;width:100%;padding:16px 20px;border-radius:12px;border:none;background:#141413;color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;margin-top:8px;letter-spacing:-.01em}}
+.cta:active{{opacity:.88}}
+.quote-box{{background:#FAF9F5;padding:16px 18px;border-left:3px solid #141413;border-radius:8px;margin:18px 0 22px;font-size:14.5px;line-height:1.6;color:#2E2D2A}}
+.comments{{margin-top:24px;border-top:1px solid #ECEAE3;padding-top:16px}}
+.comments-h{{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6E6C64;margin-bottom:10px}}
+.c-row{{padding:10px 12px;background:#FAF9F5;border-radius:10px;margin-bottom:8px;font-size:13.5px;line-height:1.45}}
+.c-row b{{display:block;margin-bottom:2px;color:#141413}}
+.c-row span{{color:#5C5A54}}
+.wheel-wrap{{position:relative;width:210px;height:210px;margin:18px auto 22px}}
+.wheel-ptr{{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:16px solid #D94826;z-index:3}}
+.wheel-ring{{width:210px;height:210px;border-radius:50%;border:4px solid #141413;background:conic-gradient(#FFFFFF 0 60deg,#ECEAE3 60deg 120deg,#FFFFFF 120deg 180deg,#ECEAE3 180deg 240deg,#FFFFFF 240deg 300deg,#141413 300deg 360deg);display:flex;align-items:center;justify-content:center;transition:transform 3.2s cubic-bezier(.15,.85,.15,1)}}
+.wheel-hub{{width:54px;height:54px;border-radius:50%;background:#141413;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}}
+.timer-lbl{{font-size:12px;color:#6E6C64;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}}
+.timer-val{{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;color:#D94826;margin-bottom:18px;letter-spacing:-.02em}}
+.foot{{margin-top:20px;padding-top:14px;border-top:1px solid #ECEAE3;font-size:11.5px;color:#8A877E;text-align:center}}
 </style></head><body>{body_html}{utm_js}</body></html>"""
 
     tag = uuid.uuid4().hex[:8]
+    html_path = temp_path(f"mb_presell_{template}_{tag}.html")
+    with open(html_path, "w", encoding="utf-8") as hf:
+        hf.write(full_html)
     zip_path = temp_path(f"mb_presell_{template}_{tag}.zip")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("index.html", full_html.encode("utf-8"))
-        zf.writestr("README.txt", f"MetaBreaker AI Battle Presell ({template})\nOffer: {offer}\nUTM auto-forwarding: ENABLED\nPixel ID: {px or 'not set'}\n".encode("utf-8"))
-    return zip_path, {"template": template, "headline": h1, "cta": cta}
+    return zip_path, {"template": template, "headline": h1, "cta": cta, "html_path": html_path}
 
 
 # ==============================================================================
@@ -1887,6 +2031,18 @@ def generate_tg_ads_pack(topic_or_url: str, geo: str = "RU") -> dict:
     }
 
 
+def _clean_pil_text(text: str) -> str:
+    """Убирает эмодзи и символы, которых нет в TTF-шрифтах (чтобы не было tofu-квадратиков)."""
+    if not text:
+        return ""
+    out = []
+    for ch in text:
+        cp = ord(ch)
+        if cp < 0x2000 or (0x2010 <= cp <= 0x2027) or cp in (0x20AC, 0x20BD, 0x20B4, 0x20B8, 0x2192, 0x2212, 0x00A0, 0x00B7, 0x2022):
+            out.append(ch)
+    return re.sub(r"\s{2,}", " ", "".join(out)).strip()
+
+
 # 23. ВИРАЛЬНАЯ PNG-КАРТОЧКА «ПОДЕЛИТЬСЯ РЕЗУЛЬТАТОМ» (1080x1080)
 def build_viral_flex_card(
     title: str = "PROFIT REPORT",
@@ -1895,10 +2051,10 @@ def build_viral_flex_card(
     stats_lines: list[str] | None = None,
     theme: str = "neon",
 ) -> tuple[bytes, str]:
-    """Рисует сочную 1080×1080 виральную PNG-карточку результата для чатов/сторис с брендингом @MetaBreakerAI."""
+    """Рисует сочную 1080×1080 PNG-карточку результата с корректным alpha_composite и без битых эмодзи."""
     w, h = 1080, 1080
     themes = {
-        "neon": ((10, 14, 34), (26, 18, 66), (99, 102, 241), (34, 211, 238)),
+        "neon": ((10, 14, 34), (26, 18, 66), (99, 102, 241), (56, 189, 248)),
         "profit": ((6, 26, 20), (14, 52, 42), (16, 185, 129), (52, 211, 153)),
         "fire": ((34, 10, 16), (68, 16, 28), (244, 63, 94), (251, 146, 60)),
         "gold": ((26, 20, 8), (54, 40, 14), (245, 158, 11), (253, 224, 71)),
@@ -1914,7 +2070,7 @@ def build_viral_flex_card(
     arr = np.clip(c1 * (1.0 - mix) + c2 * mix, 0, 255).astype(np.uint8)
     canvas = Image.fromarray(arr, mode="RGB").convert("RGBA")
 
-    # Два неоновых свечения на фоне
+    # Мягкие акцентные пятна на фоне
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
     gd.ellipse([-120, -100, 560, 540], fill=(acc1[0], acc1[1], acc1[2], 125))
@@ -1922,55 +2078,74 @@ def build_viral_flex_card(
     glow = glow.filter(ImageFilter.GaussianBlur(radius=110))
     canvas = Image.alpha_composite(canvas, glow)
 
-    # Glass-карточка в центре
+    # Glass-карточка в центре + полупрозрачные плашки и разделитель НА ОТДЕЛЬНОМ RGBA-СЛОЕ (alpha_composite!)
+    stats = [_clean_pil_text(s) for s in (stats_lines or []) if _clean_pil_text(s)][:4]
+    if not stats:
+        stats = ["Оптимизация в 1 клик", "Проверено MetaBreaker Auto-Guard", "Готово к масштабированию"]
+
     card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     cd = ImageDraw.Draw(card)
-    cd.rounded_rectangle([64, 64, w - 64, h - 64], radius=48, fill=(14, 18, 36, 185), outline=(255, 255, 255, 58), width=3)
-    # Акцентная верхняя полоска
-    cd.rounded_rectangle([120, 112, 420, 126], radius=7, fill=(acc2[0], acc2[1], acc2[2], 255))
+    cd.rounded_rectangle([64, 64, w - 64, h - 64], radius=48, fill=(11, 16, 28, 214), outline=(255, 255, 255, 52), width=3)
+    # Акцентная верхняя полоска + векторная точка перед брендом
+    cd.rounded_rectangle([120, 112, 390, 124], radius=6, fill=(acc2[0], acc2[1], acc2[2], 255))
+    cd.ellipse([120, 156, 138, 174], fill=(acc2[0], acc2[1], acc2[2], 255))
+
+    # Полупрозрачные тёмные плашки метрик (с корректным смешиванием альфы!)
+    py = 610
+    for _ in stats:
+        cd.rounded_rectangle(
+            [120, py, w - 120, py + 72],
+            radius=18,
+            fill=(255, 255, 255, 18),
+            outline=(acc2[0], acc2[1], acc2[2], 115),
+            width=2,
+        )
+        # Векторный акцентный маркер вместо битых эмодзи
+        cd.ellipse([146, py + 28, 162, py + 44], fill=(acc2[0], acc2[1], acc2[2], 255))
+        py += 86
+
+    # Разделительная линия футера
+    cd.line([(120, h - 148), (w - 120, h - 148)], fill=(255, 255, 255, 44), width=2)
     canvas = Image.alpha_composite(canvas, card)
 
+    # Текст поверх уже скомпозиченного фона (все цвета непрозрачные RGBA)
     draw = ImageDraw.Draw(canvas)
-    f_badge = image_gen.load_font(34)
+    f_badge = image_gen.load_font(32)
     f_title = image_gen.load_font(54)
     f_big = image_gen.load_font(148)
     f_sub = image_gen.load_font(38)
-    f_stat = image_gen.load_font(34)
+    f_stat = image_gen.load_font(33)
     f_foot = image_gen.load_font(30)
 
-    draw.text((120, 146), "⚡ METABREAKER AI OS v8.0", font=f_badge, fill=(acc2[0], acc2[1], acc2[2], 255))
+    draw.text((152, 146), "METABREAKER STUDIO", font=f_badge, fill=(acc2[0], acc2[1], acc2[2], 255))
 
-    t_clean = (title or "PROFIT REPORT").strip().upper()[:32]
+    t_clean = (_clean_pil_text(title) or "PROFIT REPORT").upper()[:32]
     draw.text((120, 206), t_clean, font=f_title, fill=(248, 250, 252, 255))
 
-    # Главная цифра (подбираем размер, если длинная)
-    m_clean = (metric_big or "+100%").strip()[:16]
+    # Главная цифра
+    m_clean = (_clean_pil_text(metric_big) or "+100%")[:16]
     if len(m_clean) > 9:
         f_big = image_gen.load_font(108)
     elif len(m_clean) > 6:
         f_big = image_gen.load_font(128)
-    draw.text((120, 315), m_clean, font=f_big, fill=(255, 255, 255, 255), stroke_width=4, stroke_fill=(acc1[0], acc1[1], acc1[2], 200))
+    draw.text((120, 308), m_clean, font=f_big, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(acc1[0], acc1[1], acc1[2], 255))
 
     # Подзаголовок
-    sub_lines = image_gen._wrap_text_to_width(draw, (subtitle or "").strip(), f_sub, w - 240)[:2]
-    sy = 505
+    sub_clean = _clean_pil_text(subtitle)
+    sub_lines = image_gen._wrap_text_to_width(draw, sub_clean, f_sub, w - 240)[:2]
+    sy = 496
     for ln in sub_lines:
         draw.text((120, sy), ln, font=f_sub, fill=(203, 213, 225, 255))
-        sy += 50
+        sy += 48
 
-    # Плашки метрик
-    stats = [s.strip() for s in (stats_lines or []) if s and s.strip()][:4]
-    if not stats:
-        stats = ["🎯 Оптимизация в 1 клик", "🛡️ Проверено MetaBreaker Auto-Guard", "🚀 Готово к масштабированию"]
-    py = 625
+    # Текст внутри плашек метрик
+    py = 610
     for st in stats:
-        draw.rounded_rectangle([120, py, w - 120, py + 66], radius=18, fill=(255, 255, 255, 22), outline=(acc2[0], acc2[1], acc2[2], 95), width=2)
-        draw.text((148, py + 15), st[:48], font=f_stat, fill=(241, 245, 249, 255))
-        py += 82
+        draw.text((180, py + 17), st[:46], font=f_stat, fill=(248, 250, 252, 255))
+        py += 86
 
-    # Нижний виральный футер
-    draw.line([(120, h - 148), (w - 120, h - 148)], fill=(255, 255, 255, 42), width=2)
-    draw.text((120, h - 126), "Сделано в @MetaBreakerAI", font=f_foot, fill=(acc2[0], acc2[1], acc2[2], 255))
+    # Нижний футер
+    draw.text((120, h - 126), "@MetaBreakerAI", font=f_foot, fill=(acc2[0], acc2[1], acc2[2], 255))
     date_lbl = datetime.now().strftime("%d.%m.%Y")
     dbb = draw.textbbox((0, 0), date_lbl, font=f_foot)
     draw.text((w - 120 - (dbb[2] - dbb[0]), h - 126), date_lbl, font=f_foot, fill=(148, 163, 184, 255))

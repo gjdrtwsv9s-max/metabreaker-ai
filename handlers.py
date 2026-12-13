@@ -2065,17 +2065,23 @@ def handle_text(message):
         pixel = parts[4] if len(parts) > 4 else ""
         st_m = bot.reply_to(message, f"🌐 Собираю боевой преленд ({tpl}) с UTM-пробросом...")
         zp = None
+        hp = None
         try:
             zp, meta = mediabuyer_module.generate_battle_presell_zip(tpl, offer, geo, offer_url, pixel)
+            hp = meta.get("html_path")
             safe_delete(message.chat.id, st_m.message_id)
+            if hp and os.path.exists(hp):
+                with open(hp, "rb") as hf:
+                    bot.send_document(message.chat.id, hf, visible_file_name=f"presell_{tpl}.html", caption=f"✅ <b>Боевой Преленд 2.0 ({tpl.upper()}) готов!</b>\nЗаголовок: {html_lib.escape(meta['headline'])}\nUTM-проброс: ВКЛ\n\n📄 Открой этот HTML-файл прямо на телефоне, а ZIP ниже залей на хостинг / в Keitaro.", parse_mode="HTML")
             with open(zp, "rb") as f:
-                bot.send_document(message.chat.id, f, visible_file_name=f"presell_{tpl}.zip", caption=f"✅ <b>Боевой Преленд 2.0 ({tpl.upper()}) готов!</b>\nЗаголовок: {html_lib.escape(meta['headline'])}\nUTM-проброс: ВКЛ", parse_mode="HTML")
+                bot.send_document(message.chat.id, f, visible_file_name=f"presell_{tpl}.zip", caption=f"📦 Архив для хостинга / Keitaro (<code>index.html</code> внутри)", parse_mode="HTML")
             spend_credit(user_id, "creative")
             user_states.pop(user_id, None)
         except Exception as e:
             safe_edit_text(message.chat.id, st_m.message_id, f"❌ Ошибка преленда: {e}")
         finally:
             safe_remove(zp)
+            safe_remove(hp)
         return
 
     if state == "mb_doctor":

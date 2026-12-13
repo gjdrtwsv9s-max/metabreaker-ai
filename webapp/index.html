@@ -10,24 +10,25 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #F4F3EE;
+    --bg: #ECEAE4;
     --surface: #FFFFFF;
-    --surface-2: #ECEAE3;
-    --surface-in: #F7F6F2;
-    --border: #E2DFD6;
-    --border-hi: #C8C4B8;
-    --ink: #141413;
-    --text: #141413;
-    --muted: #6E6C64;
-    --muted-2: #9B988E;
-    --accent: #141413;
-    --accent2: #141413;
-    --signal: #D94826;
+    --surface-2: #E4E1D8;
+    --surface-in: #F5F4F0;
+    --border: rgba(20, 20, 19, 0.09);
+    --border-hi: rgba(20, 20, 19, 0.22);
+    --ink: #161618;
+    --text: #161618;
+    --muted: #6E6B63;
+    --muted-2: #9A968C;
+    --accent: #161618;
+    --accent2: #FF4D1C;
+    --signal: #FF4D1C;
+    --signal-soft: #FFF0EB;
     --emerald: #15803D;
     --rose: #B91C1C;
     --gold: #9A6700;
     --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    --sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -38,339 +39,560 @@
     color: var(--ink);
     min-height: 100vh;
     overflow-x: hidden;
-    padding-bottom: 84px;
+    padding-bottom: 98px;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "tnum" on;
   }
 
+  a.btn, a.btn:visited, a.btn:hover { text-decoration: none !important; }
   .top-neon-line, .bg-mesh, .cyber-grid, .orb, .theme-bar { display: none !important; }
 
-  .container { max-width: 520px; margin: 0 auto; padding: 12px 16px 28px; }
+  .container { max-width: 520px; margin: 0 auto; padding: 8px 16px 28px; }
 
-  /* ШВЕЙЦАРСКАЯ РЕДАКЦИОННАЯ ШАПКА (MASTHEAD) */
-  .masthead {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 4px 0 14px;
+  /* ==================== STICKY STUDIO TOPBAR (50px) ==================== */
+  .studio-topbar {
+    position: sticky; top: 0; z-index: 50;
+    margin: -8px -16px 14px;
+    padding: 10px 16px;
+    background: rgba(236, 234, 228, 0.88);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
   }
-  .user-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
-  .avatar {
-    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
-    background: var(--ink); color: var(--bg);
+  .tb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  }
+  .brand-box {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--ink); color: #FFFFFF;
     display: flex; align-items: center; justify-content: center;
-    font-family: var(--mono); font-weight: 600; font-size: 13px; overflow: hidden;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: -0.04em;
+    flex-shrink: 0;
   }
-  .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .user-name { font-size: 15px; font-weight: 700; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
-  .user-sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; letter-spacing: 0.01em; }
-
-  .badge {
-    display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 4px;
-    font-family: var(--mono); font-size: 10px; font-weight: 600; flex-shrink: 0; letter-spacing: 0.06em; text-transform: uppercase;
+  .brand-title {
+    font-size: 16px; font-weight: 800; letter-spacing: -0.035em; color: var(--ink);
+    display: inline-flex; align-items: center; gap: 6px;
   }
-  .badge-free { background: transparent; color: var(--muted); border: 1px solid var(--border-hi); }
-  .badge-pro { background: #141413; color: #F4F3EE; }
-  .badge-admin { background: var(--signal); color: #FFFFFF; }
+  .brand-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); }
 
-  /* ПОИСК — ЧИСТАЯ АРХИТЕКТУРНАЯ СТРОКА */
-  .search-wrap { position: relative; margin-bottom: 14px; }
-  .search-inp {
-    width: 100%; height: 40px; background: var(--surface); color: var(--ink);
-    border: 1px solid var(--border); border-radius: 8px; padding: 0 14px 0 36px;
-    font-family: var(--sans); font-size: 13.5px; font-weight: 500; outline: none;
+  .tb-back {
+    display: none; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 12px 6px 9px; cursor: pointer;
+    font-family: var(--sans); font-size: 12.5px; font-weight: 700; color: var(--ink);
+  }
+  .tb-back:active { opacity: 0.7; }
+  .tb-sec-title {
+    display: none; font-size: 15px; font-weight: 800; letter-spacing: -0.025em;
+    color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  body.in-section .brand-mark { display: none; }
+  body.in-section .tb-back, body.in-section .tb-sec-title { display: inline-flex; }
+
+  .tb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .tb-icon-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--ink); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.12s ease;
+  }
+  .tb-icon-btn:active { transform: scale(0.93); }
+
+  .tb-profile-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px 10px 3px 3px; cursor: pointer;
     transition: border-color 0.14s ease;
   }
-  .search-inp::placeholder { color: var(--muted-2); font-weight: 400; }
-  .search-inp:focus { border-color: var(--ink); }
-  .search-ic {
-    position: absolute; left: 12px; top: 12px; width: 15px; height: 15px;
-    color: var(--muted-2); pointer-events: none; z-index: 2;
+  .tb-profile-pill:active { opacity: 0.8; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    background: var(--ink); color: #FFFFFF;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-weight: 700; font-size: 11px; overflow: hidden;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; flex-shrink: 0;
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .badge-free { background: var(--surface-in); color: var(--muted); }
+  .badge-pro { background: var(--ink); color: #FFFFFF; }
+  .badge-admin { background: var(--signal); color: #FFFFFF; }
+
+  /* ==================== HOME DASHBOARD (НОВЫЙ МОДУЛЬНЫЙ ЭКРАН) ==================== */
+  .hero-device {
+    position: relative; overflow: hidden;
+    background: var(--ink); color: #FFFFFF;
+    border-radius: 24px; padding: 20px 18px 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 14px 36px rgba(22, 22, 24, 0.18);
+  }
+  .hero-device::before {
+    content: ""; position: absolute; top: -48px; right: -42px;
+    width: 170px; height: 170px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 77, 28, 0.32), transparent 70%);
+    pointer-events: none;
+  }
+  .hd-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 14px; position: relative; z-index: 2;
+  }
+  .hd-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px; padding: 4px 10px;
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; color: #F4F3EE;
+  }
+  .hd-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); }
+  .hd-ops { font-family: var(--mono); font-size: 10.5px; color: rgba(255,255,255,0.52); }
+
+  .hero-device h1 {
+    font-size: 23px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.14;
+    margin-bottom: 7px; position: relative; z-index: 2; max-width: 310px;
+  }
+  .hero-device .hd-desc {
+    font-size: 13px; color: rgba(255, 255, 255, 0.68); line-height: 1.45;
+    margin-bottom: 14px; position: relative; z-index: 2; max-width: 330px;
+  }
+
+  /* Живой мини-макет стеклянных iOS-пушей внутри Hero */
+  .hd-preview {
+    display: flex; flex-direction: column; gap: 7px;
+    margin-bottom: 16px; position: relative; z-index: 2;
+  }
+  .ios-mini-push {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-radius: 14px; padding: 9px 11px;
+  }
+  .ios-mini-push.dim { opacity: 0.72; transform: scale(0.98); }
+  .ios-mini-ic {
+    width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 12px; font-weight: 800;
+  }
+  .ios-mini-ic.tbank { background: #FFDD2D; color: #161618; }
+  .ios-mini-ic.stripe { background: #635BFF; color: #FFFFFF; }
+  .ios-mini-body { min-width: 0; flex: 1; }
+  .ios-mini-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .ios-mini-app { font-size: 11.5px; font-weight: 700; color: #FFFFFF; }
+  .ios-mini-time { font-family: var(--mono); font-size: 9.5px; color: rgba(255,255,255,0.48); }
+  .ios-mini-txt { font-size: 11.5px; color: rgba(255,255,255,0.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+  .hd-cta-row { display: flex; gap: 8px; position: relative; z-index: 2; }
+  .hd-btn-primary {
+    flex: 1; border: none; border-radius: 12px; padding: 12px 14px;
+    background: var(--signal); color: #FFFFFF;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .hd-btn-primary:active { opacity: 0.85; }
+  .hd-btn-ghost {
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.06); color: #FFFFFF;
+    font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .hd-btn-ghost:active { opacity: 0.75; }
+
+  /* 4 СТУДИИ (2×2 ТАКТИЛЬНЫЕ ПЛИТКИ) */
+  .dash-sec-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 18px 2px 10px;
+  }
+  .dash-sec-title {
+    font-size: 13px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink);
+  }
+  .dash-sec-meta {
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+  }
+
+  .studio-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  .studio-tile {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 15px 14px 14px;
+    cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 118px;
+    box-shadow: 0 2px 10px rgba(22, 22, 24, 0.03);
+    transition: transform 0.14s ease, border-color 0.14s ease;
+  }
+  .studio-tile:active { transform: scale(0.97); border-color: var(--ink); }
+  .st-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .st-ic {
+    width: 34px; height: 34px; border-radius: 11px;
+    background: var(--surface-in); color: var(--ink);
     display: flex; align-items: center; justify-content: center;
   }
-  .search-results {
-    display: none; margin-top: 6px; background: var(--surface);
-    border: 1px solid var(--ink); border-radius: 8px; padding: 4px;
-    box-shadow: 0 12px 28px rgba(20,20,19,0.09); max-height: 250px; overflow-y: auto;
+  .st-ic.accent { background: var(--signal-soft); color: var(--signal); }
+  .st-count {
+    font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--muted);
+    background: var(--surface-in); padding: 3px 7px; border-radius: 999px;
   }
-  .search-results.open { display: block; }
-  .sr-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 9px 10px; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500;
-  }
-  .sr-item:hover, .sr-item:active { background: var(--bg); }
-  .sr-cat { font-family: var(--mono); font-size: 10px; color: var(--muted); padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; }
+  .st-name { font-size: 15px; font-weight: 800; letter-spacing: -0.025em; color: var(--ink); }
+  .st-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.32; }
 
-  /* ШВЕЙЦАРСКАЯ СТРОКА БАЛАНСА (БЕЗ КОРОБОК — МЕЖДУ ДВУМЯ ЛИНИЯМИ) */
+  /* ГОРИЗОНТАЛЬНЫЙ СВАЙП-ТРЕК «БЫСТРЫЙ СТАРТ» */
+  .quick-rail {
+    display: flex; gap: 10px; overflow-x: auto; padding: 2px 16px 6px;
+    margin: 0 -16px; scrollbar-width: none; scroll-snap-type: x proximity;
+  }
+  .quick-rail::-webkit-scrollbar { display: none; }
+  .qr-card {
+    flex: 0 0 198px; scroll-snap-align: start;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 14px; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 108px;
+    box-shadow: 0 2px 8px rgba(22, 22, 24, 0.03);
+  }
+  .qr-card:active { transform: scale(0.97); }
+  .qr-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .qr-tag {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .qr-tag.vip { color: var(--signal); }
+  .qr-title { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .qr-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+  /* КОМПАКТНАЯ СТРОКА БОНУСА И PRO НА ГЛАВНОЙ */
+  .dash-row-card {
+    margin-top: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 14px 15px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    cursor: pointer;
+  }
+  .dash-row-card:active { opacity: 0.8; }
+  .drc-l { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .drc-ic {
+    width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
+    background: var(--signal-soft); color: var(--signal);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .drc-ic.dark { background: var(--ink); color: #FFFFFF; }
+  .drc-t { font-size: 14px; font-weight: 700; color: var(--ink); letter-spacing: -0.015em; }
+  .drc-s { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .drc-pill {
+    flex-shrink: 0; font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 6px 11px; border-radius: 999px; background: var(--surface-in); color: var(--ink);
+  }
+
+  /* ==================== STUDIO WORKSPACE HEADER (ВНУТРИ РАЗДЕЛОВ) ==================== */
+  .studio-switcher {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    background: var(--surface-2); padding: 4px; border-radius: 14px;
+    margin-bottom: 10px;
+  }
+  .ss-btn {
+    border: none; border-radius: 10px; padding: 8px 4px;
+    background: transparent; color: var(--muted);
+    font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .ss-btn.active {
+    background: var(--surface); color: var(--ink);
+    box-shadow: 0 2px 6px rgba(22, 22, 24, 0.08);
+  }
+
+  .tool-picker-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 11px 14px; margin-bottom: 10px; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(22, 22, 24, 0.03);
+  }
+  .tool-picker-bar:active { border-color: var(--ink); }
+  .tpb-l { min-width: 0; }
+  .tpb-k { font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .tpb-v { font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .tpb-r {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+    background: var(--surface-in); border-radius: 999px; padding: 6px 11px;
+    font-size: 11.5px; font-weight: 700; color: var(--ink);
+  }
+
+  /* БЫСТРЫЕ ПИЛЮЛИ ИНСТРУМЕНТОВ ПОД PICKER */
+  .subtabs {
+    display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding: 2px 0 4px;
+    scrollbar-width: none;
+  }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .subtab {
+    flex-shrink: 0; white-space: nowrap; padding: 7px 12px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .subtab.active { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+
+  /* ==================== КАРТОЧКИ ИНСТРУМЕНТОВ И ФОРМЫ ==================== */
+  .glass {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 12px rgba(22, 22, 24, 0.035);
+  }
+
+  .btn {
+    width: 100%; border: none; border-radius: 13px; padding: 13px 16px;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 700; color: var(--ink);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: opacity 0.14s ease, transform 0.12s ease;
+    letter-spacing: -0.01em; text-decoration: none;
+  }
+  .btn:active { transform: scale(0.985); opacity: 0.85; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-glow { background: var(--ink); color: #FFFFFF; }
+  .btn-gold { background: var(--signal); color: #FFFFFF; }
+  .btn-emerald { background: #15803D; color: #FFFFFF; }
+  .btn-dark { background: var(--surface-in); border: 1px solid var(--border-hi); color: var(--ink); }
+  .btn-sm { padding: 9px 12px; font-size: 12px; border-radius: 10px; width: auto; }
+
+  .input, .textarea, .select {
+    width: 100%; background: var(--surface-in); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 13px; padding: 11px 13px;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 500; outline: none; margin-bottom: 10px;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .input:focus, .textarea:focus, .select:focus { border-color: var(--ink); background: var(--surface); }
+  .textarea { resize: vertical; min-height: 78px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { background: var(--surface-in); border: 1px solid var(--border); color: var(--muted); padding: 7px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .chip.active { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+
+  /* ==================== НАТИВНЫЙ GEO PICKER (ВО ВСЕХ 18 РАЗДЕЛАХ) ==================== */
+  .geo-btn {
+    width: 100%; min-height: 44px;
+    background: var(--surface-in); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 13px;
+    padding: 8px 12px; margin-bottom: 10px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: var(--sans); text-align: left;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .geo-btn:active { border-color: var(--ink); background: var(--surface); }
+  .geo-btn.compact { margin-bottom: 0; }
+  .geo-btn-l { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .geo-flag { font-size: 17px; line-height: 1; flex-shrink: 0; }
+  .geo-label { font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .geo-code {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    color: var(--muted); background: var(--surface); border: 1px solid var(--border);
+    padding: 2px 6px; border-radius: 6px; flex-shrink: 0;
+  }
+  .geo-chev { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+  .geo-chips-wrap { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .geo-chip-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 3px 7px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ink);
+  }
+  .geo-add-hint { font-size: 11.5px; font-weight: 600; color: var(--signal); padding: 2px 4px; }
+
+  /* ==================== FLOATING OBSIDIAN DOCK (НОВАЯ НИЖНЯЯ НАВИГАЦИЯ) ==================== */
+  .dock-wrap {
+    position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 0; right: 0;
+    z-index: 65; display: flex; justify-content: center; pointer-events: none; padding: 0 16px;
+  }
+  .dock {
+    pointer-events: auto;
+    width: 100%; max-width: 390px;
+    background: rgba(22, 22, 24, 0.94);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 999px;
+    padding: 6px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    box-shadow: 0 14px 36px rgba(22, 22, 24, 0.30);
+  }
+  .dock-btn {
+    border: none; border-radius: 999px; background: transparent;
+    color: rgba(255, 255, 255, 0.56); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 7px 4px; font-family: var(--sans); font-size: 10px; font-weight: 600;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+  .dock-btn svg { width: 18px; height: 18px; stroke-width: 1.8; }
+  .dock-btn.active { background: #FFFFFF; color: var(--ink); font-weight: 700; }
+  .dock-btn.pro-dock.active { background: var(--signal); color: #FFFFFF; }
+
+  /* ==================== BOTTOM SHEETS (ПРОФИЛЬ, ПОИСК, КАТАЛОГ, GEO, КОЛЕСО) ==================== */
+  .sheet-backdrop {
+    position: fixed; inset: 0; z-index: 120;
+    background: rgba(22, 22, 24, 0.45);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    width: 100%; max-width: 520px; max-height: 84vh;
+    background: var(--bg); color: var(--ink);
+    border-radius: 26px 26px 0 0;
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom));
+    transform: translateY(36px); transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.2, 1);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sheet-backdrop.open .sheet { transform: translateY(0); }
+  .sheet-handle {
+    width: 38px; height: 4px; border-radius: 99px; background: rgba(22,22,24,0.18);
+    margin: 0 auto 12px; flex-shrink: 0;
+  }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px; flex-shrink: 0;
+  }
+  .sheet-title { font-size: 17px; font-weight: 800; letter-spacing: -0.025em; }
+  .sheet-close {
+    width: 30px; height: 30px; border-radius: 50%; border: none;
+    background: var(--surface-2); color: var(--ink); font-size: 16px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+
+  /* Сетка инструментов в Launcher Sheet */
+  .launcher-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .launcher-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px; cursor: pointer; text-align: left;
+  }
+  .launcher-item.active { border-color: var(--ink); background: var(--ink); color: #FFFFFF; }
+  .launcher-item:active { opacity: 0.8; }
+  .li-title { font-size: 13px; font-weight: 700; letter-spacing: -0.015em; }
+  .li-cat { font-family: var(--mono); font-size: 9.5px; opacity: 0.6; text-transform: uppercase; margin-top: 3px; }
+
+  /* GEO Picker Sheet */
+  .geo-tier-h {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.07em; margin: 12px 2px 7px;
+  }
+  .geo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .geo-opt {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 13px; padding: 10px 11px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    text-align: left;
+  }
+  .geo-opt.selected { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+  .geo-opt-l { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .geo-opt-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .geo-opt-code { font-family: var(--mono); font-size: 10px; opacity: 0.65; flex-shrink: 0; }
+  .geo-sheet-foot {
+    padding-top: 10px; border-top: 1px solid var(--border); margin-top: 10px; flex-shrink: 0;
+  }
+
+  /* Profile Sheet Balance Grid */
   .credits-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 24px;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    margin: 12px 0 14px;
   }
   .cred-pill {
-    padding: 10px 4px; text-align: left; position: relative;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px 13px;
   }
-  .cred-pill:not(:first-child) { padding-left: 12px; border-left: 1px solid var(--border); }
-  .cred-lbl { font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
-  .cred-val { font-family: var(--mono); font-size: 16px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; line-height: 1.1; }
+  .cred-lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .cred-val { font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--ink); }
 
-  /* РЕДАКЦИОННЫЙ HERO (ТИПОГРАФИКА — ЭТО И ЕСТЬ ДИЗАЙН) */
-  .editorial-hero {
-    padding: 2px 0 24px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 22px;
+  /* Spotlight Search Results */
+  .sr-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  .sr-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 11px 13px; border-radius: 13px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 600; color: var(--ink);
   }
-  .ed-kicker {
-    display: flex; align-items: center; justify-content: space-between;
-    font-family: var(--mono); font-size: 10.5px; font-weight: 500;
-    color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase;
-    margin-bottom: 12px;
-  }
-  .ed-kicker-l { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
-  .signal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--signal); display: inline-block; }
-  .editorial-hero h1 {
-    font-size: 27px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1;
-    color: var(--ink); margin-bottom: 11px; max-width: 340px;
-  }
-  .editorial-hero p {
-    font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 18px; max-width: 380px;
-  }
-  .ed-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  .ed-link {
-    background: none; border: none; padding: 6px 0; cursor: pointer;
-    font-family: var(--sans); font-size: 13.5px; font-weight: 600; color: var(--ink);
-    border-bottom: 1px solid var(--ink); letter-spacing: -0.01em;
-  }
-  .ed-link:active { opacity: 0.6; }
+  .sr-item:active { border-color: var(--ink); }
+  .sr-cat { font-family: var(--mono); font-size: 9.5px; color: var(--muted); padding: 3px 7px; background: var(--surface-in); border-radius: 6px; flex-shrink: 0; }
 
-  /* ШВЕЙЦАРСКИЙ НУМЕРОВАННЫЙ КАТАЛОГ (БЕЗ BENTO-КОРОБОК И ИКОНОК В КВАДРАТАХ) */
-  .sec-row-head {
-    display: flex; align-items: baseline; justify-content: space-between;
-    margin-bottom: 8px;
-  }
-  .sec-label {
-    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
-    color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
-  }
-  .catalog {
-    background: var(--surface);
-    border-top: 1px solid var(--ink);
-    border-bottom: 1px solid var(--border);
-    margin: 0 -16px 20px;
-    padding: 0 16px;
-  }
-  .cat-item {
-    display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 10px;
-    padding: 15px 0;
-    border-bottom: 1px solid var(--border);
-    cursor: pointer;
-    transition: opacity 0.14s ease;
-  }
-  .cat-item:last-child { border-bottom: none; }
-  .cat-item:active { opacity: 0.55; }
-  .cat-num { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted-2); }
-  .cat-main { min-width: 0; }
-  .cat-title { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-  .cat-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.38; }
-  .cat-tag { font-family: var(--mono); font-size: 9.5px; font-weight: 600; color: var(--signal); letter-spacing: 0.04em; text-transform: uppercase; }
-  .cat-arrow { font-family: var(--mono); font-size: 14px; color: var(--muted-2); padding-left: 6px; }
-
-  /* РАСКРЫВАЕМЫЕ РАЗДЕЛЫ (ЧИСТЫЕ ЛИНИИ) */
-  .ed-drawer {
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 12px;
-  }
-  .ed-drawer summary {
-    padding: 14px 0; cursor: pointer; list-style: none;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  }
-  .ed-drawer summary::-webkit-details-marker { display: none; }
-  .ed-drawer-t { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink); }
-  .ed-drawer-m { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-  .ed-drawer-body { padding: 4px 0 14px; border-top: 1px solid var(--border); }
-  .more-row {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-    padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer;
-  }
-  .more-row:last-child { border-bottom: none; }
-  .more-row:active { opacity: 0.55; }
-  .more-row-t { font-size: 13.5px; font-weight: 600; color: var(--ink); }
-  .more-row-s { font-size: 12px; color: var(--muted); margin-top: 1px; }
-
-  /* ИНВЕРТИРОВАННАЯ ТЁМНАЯ ПЛИТА PRO (ЕДИНСТВЕННЫЙ КОНТРАСТНЫЙ ЯКОРЬ) */
-  .pro-slab {
-    margin-top: 18px;
-    background: var(--ink); color: var(--bg);
-    border-radius: 10px; padding: 18px;
-    display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  }
-  .pro-slab-k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #A3A096; margin-bottom: 4px; }
-  .pro-slab h3 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: #FFFFFF; }
-  .pro-slab p { font-size: 12px; color: #A3A096; margin-top: 3px; }
-  .pro-slab-btn {
-    flex-shrink: 0; border: none; border-radius: 7px; padding: 10px 14px;
-    background: #FFFFFF; color: var(--ink);
-    font-family: var(--sans); font-size: 12.5px; font-weight: 700; cursor: pointer;
-  }
-  .pro-slab-btn:active { opacity: 0.8; }
-
-  /* КОЛЕСО ФОРТУНЫ (СДЕРЖАННАЯ МЕХАНИКА DIETER RAMS) */
-  .wheel-stage { position: relative; width: 164px; height: 164px; margin: 14px auto; }
+  /* Колесо бонусов */
+  .wheel-stage { position: relative; width: 172px; height: 172px; margin: 12px auto 16px; }
   .wheel-pointer {
     position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 5;
     width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent;
-    border-top: 14px solid var(--signal);
+    border-top: 15px solid var(--signal);
   }
   .wheel-disc {
-    width: 164px; height: 164px; border-radius: 50%;
-    border: 2px solid var(--ink);
-    background: conic-gradient(
-      #FFFFFF 0deg 60deg,
-      #ECEAE3 60deg 120deg,
-      #FFFFFF 120deg 180deg,
-      #ECEAE3 180deg 240deg,
-      #FFFFFF 240deg 300deg,
-      #141413 300deg 360deg
-    );
+    width: 172px; height: 172px; border-radius: 50%;
+    border: 3px solid var(--ink);
+    background: conic-gradient(#FFFFFF 0deg 60deg, #E4E1D8 60deg 120deg, #FFFFFF 120deg 180deg, #E4E1D8 180deg 240deg, #FFFFFF 240deg 300deg, #161618 300deg 360deg);
     transition: transform 4.2s cubic-bezier(0.14, 0.85, 0.2, 1);
     position: relative;
   }
   .wheel-center {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-    width: 40px; height: 40px; border-radius: 50%; background: var(--ink);
+    width: 44px; height: 44px; border-radius: 50%; background: var(--ink);
     display: flex; align-items: center; justify-content: center;
-    font-family: var(--mono); font-size: 11px; font-weight: 600; color: #FFFFFF; z-index: 4;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; color: #FFFFFF; z-index: 4;
   }
-  .wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px; }
-  .w-pill { font-family: var(--mono); font-size: 10.5px; font-weight: 500; padding: 3px 8px; border-radius: 4px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+  .wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
+  .w-pill { font-family: var(--mono); font-size: 10.5px; font-weight: 600; padding: 4px 9px; border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
 
-  /* ОБЩИЕ КАРТОЧКИ И ЭЛЕМЕНТЫ ОСТАЛЬНЫХ ВКЛАДОК (ЧИСТЫЙ БУМАЖНЫЙ СТИЛЬ) */
-  .glass {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 12px;
-  }
-
-  .btn {
-    width: 100%; border: none; border-radius: 8px; padding: 12px 16px;
-    font-family: var(--sans); font-size: 13.5px; font-weight: 600; color: var(--ink);
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    transition: opacity 0.14s ease, transform 0.12s ease;
-    letter-spacing: -0.01em;
-  }
-  .btn:active { transform: scale(0.985); opacity: 0.82; }
-  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
-  .btn-glow { background: var(--ink); color: #FFFFFF; }
-  .btn-gold { background: var(--signal); color: #FFFFFF; }
-  .btn-emerald { background: #15803D; color: #FFFFFF; }
-  .btn-dark { background: var(--bg); border: 1px solid var(--border-hi); color: var(--ink); }
-  .btn-sm { padding: 8px 12px; font-size: 12px; border-radius: 7px; width: auto; }
-
-  .input, .textarea, .select {
-    width: 100%; background: var(--surface-in); color: var(--ink);
-    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
-    font-family: var(--sans); font-size: 13.5px; outline: none; margin-bottom: 9px;
-    transition: border-color 0.14s, background 0.14s;
-  }
-  .input:focus, .textarea:focus, .select:focus { border-color: var(--ink); background: var(--surface); }
-  .textarea { resize: vertical; min-height: 76px; }
-
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .chip { background: var(--bg); border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; }
-  .chip.active { background: var(--ink); color: #FFFFFF; border-color: var(--ink); font-weight: 600; }
-
-  .subtabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; border-bottom: 1px solid var(--border); }
-  .subtabs::-webkit-scrollbar { display: none; }
-  .subtab {
-    flex-shrink: 0; white-space: nowrap; padding: 6px 11px; border-radius: 6px;
-    background: transparent; border: 1px solid transparent;
-    color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer;
-    transition: all 0.14s ease;
-  }
-  .subtab.active { background: var(--ink); color: #FFFFFF; font-weight: 600; }
-
+  /* Внутренние компоненты (Чат, Скоры, Тарифы, Результаты) */
   .chat-box { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-  .bubble { padding: 10px 13px; border-radius: 10px; font-size: 13px; line-height: 1.5; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
+  .bubble { padding: 10px 13px; border-radius: 14px; font-size: 13px; line-height: 1.5; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
   .bubble-user { align-self: flex-end; background: var(--ink); color: #FFFFFF; }
-  .bubble-ai { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); color: var(--ink); }
+  .bubble-ai { align-self: flex-start; background: var(--surface-in); border: 1px solid var(--border); color: var(--ink); }
 
   .score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
-  .score-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 6px; text-align: center; }
-  .score-num { font-family: var(--mono); font-size: 20px; font-weight: 600; }
+  .score-box { background: var(--surface-in); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; }
+  .score-num { font-family: var(--mono); font-size: 20px; font-weight: 700; }
   .score-lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
-  .compare-wrap { position: relative; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin-top: 10px; background: #000; }
+  .compare-wrap { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin-top: 10px; background: #000; }
   .compare-wrap img { display: block; width: 100%; height: auto; }
   .compare-after { position: absolute; inset: 0; overflow: hidden; width: 50%; border-right: 2px solid var(--signal); }
   .compare-after img { width: 100%; max-width: none; height: 100%; object-fit: cover; }
   .compare-range { width: 100%; margin-top: 8px; accent-color: var(--ink); }
 
-  .plan-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 10px; }
-  .plan-card.featured { border: 1.5px solid var(--ink); }
+  .plan-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 10px; }
+  .plan-card.featured { border: 2px solid var(--ink); }
   .plan-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .plan-title { font-size: 15px; font-weight: 700; }
-  .plan-price { font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--signal); }
-  .plan-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  .plan-title { font-size: 15px; font-weight: 800; }
+  .plan-price { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--signal); }
+  .plan-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; line-height: 1.45; }
 
   .compare-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .compare-table td, .compare-table th { padding: 8px 5px; border-bottom: 1px solid var(--border); text-align: left; }
   .compare-table td:last-child { color: var(--emerald); font-weight: 700; text-align: center; }
   .compare-table td:nth-child(2) { color: var(--muted); text-align: center; }
 
-  .result-box { background: var(--surface-in); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; font-size: 12.5px; line-height: 1.52; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
-  .result-img, .preview-img, .preview-vid { width: 100%; display: block; border-radius: 8px; margin-top: 8px; border: 1px solid var(--border); background: #141413; }
+  .result-box { background: var(--surface-in); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-top: 10px; font-size: 12.5px; line-height: 1.52; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+  .result-img, .preview-img, .preview-vid { width: 100%; display: block; border-radius: 12px; margin-top: 8px; border: 1px solid var(--border); background: #161618; }
   .roi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
-  .roi-stat { background: var(--surface-in); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .roi-stat { background: var(--surface-in); border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px; }
   .roi-stat .k { font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-  .roi-stat .v { font-family: var(--mono); font-size: 15px; font-weight: 600; margin-top: 3px; color: var(--ink); }
-
-  /* АРХИТЕКТУРНАЯ НИЖНЯЯ ПАНЕЛЬ (THINGS 3 / READ.CV — ОТ КРАЯ ДО КРАЯ, 1PX ЛИНИЯ) */
-  .tabbar {
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
-    background: rgba(244, 243, 238, 0.94);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    border-top: 1px solid var(--border);
-    padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(6, 1fr);
-    max-width: 520px; margin: 0 auto;
-  }
-  .tab-btn {
-    position: relative; background: none; border: none; color: var(--muted-2); cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    font-family: var(--sans); font-size: 10px; font-weight: 500; padding: 4px 2px 6px;
-    transition: color 0.14s ease;
-  }
-  .tab-btn .ic { display: flex; align-items: center; justify-content: center; height: 20px; }
-  .tab-btn .ic svg { width: 18px; height: 18px; stroke-width: 1.65; }
-  .tab-btn.active { color: var(--ink); font-weight: 700; }
-  .tab-btn.active::after {
-    content: ""; position: absolute; bottom: 0; width: 4px; height: 4px;
-    border-radius: 50%; background: var(--signal);
-  }
-  .tab-btn.pro-tab.active { color: var(--signal); }
+  .roi-stat .v { font-family: var(--mono); font-size: 15px; font-weight: 700; margin-top: 3px; color: var(--ink); }
 
   .toast {
     position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-110px);
     background: var(--ink); color: #FFFFFF;
-    padding: 10px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
-    z-index: 999; box-shadow: 0 10px 26px rgba(20,20,19,0.22);
+    padding: 10px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    z-index: 999; box-shadow: 0 10px 26px rgba(22,22,24,0.26);
     transition: transform 0.2s ease; max-width: 92%; text-align: center;
   }
   .toast.show { transform: translateX(-50%) translateY(0); }
 
-  .page { display: none; animation: fadeIn 0.15s ease; }
+  .page { display: none; animation: fadeIn 0.16s ease; }
   .page.active { display: block; }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
   .battle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  .battle-card { position: relative; background: var(--surface-in); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+  .battle-card { position: relative; background: var(--surface-in); border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
   .battle-card.winner { border-color: var(--ink); border-width: 1.5px; }
-  .battle-card img { width: 100%; border-radius: 6px; aspect-ratio: 1/1; object-fit: cover; }
-  .crown-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #FFFFFF; font-family: var(--mono); font-size: 9.5px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+  .battle-card img { width: 100%; border-radius: 8px; aspect-ratio: 1/1; object-fit: cover; }
+  .crown-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #FFFFFF; font-family: var(--mono); font-size: 9.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
   #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 998; }
 </style>
 </head>
@@ -379,182 +601,187 @@
 <div id="toast" class="toast"></div>
 
 <div class="container">
-  <!-- ШВЕЙЦАРСКИЙ MASTHEAD -->
-  <header class="masthead">
-    <div class="user-left">
-      <div id="u-avatar" class="avatar">M</div>
-      <div style="min-width:0">
-        <div id="u-name" class="user-name">MetaBreaker</div>
-        <div id="u-sub" class="user-sub">Загрузка...</div>
+  <!-- КОМПАКТНАЯ STICKY-НАВИГАЦИЯ (БЕЗ 3-ЭТАЖНОГО БУТЕРБРОДА) -->
+  <header class="studio-topbar">
+    <div class="tb-left">
+      <div class="brand-mark" onclick="switchTab('home')">
+        <div class="brand-box">MB</div>
+        <span class="brand-title">Studio<span class="brand-dot"></span></span>
       </div>
+      <button class="tb-back" onclick="switchTab('home')">← Главная</button>
+      <span id="tb-sec-title" class="tb-sec-title"></span>
     </div>
-    <div id="u-badge" class="badge badge-free">FREE</div>
+    <div class="tb-right">
+      <button class="tb-icon-btn" onclick="openSheet('sheet-search')" aria-label="Поиск">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <button class="tb-profile-pill" onclick="openSheet('sheet-profile')">
+        <div id="u-avatar" class="avatar">M</div>
+        <span id="u-badge" class="badge badge-free">FREE</span>
+      </button>
+    </div>
   </header>
 
-  <!-- ПОИСК -->
-  <div class="search-wrap">
-    <span class="search-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-    <input id="global-search" class="search-inp" placeholder="Найти инструмент..." oninput="runGlobalSearch(this.value)">
-    <div id="search-results" class="search-results"></div>
-  </div>
-
-  <!-- БАЛАНС — ЧИСТАЯ ТАБЛИЧНАЯ СТРОКА -->
-  <div class="credits-grid">
-    <div class="cred-pill"><div class="cred-lbl">Крео</div><div id="c-creative" class="cred-val">—</div></div>
-    <div class="cred-pill"><div class="cred-lbl">ИИ</div><div id="c-ai" class="cred-val">—</div></div>
-    <div class="cred-pill"><div class="cred-lbl">Видео</div><div id="c-video" class="cred-val">—</div></div>
-    <div class="cred-pill"><div class="cred-lbl">Тулзы</div><div id="c-tools" class="cred-val">—</div></div>
-  </div>
-
-  <!-- ==================== 1. ГЛАВНАЯ ==================== -->
+  <!-- ==================== 1. ГЛАВНАЯ (STUDIO DASHBOARD) ==================== -->
   <section id="page-home" class="page active">
-    <!-- РЕДАКЦИОННЫЙ HERO -->
-    <div class="editorial-hero">
-      <div class="ed-kicker">
-        <span class="ed-kicker-l"><span class="signal-dot"></span>00 / iPhone Live</span>
-        <span id="global-ops">0 оп.</span>
+    <!-- ТЁМНАЯ HERO-КАРТОЧКА С ЖИВЫМ ПРЕВЬЮ IPHONE-ПУШЕЙ -->
+    <div class="hero-device">
+      <div class="hd-top">
+        <span class="hd-pill"><span class="hd-dot"></span>iPhone Live • 9:16 MP4</span>
+        <span id="global-ops" class="hd-ops">0 оп.</span>
       </div>
       <h1>Живые скринкасты iPhone со звуком</h1>
-      <p>Поток банковских пушей, переписка с «печатает...» и накрутка баланса в MP4 9:16 — готово за несколько секунд.</p>
-      <div class="ed-actions">
-        <button class="btn btn-glow btn-sm" style="padding:11px 18px;font-size:13.5px;" onclick="openSub('video','iphonelive')">Создать видео →</button>
-        <button class="ed-link" onclick="openSub('creative','mock')">Статичные макеты iOS</button>
+      <p class="hd-desc">Поток банковских пушей, переписка с «печатает...» и рост баланса — рендер в HD со звуком iOS 18.</p>
+
+      <div class="hd-preview">
+        <div class="ios-mini-push">
+          <div class="ios-mini-ic tbank">Т</div>
+          <div class="ios-mini-body">
+            <div class="ios-mini-row"><span class="ios-mini-app">Т-Банк</span><span class="ios-mini-time">сейчас</span></div>
+            <div class="ios-mini-txt">Пополнение +45 000 ₽ • Баланс: 184 920 ₽</div>
+          </div>
+        </div>
+        <div class="ios-mini-push dim">
+          <div class="ios-mini-ic stripe">S</div>
+          <div class="ios-mini-body">
+            <div class="ios-mini-row"><span class="ios-mini-app">Stripe</span><span class="ios-mini-time">1 мин</span></div>
+            <div class="ios-mini-txt">Payout confirmed: +$1,420.00 (DE)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hd-cta-row">
+        <button class="hd-btn-primary" onclick="openSub('video','iphonelive')">Создать видео →</button>
+        <button class="hd-btn-ghost" onclick="openSub('creative','mock')">Макеты</button>
       </div>
     </div>
 
-    <!-- НУМЕРОВАННЫЙ ШВЕЙЦАРСКИЙ КАТАЛОГ -->
-    <div class="sec-row-head">
-      <span class="sec-label">01 / Основные инструменты</span>
-      <span class="sec-label" style="color:var(--muted-2);">08</span>
+    <!-- 4 СТУДИИ (2×2 ТАКТИЛЬНЫЕ ПЛИТКИ) -->
+    <div class="dash-sec-head">
+      <span class="dash-sec-title">Рабочие студии</span>
+      <span class="dash-sec-meta">71 инструмент</span>
+    </div>
+    <div class="studio-grid">
+      <button class="studio-tile" onclick="openStudio('creative')">
+        <div class="st-top">
+          <div class="st-ic accent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></div>
+          <span class="st-count">20</span>
+        </div>
+        <div>
+          <div class="st-name">Креативы</div>
+          <div class="st-sub">Макеты iOS, лендинги, преленды, уник</div>
+        </div>
+      </button>
+
+      <button class="studio-tile" onclick="openStudio('video')">
+        <div class="st-top">
+          <div class="st-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><polygon points="10 9 15 12 10 15 10 9"/></svg></div>
+          <span class="st-count">13</span>
+        </div>
+        <div>
+          <div class="st-name">Видео</div>
+          <div class="st-sub">iPhone Live, Reels, сплиттер, дубляж</div>
+        </div>
+      </button>
+
+      <button class="studio-tile" onclick="openStudio('ai')">
+        <div class="st-top">
+          <div class="st-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z"/></svg></div>
+          <span class="st-count">18</span>
+        </div>
+        <div>
+          <div class="st-name">ИИ-Студия</div>
+          <div class="st-sub">5 углов, FLUX, озвучка ×5, доктор</div>
+        </div>
+      </button>
+
+      <button class="studio-tile" onclick="openStudio('tools')">
+        <div class="st-top">
+          <div class="st-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>
+          <span class="st-count">20</span>
+        </div>
+        <div>
+          <div class="st-name">Тулзы</div>
+          <div class="st-sub">Парсер CPA, Keitaro, связки, ГЕО</div>
+        </div>
+      </button>
     </div>
 
-    <div class="catalog">
-      <div class="cat-item" onclick="openSub('creative','mock')">
-        <span class="cat-num">01</span>
-        <div class="cat-main">
-          <div class="cat-title">Макеты iPhone iOS 18</div>
-          <div class="cat-sub">Пуши, чаты Telegram/WA, чеки Сбер/Stripe/USDT и отзывы</div>
-        </div>
-        <span class="cat-arrow">→</span>
+    <!-- ГОРИЗОНТАЛЬНЫЙ СВАЙП-ТРЕК «БЫСТРЫЙ СТАРТ» -->
+    <div class="dash-sec-head">
+      <span class="dash-sec-title">Быстрый старт</span>
+      <span class="dash-sec-meta">свайп →</span>
+    </div>
+    <div class="quick-rail">
+      <div class="qr-card" onclick="openSub('creative','mock')">
+        <div class="qr-head"><span class="qr-tag">iOS 18</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">Макеты iPhone</div><div class="qr-sub">Пуши, чаты, чеки и отзывы без водяных знаков</div></div>
       </div>
-      <div class="cat-item" onclick="openSub('creative','fullland')">
-        <span class="cat-num">02</span>
-        <div class="cat-main">
-          <div class="cat-title">Лендинг в 1 клик</div>
-          <div class="cat-sub">Чистая коммерческая HTML-вёрстка с отзывами, FAQ и UTM</div>
-        </div>
-        <span class="cat-arrow">→</span>
+      <div class="qr-card" onclick="openSub('tools','cpachats')">
+        <div class="qr-head"><span class="qr-tag vip">VIP ADDON</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">Парсер CPA-чатов</div><div class="qr-sub">Живые флуд-чаты и каналы без ботов</div></div>
       </div>
-      <div class="cat-item" onclick="openSub('tools','cpachats')">
-        <span class="cat-num">03</span>
-        <div class="cat-main">
-          <div class="cat-title">Парсер CPA-чатов <span class="cat-tag">VIP</span></div>
-          <div class="cat-sub">Живые флуд-чаты и каналы MediaBuying без ботов</div>
-        </div>
-        <span class="cat-arrow">→</span>
+      <div class="qr-card" onclick="openSub('creative','fullland')">
+        <div class="qr-head"><span class="qr-tag">HTML</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">Лендинг 1-клик</div><div class="qr-sub">Чистая коммерческая вёрстка с UTM</div></div>
       </div>
-      <div class="cat-item" onclick="openSub('ai','img')">
-        <span class="cat-num">04</span>
-        <div class="cat-main">
-          <div class="cat-title">ИИ-студия (FLUX + Чат)</div>
-          <div class="cat-sub">Генерация фото, тексты, сценарии Reels и разбор связок</div>
-        </div>
-        <span class="cat-arrow">→</span>
+      <div class="qr-card" onclick="openSub('creative','pre')">
+        <div class="qr-head"><span class="qr-tag">ZIP + HTML</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">Преленд 2.0</div><div class="qr-sub">Квиз, колесо, новость с превью</div></div>
       </div>
-      <div class="cat-item" onclick="openSub('creative','muniq')">
-        <span class="cat-num">05</span>
-        <div class="cat-main">
-          <div class="cat-title">Уникализатор и HD</div>
-          <div class="cat-sub">Мульти-уник ZIP, улучшение фото и чистка метаданных</div>
-        </div>
-        <span class="cat-arrow">→</span>
+      <div class="qr-card" onclick="openSub('tools','bundle')">
+        <div class="qr-head"><span class="qr-tag">1-КЛИК</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">Связка в 1 клик</div><div class="qr-sub">Хуки, объявления, таргет и UTM</div></div>
       </div>
-      <div class="cat-item" onclick="openSub('ai','mvoice')">
-        <span class="cat-num">06</span>
-        <div class="cat-main">
-          <div class="cat-title">Озвучка ×5 ГЕО</div>
-          <div class="cat-sub">Перевод, голос MP3 и субтитры SRT в одном архиве</div>
-        </div>
-        <span class="cat-arrow">→</span>
+      <div class="qr-card" onclick="openSub('ai','mvoice')">
+        <div class="qr-head"><span class="qr-tag">×5 ГЕО</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">Озвучка + SRT</div><div class="qr-sub">Перевод и голос на 5 стран в ZIP</div></div>
       </div>
-      <div class="cat-item" onclick="openSub('creative','wp2')">
-        <span class="cat-num">07</span>
-        <div class="cat-main">
-          <div class="cat-title">White Page 2.0</div>
-          <div class="cat-sub">4-страничный сайт со статьями и Cookie для модерации</div>
-        </div>
-        <span class="cat-arrow">→</span>
-      </div>
-      <div class="cat-item" onclick="openSub('ai','doctor')">
-        <span class="cat-num">08</span>
-        <div class="cat-main">
-          <div class="cat-title">Доктор связок</div>
-          <div class="cat-sub">Диагностика слива по метрикам и проверка Policy Shield</div>
-        </div>
-        <span class="cat-arrow">→</span>
+      <div class="qr-card" onclick="openSub('creative','wp2')">
+        <div class="qr-head"><span class="qr-tag">МОДЕРАЦИЯ</span><span class="qr-tag">→</span></div>
+        <div><div class="qr-title">White Page 2.0</div><div class="qr-sub">4-страничный сайт со статьями</div></div>
       </div>
     </div>
 
-    <!-- РАСКРЫВАЕМЫЙ СПИСОК PRO-МОДУЛЕЙ -->
-    <details class="ed-drawer">
-      <summary>
-        <span class="ed-drawer-t">Все остальные модули</span>
-        <span class="ed-drawer-m">12 +</span>
-      </summary>
-      <div class="ed-drawer-body">
-        <div class="more-row" onclick="openSub('ai','hl10x')"><div><div class="more-row-t">Усилитель заголовков 10×</div><div class="more-row-s">10 формул заголовков с прогнозом CTR</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('creative','capcut')"><div><div class="more-row-t">CapCut плашки ×5</div><div class="more-row-s">Прозрачные PNG хук-бары 1080×360</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('creative','nugc')"><div><div class="more-row-t">Натив UGC-креативы</div><div class="more-row-s">Заметки, До/После, Опросник, iOS 18</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('video','ctabar')"><div><div class="more-row-t">Видео CTA-Бар</div><div class="more-row-s">Хук сверху и плашка CTA снизу на видео</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('ai','reelsseo')"><div><div class="more-row-t">Reels SEO-Бустер</div><div class="more-row-s">Описание, 15 тегов и первые комментарии</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('ai','spynav')"><div><div class="more-row-t">Spy-Навигатор</div><div class="more-row-s">Meta Ad Library + TikTok + 3 контр-хука</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('creative','fp')"><div><div class="more-row-t">Fan Page Пак</div><div class="more-row-s">Аватар, обложка и 5 постов для прогрева FB</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('ai','quiz')"><div><div class="more-row-t">Квиз-Воронка HTML</div><div class="more-row-s">5 вопросов + готовый файл с UTM</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('tools','currency');runCurrency()"><div><div class="more-row-t">Конвертер выплат</div><div class="more-row-s">Живые курсы валют с комиссией</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('tools','dommon');loadDomMonitors()"><div><div class="more-row-t">Монитор доменов 24/7</div><div class="more-row-s">Проверка HTTP/SSL с алертами в Telegram</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('tools','breakeven');runBreakEven()"><div><div class="more-row-t">Матрица безубыточности</div><div class="more-row-s">Расчёт Апрув × CPC</div></div><span class="cat-arrow">→</span></div>
-        <div class="more-row" onclick="openSub('tools','fatigue');runAdFatigue()"><div><div class="more-row-t">Усталость креатива и Чек-лист</div><div class="more-row-s">Индекс выгорания 0–100% и проверка залива</div></div><span class="cat-arrow">→</span></div>
-      </div>
-    </details>
-
-    <!-- ЕЖЕДНЕВНЫЙ БОНУС -->
-    <details class="ed-drawer" style="border-top:none;margin-top:-12px;">
-      <summary>
-        <span class="ed-drawer-t">Ежедневный бонус</span>
-        <span id="streak-pill" class="ed-drawer-m" style="color:var(--signal);">Серия: 0 дн.</span>
-      </summary>
-      <div class="ed-drawer-body" style="text-align:center;">
-        <div class="wheel-stage">
-          <div class="wheel-pointer"></div>
-          <div id="wheel-disc" class="wheel-disc"></div>
-          <div class="wheel-center">24H</div>
+    <!-- БОНУС + PRO -->
+    <div class="dash-row-card" onclick="openSheet('sheet-wheel')">
+      <div class="drc-l">
+        <div class="drc-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg></div>
+        <div>
+          <div class="drc-t">Ежедневная рулетка</div>
+          <div id="streak-pill" class="drc-s">Серия: 0 дн.</div>
         </div>
-        <div class="wheel-legend">
-          <span class="w-pill">+2</span>
-          <span class="w-pill">+3</span>
-          <span class="w-pill">+5</span>
-          <span class="w-pill">+10</span>
-          <span class="w-pill">+20</span>
-          <span class="w-pill" style="background:var(--ink);color:#fff;border-color:var(--ink);">1д PRO</span>
-        </div>
-        <button id="btn-spin" class="btn btn-glow" onclick="spinWheel()">Крутить рулетку</button>
-        <div id="wheel-msg" style="font-size:12px;color:var(--emerald);margin-top:8px;font-weight:600;"></div>
       </div>
-    </details>
+      <span class="drc-pill">Крутить</span>
+    </div>
 
-    <!-- ИНВЕРТИРОВАННАЯ ТЁМНАЯ ПЛИТА PRO -->
-    <div class="pro-slab">
-      <div>
-        <div class="pro-slab-k">Безлимит • Все модули</div>
-        <h3>MetaBreaker PRO</h3>
-        <p>Тест 3 дня за 29 ⭐ или месяц без ограничений</p>
+    <div class="dash-row-card" onclick="switchTab('pro')">
+      <div class="drc-l">
+        <div class="drc-ic dark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/></svg></div>
+        <div>
+          <div class="drc-t">MetaBreaker PRO</div>
+          <div class="drc-s">Безлимит на все 71 модуль и парсер</div>
+        </div>
       </div>
-      <button class="pro-slab-btn" onclick="switchTab('pro')">Тарифы →</button>
+      <span class="drc-pill">Тарифы →</span>
     </div>
   </section>
 
   <!-- ==================== 2. ИИ-СТУДИЯ ==================== -->
   <section id="page-ai" class="page">
+    <div class="studio-switcher">
+      <button class="ss-btn " onclick="switchTab('creative')">Крео</button>
+      <button class="ss-btn " onclick="switchTab('video')">Видео</button>
+      <button class="ss-btn active" onclick="switchTab('ai')">ИИ</button>
+      <button class="ss-btn " onclick="switchTab('tools')">Тулзы</button>
+    </div>
+    <div class="tool-picker-bar" onclick="openToolLauncher('ai')">
+      <div class="tpb-l">
+        <div class="tpb-k">ИИ-Студия • инструмент</div>
+        <div id="cur-tool-ai" class="tpb-v">Выбрать инструмент</div>
+      </div>
+      <div class="tpb-r">Все (18) ▾</div>
+    </div>
     <div class="subtabs">
       <div class="subtab active" data-sub="ai-angles" onclick="openSub('ai','angles')">5 Углов</div>
       <div class="subtab" data-sub="ai-hl10x" onclick="openSub('ai','hl10x')">10× Заголовки</div>
@@ -578,86 +805,86 @@
 
     <!-- v7.0: 5 БОЕВЫХ УГЛОВ ОФФЕРА -->
     <div id="sub-ai-angles" class="glass">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🧠 ИИ-Шпион Углов (5 боевых углов оффера)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">ИИ-Шпион Углов (5 боевых углов оффера)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Раскладывает любой продукт на 5 проверенных рекламных углов (Боль, FOMO, Соцдоказательство, UGC-история, Шок-факт) с хуками и прогнозом CTR!</div>
       <input id="ang-offer" class="input" placeholder="Оффер / продукт (например: умный массажёр, VPN)">
       <input id="ang-geo" class="input" value="Польша / PL" placeholder="ГЕО и язык">
-      <button id="btn-ang" class="btn btn-glow" onclick="runAngleMatrix()">🧠 Разложить на 5 боевых углов</button>
+      <button id="btn-ang" class="btn btn-glow" onclick="runAngleMatrix()">Разложить на 5 боевых углов</button>
       <div id="ang-res"></div>
     </div>
 
     <!-- v8.0: ГЕНЕРАТОР TELEGRAM ADS <=160 СИМВОЛОВ -->
     <div id="sub-ai-tgads" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">✈️ Генератор Telegram Ads (строго ≤160 символов)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Генератор Telegram Ads (строго ≤160 символов)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Быстрая модель GPT-OSS-120B создаёт 10 объявлений под строгий лимит TG Ads + список тематик каналов-доноров и совет по CPM!</div>
       <input id="tga-topic" class="input" placeholder="Оффер, @канал или @бот (например: Бот для арбитража @MetaBreakerAI)">
       <input id="tga-geo" class="input" value="RU" placeholder="ГЕО / Язык (RU, EN, DE, ES...)">
-      <button id="btn-tga" class="btn btn-glow" onclick="runTgAds()">✈️ Сгенерировать 10 TG Ads объявлений</button>
+      <button id="btn-tga" class="btn btn-glow" onclick="runTgAds()">Сгенерировать 10 TG Ads объявлений</button>
       <div id="tga-res"></div>
     </div>
 
     <!-- v9.0: МУЛЬТИ-ГЕО ОЗВУЧКА + SRT (ZIP) -->
     <div id="sub-ai-mvoice" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎙️ Мульти-ГЕО Озвучка + SRT Субтитры (ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Мульти-ГЕО Озвучка + SRT Субтитры (ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">1 рекламный скрипт → нативный перевод, живая озвучка MP3 и готовые .SRT субтитры сразу до 5 стран (RU, EN, DE, ES, PL, FR, IT, PT, TR)!</div>
       <textarea id="mv-script" class="textarea" rows="3" placeholder="Текст скрипта для видео-креатива...">Устали переплачивать за рекламу? Попробуйте этот простой способ и увеличьте ROI уже сегодня!</textarea>
       <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:6px;margin-bottom:9px;">
         <input id="mv-geos" class="input" style="margin:0" value="DE,ES,PL" placeholder="ГЕО (DE,ES,PL,FR,EN)">
         <select id="mv-gen" class="select" style="margin:0"><option value="female">👩 Жен. голос</option><option value="male">👨 Муж. голос</option></select>
       </div>
-      <button id="btn-mv" class="btn btn-glow" onclick="runMultiVoice()">🎙️ Собрать MP3 + SRT на все ГЕО (ZIP)</button>
+      <button id="btn-mv" class="btn btn-glow" onclick="runMultiVoice()">Собрать MP3 + SRT на все ГЕО (ZIP)</button>
       <div id="mv-res"></div>
     </div>
 
     <!-- v9.0: SPY-НАВИГАТОР -->
     <div id="sub-ai-spynav" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🕵️‍♂️ Spy-Навигатор (Meta Ad Library + TikTok + Контр-хуки)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Spy-Навигатор (Meta Ad Library + TikTok + Контр-хуки)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Готовые прямые фильтры по активной рекламе конкурентов + ИИ-разбор их слабых мест и 3 контр-хука!</div>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:9px;">
         <input id="sn-offer" class="input" style="margin:0" placeholder="Оффер / ниша (например: массажёр, VPN)">
         <input id="sn-geo" class="input" style="margin:0" value="DE" placeholder="ГЕО (DE/US/RU)">
       </div>
-      <button id="btn-sn" class="btn btn-glow" onclick="runSpyNav()">🕵️‍♂️ Получить Spy-ссылки + Контр-стратегию</button>
+      <button id="btn-sn" class="btn btn-glow" onclick="runSpyNav()">Получить Spy-ссылки + Контр-стратегию</button>
       <div id="sn-res"></div>
     </div>
 
     <!-- v9.0 БОНУС #1: КВИЗ-ВОРОНКА + HTML -->
     <div id="sub-ai-quiz" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎣 Генератор Продающих Квиз-Воронок (HTML + UTM)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Генератор Продающих Квиз-Воронок (HTML + UTM)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Создаёт 5-вопросную квиз-воронку с прогресс-баром, бонусом в конце и пробросом UTM — сразу готовый HTML-файл!</div>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:9px;">
         <input id="qz-offer" class="input" style="margin:0" placeholder="Твой оффер / продукт">
         <input id="qz-geo" class="input" style="margin:0" value="RU" placeholder="ГЕО / Язык">
       </div>
-      <button id="btn-qz" class="btn btn-glow" onclick="runQuizFunnel()">🎣 Собрать Квиз-Воронку (HTML)</button>
+      <button id="btn-qz" class="btn btn-glow" onclick="runQuizFunnel()">Собрать Квиз-Воронку (HTML)</button>
       <div id="qz-res"></div>
     </div>
 
     <!-- v10.0: УСИЛИТЕЛЬ ЗАГОЛОВКОВ 10X -->
     <div id="sub-ai-hl10x" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ ИИ-Усилитель Заголовков (1 → 10 формул)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">ИИ-Усилитель Заголовков (1 → 10 формул)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Кидай скучный заголовок — GPT-OSS-120B перепишет его в 10 пробивных вариантов с прогнозом CTR!</div>
       <input id="hl-in" class="input" placeholder="Исходный заголовок (например: Купить умные часы со скидкой)">
       <input id="hl-geo" class="input" value="RU" placeholder="ГЕО / Язык (RU, EN, DE, ES...)">
-      <button id="btn-hl" class="btn btn-glow" onclick="runHeadline10x()">⚡ Усилить в 10× заголовков</button>
+      <button id="btn-hl" class="btn btn-glow" onclick="runHeadline10x()">Усилить в 10× заголовков</button>
       <div id="hl-res"></div>
     </div>
 
     <!-- v10.0: REELS / TIKTOK SEO & ХЭШТЕГ-БУСТЕР -->
     <div id="sub-ai-reelsseo" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎯 SEO &amp; Хэштег-Бустер для Reels / TikTok / Shorts</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">SEO &amp; Хэштег-Бустер для Reels / TikTok / Shorts</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Цепляющее SEO-описание, 15 целевых хэштегов и 3 триггерных первых коммента для взлёта охватов!</div>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:9px;">
         <input id="rs-topic" class="input" style="margin:0" placeholder="Тема ролика">
         <input id="rs-geo" class="input" style="margin:0" value="RU" placeholder="ГЕО">
       </div>
-      <button id="btn-rs" class="btn btn-glow" onclick="runReelsSeo()">🎯 Собрать SEO-Пак под охваты</button>
+      <button id="btn-rs" class="btn btn-glow" onclick="runReelsSeo()">Собрать SEO-Пак под охваты</button>
       <div id="rs-res"></div>
     </div>
 
     <!-- ИИ-ДОКТОР КАМПАНИЙ -->
     <div id="sub-ai-doctor" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🩺 ИИ-Доктор Кампаний (Диагностика слива)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">ИИ-Доктор Кампаний (Диагностика слива)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Вбей цифры из кабинета — система найдёт узкое горлышко воронки и скажет: стопать, чинить или масштабировать!</div>
       <select id="doc-src" class="select">
         <option value="Facebook Ads">📘 Facebook / Instagram Ads</option>
@@ -676,13 +903,13 @@
       </div>
       <label style="font-size:11px;color:var(--muted)">Выплата за апрув ($)</label>
       <input id="doc-payout" type="number" class="input" value="35">
-      <button id="btn-doc" class="btn btn-glow" onclick="runCampaignDoctor()">🩺 Поставить диагноз кампании</button>
+      <button id="btn-doc" class="btn btn-glow" onclick="runCampaignDoctor()">Поставить диагноз кампании</button>
       <div id="doc-res"></div>
     </div>
 
     <!-- POLICY SHIELD PRO -->
     <div id="sub-ai-policy" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🛡️ Policy Shield Pro (Анти-Бан Сканер)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Policy Shield Pro (Анти-Бан Сканер)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Вставь рекламный текст или URL преленда — ИИ найдёт триггеры модерации и выдаст 3 безопасных высококонверсионных рерайта!</div>
       <select id="pol-plat" class="select">
         <option value="Facebook Ads">📘 Facebook / Instagram Ads</option>
@@ -691,51 +918,51 @@
         <option value="Telegram Ads">✈️ Telegram Ads</option>
       </select>
       <textarea id="pol-text" class="textarea" rows="4" placeholder="Вставь текст объявления или https://your-presell.com..."></textarea>
-      <button id="btn-pol" class="btn btn-glow" onclick="runPolicyShield()">🛡️ Проверить на триггеры бана</button>
+      <button id="btn-pol" class="btn btn-glow" onclick="runPolicyShield()">Проверить на триггеры бана</button>
       <div id="pol-res"></div>
     </div>
 
     <!-- ГЕНЕРАТОР ТЗ ДЛЯ UGC-АКТЁРОВ -->
     <div id="sub-ai-ugc" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎬 Генератор ТЗ для UGC-актёров</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Генератор ТЗ для UGC-актёров</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Посекундная раскадровка + 3 альтернативных хука на первые 3 секунды — копируй и отправляй актёру!</div>
       <input id="ugc-offer" class="input" placeholder="Оффер / продукт (например: LED-маска, VPN-сервис)">
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
         <input id="ugc-geo" class="input" value="США / US (English)" placeholder="ГЕО и язык">
         <input id="ugc-dur" type="number" class="input" value="20" placeholder="Сек">
       </div>
-      <button id="btn-ugc" class="btn btn-glow" onclick="runUgcScript()">🎬 Собрать ТЗ для съёмки</button>
+      <button id="btn-ugc" class="btn btn-glow" onclick="runUgcScript()">Собрать ТЗ для съёмки</button>
       <div id="ugc-res"></div>
     </div>
 
     <!-- ГЕНЕРАТОР ЖИВЫХ КОММЕНТАРИЕВ ПОД ГЕО -->
     <div id="sub-ai-comments" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">💬 Живые комментарии под ГЕО (Social Proof)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Живые комментарии под ГЕО (Social Proof)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">10–15 естественных комментов с местными именами и сленгом для Fan Page или блока отзывов на преленде + готовый HTML!</div>
       <input id="cmt-offer" class="input" placeholder="Оффер / продукт">
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
         <input id="cmt-geo" class="input" value="Польша / PL" placeholder="ГЕО и язык">
         <input id="cmt-cnt" type="number" class="input" value="10" min="5" max="15">
       </div>
-      <button id="btn-cmt" class="btn btn-glow" onclick="runGeoComments()">💬 Сгенерировать комменты + HTML</button>
+      <button id="btn-cmt" class="btn btn-glow" onclick="runGeoComments()">Сгенерировать комменты + HTML</button>
       <div id="cmt-res"></div>
     </div>
 
     <!-- A/B БИТВА КРЕАТИВОВ -->
     <div id="sub-ai-battle" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚔️ A/B Битва Креативов (AI Battle)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">A/B Битва Креативов (AI Battle)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи 2 варианта креатива — ИИ сравнит их как топ-медиабайер и выберет, какой соберёт выше CTR!</div>
       <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;color:#818CF8;">🅰️ Креатив A:</div>
       <input type="file" id="ab-file-a" accept="image/*" class="input">
       <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;color:#0369A1;">🅱️ Креатив B:</div>
       <input type="file" id="ab-file-b" accept="image/*" class="input">
-      <button id="btn-battle" class="btn btn-gold" onclick="runAbBattle()">⚔️ Начать A/B Битву!</button>
+      <button id="btn-battle" class="btn btn-gold" onclick="runAbBattle()">Начать A/B Битву!</button>
       <div id="battle-res"></div>
     </div>
 
     <!-- УНИКАЛЬНАЯ ФИЧА #2: ИИ-АУДИТОР КРЕАТИВОВ -->
     <div id="sub-ai-audit" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎯 ИИ-Аудитор Креативов (CTR & Anti-Ban)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">ИИ-Аудитор Креативов (CTR & Anti-Ban)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи рекламный креатив — Vision ИИ оценит CTR, риск бана модерации и даст 3 конкретных правки + 3 хука.</div>
       <input type="file" id="audit-file" accept="image/*" class="input">
       <select id="audit-plat" class="select">
@@ -744,7 +971,7 @@
         <option value="Google / YouTube Ads">🔴 Google / YouTube Ads</option>
         <option value="Telegram Ads">✈️ Telegram Ads</option>
       </select>
-      <button id="btn-audit" class="btn btn-glow" onclick="runCreativeAudit()">🎯 Провести ИИ-аудит креатива</button>
+      <button id="btn-audit" class="btn btn-glow" onclick="runCreativeAudit()">Провести ИИ-аудит креатива</button>
       <div id="audit-res"></div>
     </div>
 
@@ -759,61 +986,74 @@
       <div id="chat-box" class="chat-box"><div class="bubble bubble-ai">Привет! Выбери роль и задай вопрос — я помню контекст диалога ⚡</div></div>
       <textarea id="chat-input" class="textarea" rows="2" placeholder="Напиши вопрос..."></textarea>
       <div style="display:flex;gap:8px;">
-        <button id="btn-chat-send" class="btn btn-glow" onclick="sendAiChat()">⚡ Отправить</button>
+        <button id="btn-chat-send" class="btn btn-glow" onclick="sendAiChat()">Отправить</button>
         <button class="btn btn-dark btn-sm" onclick="resetAiChat()">🧹</button>
       </div>
     </div>
 
     <!-- Фото -->
     <div id="sub-ai-img" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">🎨 Генератор ИИ-картинок</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">Генератор ИИ-картинок</div>
       <div class="chips" id="ratio-chips">
         <div class="chip active" data-r="1:1" onclick="setRatio('1:1')">⬜ 1:1</div>
         <div class="chip" data-r="9:16" onclick="setRatio('9:16')">📱 9:16 Reels</div>
         <div class="chip" data-r="16:9" onclick="setRatio('16:9')">🖥️ 16:9 YT</div>
       </div>
       <textarea id="img-prompt" class="textarea" placeholder="Опиши картинку (ИИ сам усилит промпт)..."></textarea>
-      <button id="btn-gen-img" class="btn btn-glow" onclick="generateAiImage()">✨ Сгенерировать</button>
+      <button id="btn-gen-img" class="btn btn-glow" onclick="generateAiImage()">Сгенерировать</button>
       <div id="img-result"></div>
     </div>
 
     <!-- Reels сценарий -->
     <div id="sub-ai-reels" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">🎬 Сценарий Reels / TikTok</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">Сценарий Reels / TikTok</div>
       <input id="reels-topic" class="input" placeholder="Тема ролика или оффера">
-      <button id="btn-gen-reels" class="btn btn-glow" onclick="generateReelsScript()">🎬 Написать сценарий</button>
+      <button id="btn-gen-reels" class="btn btn-glow" onclick="generateReelsScript()">Написать сценарий</button>
       <div id="reels-result"></div>
     </div>
 
     <!-- Рекламные тексты -->
     <div id="sub-ai-text" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">📝 Генератор рекламных текстов</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:8px;">Генератор рекламных текстов</div>
       <input id="ad-topic" class="input" placeholder="Тема оффера (3 варианта с CTA)">
-      <button id="btn-ad-text" class="btn btn-glow" onclick="generateAdText()">📝 Написать 3 варианта</button>
+      <button id="btn-ad-text" class="btn btn-glow" onclick="generateAdText()">Написать 3 варианта</button>
       <div id="ad-text-res"></div>
     </div>
 
     <!-- Озвучка TTS + Транскрибация STT -->
     <div id="sub-ai-voice" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🎙️ Нейро-Озвучка (TTS)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Нейро-Озвучка (TTS)</div>
       <select id="tts-gender" class="select">
         <option value="male">👨 Мужской голос</option>
         <option value="female">👩 Женский голос</option>
       </select>
       <textarea id="tts-text" class="textarea" placeholder="Текст для озвучки (RU / EN, до 1500 символов)..."></textarea>
-      <button id="btn-tts" class="btn btn-emerald" onclick="runTts()">🎙️ Озвучить текст</button>
+      <button id="btn-tts" class="btn btn-emerald" onclick="runTts()">Озвучить текст</button>
       <div id="tts-res"></div>
 
       <div style="height:16px"></div>
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🎧 Транскрибация (Аудио/Видео → Текст + .SRT)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Транскрибация (Аудио/Видео → Текст + .SRT)</div>
       <input type="file" id="stt-file" accept="audio/*,video/*" class="input">
-      <button id="btn-stt" class="btn btn-dark" onclick="runTranscribe()">🎧 Расшифровать Whisper v3</button>
+      <button id="btn-stt" class="btn btn-dark" onclick="runTranscribe()">Расшифровать Whisper v3</button>
       <div id="stt-res"></div>
     </div>
   </section>
 
   <!-- ==================== 3. КРЕАТИВЫ ==================== -->
   <section id="page-creative" class="page">
+    <div class="studio-switcher">
+      <button class="ss-btn active" onclick="switchTab('creative')">Крео</button>
+      <button class="ss-btn " onclick="switchTab('video')">Видео</button>
+      <button class="ss-btn " onclick="switchTab('ai')">ИИ</button>
+      <button class="ss-btn " onclick="switchTab('tools')">Тулзы</button>
+    </div>
+    <div class="tool-picker-bar" onclick="openToolLauncher('creative')">
+      <div class="tpb-l">
+        <div class="tpb-k">Креативы • инструмент</div>
+        <div id="cur-tool-creative" class="tpb-v">Выбрать инструмент</div>
+      </div>
+      <div class="tpb-r">Все (20) ▾</div>
+    </div>
     <div class="subtabs">
       <div class="subtab active" data-sub="creative-banner" onclick="openSub('creative','banner')">Баннер</div>
       <div class="subtab" data-sub="creative-fullland" onclick="openSub('creative','fullland')">Лендинг HTML</div>
@@ -839,7 +1079,7 @@
 
     <!-- v7.0: PRODUCT BANNER STUDIO -->
     <div id="sub-creative-banner" class="glass">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎨 Конструктор Продуктовых Баннеров (0.5 сек)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Конструктор Продуктовых Баннеров (0.5 сек)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи фото товара — соберём стильный рекламный баннер с неоновым свечением, бейджем скидки и кнопкой CTA!</div>
       <input type="file" id="bn-file" accept="image/*" class="input">
       <input id="bn-head" class="input" value="ХИТ СЕЗОНА 2026" placeholder="Главный заголовок">
@@ -851,76 +1091,76 @@
         <select id="bn-style" class="select" style="margin:0"><option value="neon">💜 Неон</option><option value="fire">🔥 Огонь</option><option value="emerald">💚 Изумруд</option><option value="luxury">👑 Люкс Золото</option></select>
         <select id="bn-ratio" class="select" style="margin:0"><option value="1:1">1:1 Feed (1080×1080)</option><option value="9:16">9:16 Reels (1080×1920)</option></select>
       </div>
-      <button id="btn-bn" class="btn btn-glow" onclick="runProductBanner()">🎨 Собрать баннер</button>
+      <button id="btn-bn" class="btn btn-glow" onclick="runProductBanner()">Собрать баннер</button>
       <div id="bn-res"></div>
     </div>
 
     <!-- v7.0: BRAND DNA HEX EXTRACTOR -->
     <div id="sub-creative-branddna" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🔎 Brand DNA — Экстрактор Палитры и CSS</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Brand DNA — Экстрактор Палитры и CSS</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи любой креатив — вытащим 5 точных HEX-цветов и готовые CSS-градиенты для преленда (визуальный стык крео→ленд даёт +25% CR)!</div>
       <input type="file" id="dna-file" accept="image/*" class="input">
-      <button id="btn-dna" class="btn btn-emerald" onclick="runBrandDna()">🔎 Вытащить палитру HEX + CSS</button>
+      <button id="btn-dna" class="btn btn-emerald" onclick="runBrandDna()">Вытащить палитру HEX + CSS</button>
       <div id="dna-res"></div>
     </div>
 
     <!-- МАТРИЦА ТЕСТОВ 3x3 -->
     <div id="sub-creative-matrix" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🏭 Матрица Тестов 3×3 (9 крео в ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Матрица Тестов 3×3 (9 крео в ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">3 угла (Боль / Выгода / Интрига) × 3 визуала = 9 готовых уникальных креативов + CSV-таблица адсетов и Primary Text!</div>
       <input id="m3-offer" class="input" placeholder="Оффер / продукт (например: умный массажёр для шеи)">
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
         <input id="m3-geo" class="input" value="Польша / PL" placeholder="ГЕО и язык">
         <select id="m3-ratio" class="select"><option value="1:1">1:1 Feed</option><option value="4:5">4:5 IG/FB</option><option value="9:16">9:16 Reels</option></select>
       </div>
-      <button id="btn-m3" class="btn btn-glow" onclick="runMatrix3x3()">🏭 Собрать 9 креативов в ZIP</button>
+      <button id="btn-m3" class="btn btn-glow" onclick="runMatrix3x3()">Собрать 9 креативов в ZIP</button>
       <div id="m3-res"></div>
     </div>
 
     <!-- SAFE-ZONE ПРОВЕРКА + AUTO-PACK 1->4 -->
     <div id="sub-creative-safezone" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">📐 Safe-Zone Маска + Auto-Pack 1→4 ZIP</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Safe-Zone Маска + Auto-Pack 1→4 ZIP</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Проверь, не перекрывают ли кнопки TikTok/Reels твой текст, и 1 кнопкой нарежь крео под все 4 плейсмента (1:1, 4:5, 9:16, 16:9)!</div>
       <input type="file" id="sz-file" accept="image/*" class="input" onchange="previewSafeZone()">
       <div style="display:flex;gap:6px;margin-bottom:10px;">
-        <button class="btn btn-dark btn-sm" style="flex:1" onclick="setSzMode('tiktok')">🎵 TikTok</button>
-        <button class="btn btn-dark btn-sm" style="flex:1" onclick="setSzMode('reels')">📸 IG Reels</button>
-        <button class="btn btn-dark btn-sm" style="flex:1" onclick="setSzMode('stories')">⚡ Stories</button>
+        <button class="btn btn-dark btn-sm" style="flex:1" onclick="setSzMode('tiktok')">TikTok</button>
+        <button class="btn btn-dark btn-sm" style="flex:1" onclick="setSzMode('reels')">IG Reels</button>
+        <button class="btn btn-dark btn-sm" style="flex:1" onclick="setSzMode('stories')">Stories</button>
       </div>
       <div id="sz-preview-wrap" style="display:none;position:relative;max-width:260px;margin:0 auto 12px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.15);">
         <canvas id="sz-canvas" style="width:100%;display:block;"></canvas>
       </div>
-      <button id="btn-autopack" class="btn btn-glow" onclick="runAutoPack()">📦 Собрать Auto-Pack 4 формата (ZIP)</button>
+      <button id="btn-autopack" class="btn btn-glow" onclick="runAutoPack()">Собрать Auto-Pack 4 формата (ZIP)</button>
       <div id="sz-res"></div>
     </div>
 
     <!-- МУЛЬТИ-ГЕО ЛОКАЛИЗАТОР -->
     <div id="sub-creative-multigeo" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🌍 Мульти-ГЕО Локализатор (1 крео → 5 стран)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Мульти-ГЕО Локализатор (1 крео → 5 стран)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Выбери до 5 ГЕО — ИИ адаптирует текст, валюту и сленг под каждую страну и разложит по папкам в ZIP!</div>
       <input type="file" id="mg-file" accept="image/*" class="input">
       <input id="mg-geos" class="input" value="DE,ES,PL,BR,TR" placeholder="Коды стран через запятую (DE,ES,PL,BR,TR,MX,US,FR,IT,KZ,ID)">
       <div style="font-size:11px;color:var(--muted);margin-bottom:9px;">Доступно: DE, ES, MX, PL, BR, TR, FR, IT, US, ID, KZ, RU (до 5 за раз)</div>
-      <button id="btn-mg" class="btn btn-glow" onclick="runMultiGeo()">🌍 Локализовать на все ГЕО (ZIP)</button>
+      <button id="btn-mg" class="btn btn-glow" onclick="runMultiGeo()">Локализовать на все ГЕО (ZIP)</button>
       <div id="mg-res"></div>
     </div>
 
     <!-- AI-КАРУСЕЛЬ 5 СЛАЙДОВ -->
     <div id="sub-creative-carousel" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎠 AI-Карусель 9:16 для TikTok / Instagram</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">AI-Карусель 9:16 для TikTok / Instagram</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">5 стильных вертикальных слайдов (обложка-хук → 3 слайда мяса → CTA) с нумерацией в готовом ZIP!</div>
       <input id="car-topic" class="input" placeholder="Тема карусели (например: 5 ошибок в рекламе FB)">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <select id="car-lang" class="select"><option value="ru">🇷🇺 Русский</option><option value="en">🇺🇸 English</option></select>
         <select id="car-cnt" class="select"><option value="5" selected>5 слайдов</option><option value="4">4 слайда</option><option value="6">6 слайдов</option></select>
       </div>
-      <button id="btn-car" class="btn btn-glow" onclick="runCarousel()">🎠 Собрать Карусель 9:16 (ZIP)</button>
+      <button id="btn-car" class="btn btn-glow" onclick="runCarousel()">Собрать Карусель 9:16 (ZIP)</button>
       <div id="car-res"></div>
     </div>
 
     <!-- SPY РЕМИКС В 1 КЛИК -->
     <div id="sub-creative-remix" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🔥 Spy Ремикс конкурента в 1 клик</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Spy Ремикс конкурента в 1 клик</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи любой чужой креатив — ИИ разберёт заход, нарисует 100% уникальный новый арт и наложит свежий хук на нужном языке!</div>
       <input type="file" id="remix-file" accept="image/*" class="input">
       <select id="remix-lang" class="select">
@@ -930,30 +1170,30 @@
         <option value="German">🇩🇪 Deutsch</option>
         <option value="Polish">🇵🇱 Polski</option>
       </select>
-      <button id="btn-remix" class="btn btn-glow" onclick="runSpyRemix()">🔥 Сделать 100% уникальный ремикс</button>
+      <button id="btn-remix" class="btn btn-glow" onclick="runSpyRemix()">Сделать 100% уникальный ремикс</button>
       <div id="remix-res"></div>
     </div>
 
     <div id="sub-creative-muniq" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📦 Мульти-Уникализатор (1 → N ZIP)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Мульти-Уникализатор (1 → N ZIP)</div>
       <input type="file" id="mu-file" accept="image/*" class="input">
       <div style="display:flex;gap:8px;margin-bottom:10px;">
         <select id="mu-copies" class="select" style="margin:0"><option value="3">×3 копии</option><option value="5" selected>×5 копий</option><option value="10">×10 копий</option></select>
         <select id="mu-mirror" class="select" style="margin:0"><option value="true" selected>🪞 + Зеркало</option><option value="false">Без зеркала</option></select>
       </div>
-      <button id="btn-muniq" class="btn btn-glow" onclick="runMultiUniq()">📦 Создать ZIP-пак</button>
+      <button id="btn-muniq" class="btn btn-glow" onclick="runMultiUniq()">Создать ZIP-пак</button>
       <div id="mu-result"></div>
     </div>
 
     <div id="sub-creative-hd" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">✨ HD-Улучшение фото (OpenCV)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">HD-Улучшение фото (OpenCV)</div>
       <input type="file" id="hd-file" accept="image/*" class="input">
-      <button id="btn-hd" class="btn btn-emerald" onclick="runHdEnhance()">✨ Улучшить (До / После)</button>
+      <button id="btn-hd" class="btn btn-emerald" onclick="runHdEnhance()">Улучшить (До / После)</button>
       <div id="hd-result"></div>
     </div>
 
     <div id="sub-creative-edit" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🖼️ Редактор креатива (5 в 1)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Редактор креатива (5 в 1)</div>
       <input type="file" id="pop-file" accept="image/*" class="input">
       <select id="pop-mode" class="select" onchange="updatePopHint()">
         <option value="text">✍️ Наложить свой заголовок</option>
@@ -963,20 +1203,20 @@
         <option value="noise">🛡️ Anti-AI Шум</option>
       </select>
       <input id="pop-param" class="input" placeholder="Текст заголовка...">
-      <button id="btn-pop" class="btn btn-glow" onclick="runPhotoOp()">⚡ Применить к фото</button>
+      <button id="btn-pop" class="btn btn-glow" onclick="runPhotoOp()">Применить к фото</button>
       <div id="pop-res"></div>
     </div>
 
     <div id="sub-creative-wp" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📄 Генератор White Page (ZIP)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Генератор White Page (ZIP)</div>
       <input id="wp-niche" class="input" placeholder="Белая ниша (coffee shop, yoga studio, ремонт)">
       <select id="wp-lang" class="select"><option value="EN">🇺🇸 English</option><option value="RU">🇷🇺 Русский</option><option value="ES">🇪🇸 Español</option><option value="DE">🇩🇪 Deutsch</option></select>
-      <button id="btn-wp" class="btn btn-glow" onclick="runWhitePage()">📄 Собрать White Page ZIP</button>
+      <button id="btn-wp" class="btn btn-glow" onclick="runWhitePage()">Собрать White Page ZIP</button>
       <div id="wp-result"></div>
     </div>
 
     <div id="sub-creative-pre" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🌐 Боевой Конструктор Прелендов 2.0 (ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Боевой Конструктор Прелендов 2.0 (ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">4 конвертящих шаблона с авто-пробросом всех UTM/SubID на кнопку оффера и местом под FB/TikTok Pixel!</div>
       <select id="pre-tpl" class="select">
         <option value="quiz">🎯 Квиз-преленд (3 вопроса → оффер)</option>
@@ -990,12 +1230,12 @@
         <input id="pre-pixel" class="input" placeholder="FB Pixel ID (опц.)">
       </div>
       <input id="pre-url" class="input" value="https://your-offer-link.com" placeholder="Ссылка на оффер / трекер">
-      <button id="btn-pre" class="btn btn-glow" onclick="runPresellPro()">🌐 Собрать боевой преленд ZIP</button>
+      <button id="btn-pre" class="btn btn-glow" onclick="runPresellPro()">Собрать боевой преленд ZIP</button>
       <div id="pre-res"></div>
     </div>
 
     <div id="sub-creative-mock" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📱 Генератор макетов (iPhone iOS 18)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Генератор макетов (iPhone iOS 18)</div>
       <select id="mock-kind" class="select" onchange="updateMockHint()">
         <option value="push">📱 Пуш-уведомление (iPhone Lock Screen)</option>
         <option value="chat">💬 Переписка (Telegram / wa: / imsg:)</option>
@@ -1005,13 +1245,13 @@
         <option value="payment">🧾 Платёж (Stripe / PayPal / Сбер / Т-Банк / Kaspi)</option>
       </select>
       <input id="mock-data" class="input" placeholder="Т-Банк | Пополнение +45 000 ₽ от Иван К.">
-      <button id="btn-mock" class="btn btn-glow" onclick="runMockup()">🎨 Сгенерировать iPhone-макет</button>
+      <button id="btn-mock" class="btn btn-glow" onclick="runMockup()">Сгенерировать iPhone-макет</button>
       <div id="mock-res"></div>
     </div>
 
     <!-- v8.0: ЖИВОЙ ПРЕВЬЮ-СИМУЛЯТОР ОБЪЯВЛЕНИЙ (FB / TIKTOK / IG / TG ADS) -->
     <div id="sub-creative-adprev" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">📱 Живой Превью-Симулятор Объявлений</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Живой Превью-Симулятор Объявлений</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Смотри, как твой креатив и текст обрежутся в реальной ленте Facebook, TikTok, Instagram или Telegram Ads до запуска трафика!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
         <select id="ap-plat" class="select" style="margin:0" onchange="updateAdPreview()">
@@ -1034,7 +1274,7 @@
 
     <!-- v8.0: ВИРАЛЬНАЯ ФЛЕКС-КАРТОЧКА (PNG 1080x1080) -->
     <div id="sub-creative-flex" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🖼️ Виральная PNG-карточка «Поделиться результатом»</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Виральная PNG-карточка «Поделиться результатом»</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Сделай сочный 1080×1080 скрин профита, ROI или победы A/B-теста для арбитражных чатов и сторис!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
         <input id="fx-title" class="input" value="PROFIT REPORT" placeholder="Заголовок">
@@ -1050,13 +1290,13 @@
         <option value="fire">🔥 Огненный Red/Orange</option>
         <option value="gold">🏆 Золотой VIP</option>
       </select>
-      <button id="btn-fx" class="btn btn-glow" onclick="runFlexCard()">🖼️ Сгенерировать PNG-карточку</button>
+      <button id="btn-fx" class="btn btn-glow" onclick="runFlexCard()">Сгенерировать PNG-карточку</button>
       <div id="fx-res"></div>
     </div>
 
     <!-- v9.0: НАТИВНЫЕ UGC-КРЕО (4 ФОРМАТА АНТИ-БАННЕРНОЙ СЛЕПОТЫ) -->
     <div id="sub-creative-nugc" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎭 Нативные UGC-Крео «Анти-баннерная слепота»</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Нативные UGC-Крео «Анти-баннерная слепота»</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">4 самых конвертящих нативных формата 2026 года: Заметка iPhone Notes, Коллаж До/После, Сторис-Опросник и iOS 18 Lockscreen Push!</div>
       <select id="nugc-kind" class="select">
         <option value="notes">📝 Заметка iPhone Notes (чек-лист)</option>
@@ -1072,38 +1312,38 @@
         <div><label style="font-size:10.5px;color:var(--muted)">Фото #1 (опц. / «ДО»)</label><input type="file" id="nugc-f1" accept="image/*" class="input" style="margin:2px 0 0"></div>
         <div><label style="font-size:10.5px;color:var(--muted)">Фото #2 (опц. / «ПОСЛЕ»)</label><input type="file" id="nugc-f2" accept="image/*" class="input" style="margin:2px 0 0"></div>
       </div>
-      <button id="btn-nugc" class="btn btn-glow" onclick="runNativeUgc()">🎭 Сгенерировать нативный UGC-креатив</button>
+      <button id="btn-nugc" class="btn btn-glow" onclick="runNativeUgc()">Сгенерировать нативный UGC-креатив</button>
       <div id="nugc-res"></div>
     </div>
 
     <!-- v9.0: WHITE PAGE 2.0 (4 СТРАНИЦЫ + COOKIE BANNER) -->
     <div id="sub-creative-wp2" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🌐 White Page 2.0 (Полноценный 4-страничный ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">White Page 2.0 (Полноценный 4-страничный ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Чистый многостраничник (index, blog, privacy, contact) с 3 реальными статьями от GPT-OSS-120B и Cookie Banner под модерацию FB/Google!</div>
       <input id="wp2-niche" class="input" placeholder="Ниша (например: Organic Coffee & Home Care)">
       <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:6px;margin-bottom:9px;">
         <input id="wp2-geo" class="input" style="margin:0" value="DE" placeholder="ГЕО (US/DE/ES/PL)">
         <input id="wp2-brand" class="input" style="margin:0" placeholder="Бренд (опц., например BrewHaus)">
       </div>
-      <button id="btn-wp2" class="btn btn-glow" onclick="runWhitepageV2()">🌐 Собрать White Page 2.0 (ZIP)</button>
+      <button id="btn-wp2" class="btn btn-glow" onclick="runWhitepageV2()">Собрать White Page 2.0 (ZIP)</button>
       <div id="wp2-res"></div>
     </div>
 
     <!-- v9.0: FAN PAGE ПАК ПОД ЗАПУСК FB -->
     <div id="sub-creative-fp" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ Генератор Facebook Fan Page Пака (ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Генератор Facebook Fan Page Пака (ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">В 1 клик создаёт всё для новой ФП: название, Bio, 5 прогревочных постов + Аватар 512×512 и Обложку 1200×628 через FLUX!</div>
       <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:9px;">
         <input id="fp-niche" class="input" style="margin:0" placeholder="Ниша / оффер (например: Здоровье и фитнес)">
         <input id="fp-geo" class="input" style="margin:0" value="RU" placeholder="ГЕО / Язык">
       </div>
-      <button id="btn-fp" class="btn btn-glow" onclick="runFanPagePack()">⚡ Сгенерировать Fan Page Пак (ZIP)</button>
+      <button id="btn-fp" class="btn btn-glow" onclick="runFanPagePack()">Сгенерировать Fan Page Пак (ZIP)</button>
       <div id="fp-res"></div>
     </div>
 
     <!-- v10.0: ONE-CLICK ПОЛНЫЙ ПРОДАЮЩИЙ ЛЕНДИНГ HTML -->
     <div id="sub-creative-fullland" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ One-Click Продающий Лендинг (HTML + Таймер + UTM)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">One-Click Продающий Лендинг (HTML + Таймер + UTM)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">За 3 секунды собирает готовый мобильный лендинг: таймер скидки, 4 выгоды, 3 отзыва, форма заказа и авто-проброс UTM!</div>
       <input id="fl2-prod" class="input" placeholder="Продукт / оффер (например: Умный массажёр шеи Pro)">
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:9px;">
@@ -1112,22 +1352,35 @@
         <input id="fl2-geo" class="input" style="margin:0" value="RU" placeholder="ГЕО">
       </div>
       <input id="fl2-url" class="input" value="https://your-offer-link.com" placeholder="Ссылка партнёрки / оффера">
-      <button id="btn-fl2" class="btn btn-glow" onclick="runFullLanding()">⚡ Собрать готовый HTML-Лендинг</button>
+      <button id="btn-fl2" class="btn btn-glow" onclick="runFullLanding()">Собрать готовый HTML-Лендинг</button>
       <div id="fl2-res"></div>
     </div>
 
     <!-- v10.0: 5 ПРОЗРАЧНЫХ PNG ХУК-ПЛАШЕК ДЛЯ CAPCUT -->
     <div id="sub-creative-capcut" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎬 CapCut Хук-Плашки ×5 (Прозрачные PNG в ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">CapCut Хук-Плашки ×5 (Прозрачные PNG в ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Рисует 5 сочных прозрачных PNG-титра (TikTok Red, Neon Cyan, Warning Yellow, Luxury Gold, Acid Green) — просто кинь поверх видео в CapCut!</div>
       <input id="cc-txt" class="input" value="🔥 СТОП! НЕ ЛИСТАЙ — СМОТРИ ЭТО" placeholder="Текст хук-плашки">
-      <button id="btn-cc" class="btn btn-glow" onclick="runCapcutOverlays()">🎬 Сгенерировать 5 прозрачных PNG (ZIP)</button>
+      <button id="btn-cc" class="btn btn-glow" onclick="runCapcutOverlays()">Сгенерировать 5 прозрачных PNG (ZIP)</button>
       <div id="cc-res"></div>
     </div>
   </section>
 
   <!-- ==================== 4. ВИДЕО-СТУДИЯ ==================== -->
   <section id="page-video" class="page">
+    <div class="studio-switcher">
+      <button class="ss-btn " onclick="switchTab('creative')">Крео</button>
+      <button class="ss-btn active" onclick="switchTab('video')">Видео</button>
+      <button class="ss-btn " onclick="switchTab('ai')">ИИ</button>
+      <button class="ss-btn " onclick="switchTab('tools')">Тулзы</button>
+    </div>
+    <div class="tool-picker-bar" onclick="openToolLauncher('video')">
+      <div class="tpb-l">
+        <div class="tpb-k">Видео • инструмент</div>
+        <div id="cur-tool-video" class="tpb-v">Выбрать инструмент</div>
+      </div>
+      <div class="tpb-r">Все (13) ▾</div>
+    </div>
     <div class="subtabs">
       <div class="subtab active" data-sub="video-iphonelive" onclick="openSub('video','iphonelive')">iPhone Live MP4</div>
       <div class="subtab" data-sub="video-faceless" onclick="openSub('video','faceless')">AI Reels</div>
@@ -1147,7 +1400,7 @@
     <!-- EXCLUSIVE: ЖИВАЯ ЗАПИСЬ ЭКРАНА IPHONE 16 PRO / iOS 18 (MP4 9:16 СО ЗВУКОМ) -->
     <div id="sub-video-iphonelive" class="glass">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <div style="font-size:15px;font-weight:900;">📱 iPhone Live Видео (iOS 18 MP4)</div>
+        <div style="font-size:15px;font-weight:900;">iPhone Live Видео (iOS 18 MP4)</div>
         <span class="badge badge-pro" style="font-size:10px;">9:16 • ЗВУК iOS</span>
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
@@ -1159,46 +1412,46 @@
         <option value="balance_surge">📈 Живой рост баланса + анимация Dynamic Island</option>
       </select>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-        <button type="button" class="chip" onclick="applyIphonePreset('push_rain')">💸 Пуши: Банки + Крипта</button>
-        <button type="button" class="chip" onclick="applyIphonePreset('live_chat')">💬 Чат: Выплата USDT</button>
-        <button type="button" class="chip" onclick="applyIphonePreset('balance_sber')">📈 Сбер +45 000 ₽</button>
-        <button type="button" class="chip" onclick="applyIphonePreset('balance_crypto')">💎 Crypto +$2,500</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('push_rain')">Пуши: Банки + Крипта</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('live_chat')">Чат: Выплата USDT</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('balance_sber')">Сбер +45 000 ₽</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('balance_crypto')">Crypto +$2,500</button>
       </div>
       <textarea id="iv-data" class="textarea" rows="4" placeholder="Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽&#10;СберБанк | Зачисление +28 500 ₽ • СБП&#10;Binance | Deposit Confirmed: +1 250.00 USDT&#10;Telegram | Артём: Выплата пришла, льём дальше!">Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽
 СберБанк | Зачисление +28 500 ₽ • СБП
 Binance | Deposit Confirmed: +1 250.00 USDT
 Telegram | Артём: Выплата пришла, льём дальше!</textarea>
-      <button id="btn-iv" class="btn btn-glow" onclick="runIphoneLiveVideo()">🎬 Смонтировать iPhone Live MP4</button>
+      <button id="btn-iv" class="btn btn-glow" onclick="runIphoneLiveVideo()">Смонтировать iPhone Live MP4</button>
       <div id="iv-res"></div>
     </div>
 
     <!-- v8.0: ХУК-СПЛИТТЕР ВИДЕО 3×1 (ZIP) -->
     <div id="sub-video-hsplit" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ Хук-Сплиттер Видео 3×1 (ZIP)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Хук-Сплиттер Видео 3×1 (ZIP)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи 1 видео и укажи 3 хука — соберём 3 отдельных MP4 с разными яркими 0–3с плашками и 100% уникальными MD5 для сплит-теста!</div>
       <input type="file" id="hs-file" accept="video/*" class="input">
       <input id="hs-h1" class="input" value="🔥 СТОП! НЕ ЛИСТАЙ — СМОТРИ ЭТО" placeholder="Хук #1 (красный)">
       <input id="hs-h2" class="input" value="⚡ 97% ЛЮДЕЙ ДОПУСКАЮТ ЭТУ ОШИБКУ" placeholder="Хук #2 (жёлтый)">
       <input id="hs-h3" class="input" value="💰 КАК СЭКОНОМИТЬ В 2 РАЗА СЕГОДНЯ" placeholder="Хук #3 (неон)">
-      <button id="btn-hs" class="btn btn-glow" onclick="runHookSplitter()">⚡ Собрать 3 сплит-видео (ZIP)</button>
+      <button id="btn-hs" class="btn btn-glow" onclick="runHookSplitter()">Собрать 3 сплит-видео (ZIP)</button>
       <div id="hs-res"></div>
     </div>
 
     <!-- v7.0: ВИДЕО CTA-БАР И БРЕНДИРОВАНИЕ -->
     <div id="sub-video-ctabar" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎬 Видео-Брендирование (Верхний хук + CTA-Бар)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Видео-Брендирование (Верхний хук + CTA-Бар)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Вшивает яркую верхнюю и нижнюю продающие плашки прямо в видео-креатив + свежий MD5!</div>
       <input type="file" id="vbar-file" accept="video/*" class="input">
       <input id="vbar-top" class="input" value="🔥 СМОТРИ ДО КОНЦА" placeholder="Верхний заголовок">
       <input id="vbar-bot" class="input" value="👇 СКИДКА -50% ПО ССЫЛКЕ" placeholder="Нижняя плашка CTA">
       <input id="vbar-tag" class="input" placeholder="Тег бренда в углу (опц., например @MyBrand)">
-      <button id="btn-vbar" class="btn btn-glow" onclick="runVideoCtaBar()">🎬 Вшить CTA-плашки в видео</button>
+      <button id="btn-vbar" class="btn btn-glow" onclick="runVideoCtaBar()">Вшить CTA-плашки в видео</button>
       <div id="vbar-res"></div>
     </div>
 
     <!-- ПЕРЕХВАТЧИК REELS / TIKTOK ПО URL -->
     <div id="sub-video-intercept" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🔄 Перехватчик Reels / TikTok по ссылке</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Перехватчик Reels / TikTok по ссылке</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Вставь ссылку на залётный ролик конкурента — Whisper снимет текст, ИИ разберёт хук, перепишет под твой оффер и может сразу смонтировать новый AI Reels!</div>
       <input id="int-url" class="input" placeholder="https://www.tiktok.com/... или Reels / Shorts URL">
       <input id="int-offer" class="input" placeholder="Твой оффер / тема (опц., чтобы адаптировать сценарий)">
@@ -1206,35 +1459,35 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <select id="int-lang" class="select" style="margin:0"><option value="ru">🇷🇺 RU</option><option value="en">🇺🇸 EN</option></select>
         <select id="int-build" class="select" style="margin:0"><option value="false">📝 Только разбор + сценарий</option><option value="true">🎬 + Смонтировать AI Reels MP4</option></select>
       </div>
-      <button id="btn-int" class="btn btn-glow" onclick="runReelsIntercept()">🔄 Перехватить и переписать</button>
+      <button id="btn-int" class="btn btn-glow" onclick="runReelsIntercept()">Перехватить и переписать</button>
       <div id="int-res"></div>
     </div>
 
     <!-- АВТО-JUMPCUT (ВЫРЕЗКА ТИШИНЫ) -->
     <div id="sub-video-jumpcut" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">✂️ Авто-JumpCut (Вырезка пауз и тишины)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Авто-JumpCut (Вырезка пауз и тишины)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Загрузи UGC-видео — алгоритм вырежет все мёртвые паузы, делая динамичный TikTok-монтаж для удержания 3-й секунды!</div>
       <input type="file" id="jc-file" accept="video/*" class="input">
-      <button id="btn-jc" class="btn btn-glow" onclick="runJumpCut()">✂️ Вырезать тишину (Jump-Cut)</button>
+      <button id="btn-jc" class="btn btn-glow" onclick="runJumpCut()">Вырезать тишину (Jump-Cut)</button>
       <div id="jc-res"></div>
     </div>
 
     <!-- AD-SPEC ПОЛИРОВЩИК ВИДЕО -->
     <div id="sub-video-adspec" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🎚️ Ad-Spec Полировщик под Рекламные Кабинеты</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Ad-Spec Полировщик под Рекламные Кабинеты</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Выровняет громкость речи, мягко ускорит под лимит Stories (15с), сожмёт &lt;15 МБ и очистит метаданные!</div>
       <input type="file" id="ads-file" accept="video/*" class="input">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px;">
         <input id="ads-sec" type="number" class="input" style="margin:0" value="15" placeholder="Лимит (сек)">
         <select id="ads-norm" class="select" style="margin:0"><option value="true" selected>🔊 Нормализовать звук</option><option value="false">Без правки звука</option></select>
       </div>
-      <button id="btn-ads" class="btn btn-glow" onclick="runAdSpec()">🎚️ Отполировать под FB / TikTok</button>
+      <button id="btn-ads" class="btn btn-glow" onclick="runAdSpec()">Отполировать под FB / TikTok</button>
       <div id="ads-res"></div>
     </div>
 
     <!-- AI FACELESS REELS ИЗ 1 ФРАЗЫ -->
     <div id="sub-video-faceless" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🚀 AI Faceless Reels 9:16 из 1 фразы</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">AI Faceless Reels 9:16 из 1 фразы</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Автомонтаж как в сервисах за $49/мес: ИИ сам пишет 3 сцены, рисует 3 вертикальных арта, делает Ken Burns зум, озвучивает и накладывает субтитры!</div>
       <input id="fl-topic" class="input" placeholder="Тема ролика (например: 3 привычки миллионеров)">
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:9px;">
@@ -1242,70 +1495,83 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <select id="fl-style" class="select" style="margin:0"><option value="tiktok">⚡ TikTok</option><option value="neon">✨ Неон</option><option value="cinema">🎬 Кино</option></select>
         <select id="fl-gender" class="select" style="margin:0"><option value="male">👨 Муж.</option><option value="female">👩 Жен.</option></select>
       </div>
-      <button id="btn-fl" class="btn btn-glow" onclick="runFacelessReels()">🚀 Смонтировать готовый Reels MP4</button>
+      <button id="btn-fl" class="btn btn-glow" onclick="runFacelessReels()">Смонтировать готовый Reels MP4</button>
       <div id="fl-res"></div>
     </div>
 
     <div id="sub-video-reels916" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📱 9:16 Reels / Shorts с Blur-фоном</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">9:16 Reels / Shorts с Blur-фоном</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:9px;">Переводит горизонтальное/квадратное видео (до 25 МБ) в вертикальный формат как в CapCut.</div>
       <input type="file" id="v916-file" accept="video/*" class="input">
-      <button id="btn-v916" class="btn btn-glow" onclick="runVideoReels()">📱 Конвертировать в 9:16</button>
+      <button id="btn-v916" class="btn btn-glow" onclick="runVideoReels()">Конвертировать в 9:16</button>
       <div id="v916-res"></div>
     </div>
 
     <div id="sub-video-sub" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🔤 Авто-Субтитры PRO (Whisper v3)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Авто-Субтитры PRO (Whisper v3)</div>
       <input type="file" id="vsub-file" accept="video/*" class="input">
       <select id="vsub-style" class="select">
         <option value="tiktok">⚡ TikTok Bold (жёлтый КАПС)</option>
         <option value="cinema">🎬 Кино (тёмная плашка)</option>
         <option value="neon">✨ Неон (голубое свечение)</option>
       </select>
-      <button id="btn-vsub" class="btn btn-glow" onclick="runVideoSub()">🔤 Наложить субтитры</button>
+      <button id="btn-vsub" class="btn btn-glow" onclick="runVideoSub()">Наложить субтитры</button>
       <div id="vsub-res"></div>
     </div>
 
     <div id="sub-video-dub" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🗣️ ИИ-Дубляж видео (6 языков)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">ИИ-Дубляж видео (6 языков)</div>
       <input type="file" id="vdub-file" accept="video/*" class="input">
       <select id="vdub-lang" class="select">
         <option value="English">🇺🇸 English</option><option value="Russian">🇷🇺 Русский</option>
         <option value="Spanish">🇪🇸 Español</option><option value="German">🇩🇪 Deutsch</option>
         <option value="French">🇫🇷 Français</option><option value="Turkish">🇹🇷 Türkçe</option>
       </select>
-      <button id="btn-vdub" class="btn btn-glow" onclick="runVideoDub()">🗣️ Сделать ИИ-дубляж</button>
+      <button id="btn-vdub" class="btn btn-glow" onclick="runVideoDub()">Сделать ИИ-дубляж</button>
       <div id="vdub-res"></div>
     </div>
 
     <div id="sub-video-dl" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📥 Скачать видео по ссылке</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Скачать видео по ссылке</div>
       <input id="vdl-url" class="input" placeholder="Ссылка YouTube / TikTok / Reels...">
-      <button id="btn-vdl" class="btn btn-emerald" onclick="runVideoDownload()">📥 Скачать MP4 (до 720p)</button>
+      <button id="btn-vdl" class="btn btn-emerald" onclick="runVideoDownload()">Скачать MP4 (до 720p)</button>
       <div id="vdl-res"></div>
     </div>
 
     <div id="sub-video-trim" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">✂️ Обрезка видео</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Обрезка видео</div>
       <input type="file" id="vtr-file" accept="video/*" class="input">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <input id="vtr-s" type="number" class="input" value="0" placeholder="Начало (сек)">
         <input id="vtr-e" type="number" class="input" value="5" placeholder="Конец (сек)">
       </div>
-      <button id="btn-vtr" class="btn btn-glow" onclick="runVideoTrim()">✂️ Обрезать</button>
+      <button id="btn-vtr" class="btn btn-glow" onclick="runVideoTrim()">Обрезать</button>
       <div id="vtr-res"></div>
     </div>
 
     <div id="sub-video-conv" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🎞️ Конвертер видео → MP3 + GIF</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Конвертер видео → MP3 + GIF</div>
       <input type="file" id="vcv-file" accept="video/*" class="input">
-      <button id="btn-vcv" class="btn btn-glow" onclick="runVideoConvert()">🎞️ Конвертировать</button>
+      <button id="btn-vcv" class="btn btn-glow" onclick="runVideoConvert()">Конвертировать</button>
       <div id="vcv-res"></div>
     </div>
   </section>
 
   <!-- ==================== 5. ИНСТРУМЕНТЫ ==================== -->
   <section id="page-tools" class="page">
+    <div class="studio-switcher">
+      <button class="ss-btn " onclick="switchTab('creative')">Крео</button>
+      <button class="ss-btn " onclick="switchTab('video')">Видео</button>
+      <button class="ss-btn " onclick="switchTab('ai')">ИИ</button>
+      <button class="ss-btn active" onclick="switchTab('tools')">Тулзы</button>
+    </div>
+    <div class="tool-picker-bar" onclick="openToolLauncher('tools')">
+      <div class="tpb-l">
+        <div class="tpb-k">Тулзы • инструмент</div>
+        <div id="cur-tool-tools" class="tpb-v">Выбрать инструмент</div>
+      </div>
+      <div class="tpb-r">Все (20) ▾</div>
+    </div>
     <div class="subtabs">
       <div class="subtab active" data-sub="tools-keitaro" onclick="openSub('tools','keitaro');loadKeitaroConfig()">Keitaro</div>
       <div class="subtab" data-sub="tools-cpachats" onclick="openSub('tools','cpachats')">CPA-Чаты</div>
@@ -1332,7 +1598,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- ПАРСЕР ЖИВЫХ ФЛУД-ЧАТОВ И КАНАЛОВ ПО CPA И MEDIABUYING (ОТДЕЛЬНЫЙ ПЛАТНЫЙ VIP-МОДУЛЬ) -->
     <div id="sub-tools-cpachats" class="glass" style="display:none">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-        <div style="font-size:15px;font-weight:900;">💬📢 Парсер CPA Чатов и Каналов</div>
+        <div style="font-size:15px;font-weight:900;">Парсер CPA Чатов и Каналов</div>
         <span id="cpac-access-pill" class="badge badge-pro" style="font-size:10px;padding:3px 9px;">🔒 VIP ADDON</span>
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
@@ -1341,7 +1607,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
       <!-- Paywall для пользователей без купленного аддона -->
       <div id="cpac-paywall" style="display:none;background:linear-gradient(145deg,rgba(245,158,11,0.14),rgba(15,23,42,0.92));border:1px solid rgba(251,191,36,0.45);border-radius:16px;padding:14px;margin-bottom:6px;">
-        <div style="font-size:14px;font-weight:900;color:#9A6700;margin-bottom:6px;">🔒 Отдельная платная VIP-функция</div>
+        <div style="font-size:14px;font-weight:900;color:#9A6700;margin-bottom:6px;">Отдельная платная VIP-функция</div>
         <div style="font-size:12px;color:#E2E8F0;line-height:1.45;margin-bottom:11px;">
           Этот парсер не входит в обычную PRO-подписку и покупается отдельным модулем (+ сразу выдаёт ключ и Windows Setup.exe):<br>
           • 💬📢 <b>Живые флуд-чаты и CPA-каналы</b> (0 людей, 0 ботов)<br>
@@ -1351,7 +1617,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         </div>
         <div style="display:grid;gap:7px;">
           <button class="btn btn-gold" onclick="buyStars('stars_cpa_parser_30')">⭐ Открыть на 30 дней — 350 Stars</button>
-          <button class="btn btn-glow" onclick="buyStars('stars_cpa_parser_life')">👑 Открыть НАВСЕГДА — 990 Stars 🔥</button>
+          <button class="btn btn-glow" onclick="buyStars('stars_cpa_parser_life')">Открыть НАВСЕГДА — 990 Stars 🔥</button>
         </div>
         <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:7px;">Также доступна оплата USDT (CryptoBot) через команду /parse_chats в боте</div>
       </div>
@@ -1381,10 +1647,10 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
           <input id="cpac-flood" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);">
           <span>🛡 Скрыть биржи, барахолки и вакансии</span>
         </label>
-        <button id="btn-cpac" class="btn btn-glow" onclick="runCpaChatsParser()">🚀 Спарсить CPA чаты и каналы (10–25с)</button>
+        <button id="btn-cpac" class="btn btn-glow" onclick="runCpaChatsParser()">Спарсить CPA чаты и каналы (10–25с)</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
-          <button class="btn btn-dark btn-sm" onclick="loadMyParserLicense()">🔑 Мой ключ EXE</button>
-          <button class="btn btn-emerald btn-sm" onclick="downloadParserSetup()">💿 Windows Setup</button>
+          <button class="btn btn-dark btn-sm" onclick="loadMyParserLicense()">Мой ключ EXE</button>
+          <button class="btn btn-emerald btn-sm" onclick="downloadParserSetup()">Windows Setup</button>
         </div>
         <div id="cpac-lic-box" style="margin-top:8px;"></div>
         <div id="cpac-res" style="margin-top:10px;"></div>
@@ -1394,7 +1660,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- KEITARO PRO ИНТЕГРАЦИЯ (ADMIN API v1 + S2S POSTBACK) -->
     <!-- v10.0: МУЛЬТИ-ВАЛЮТНЫЙ КОНВЕРТЕР ВЫПЛАТ АРБИТРАЖНИКА -->
     <div id="sub-tools-currency" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">💳 Конвертер Выплат Арбитражника (Live Курсы)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Конвертер Выплат Арбитражника (Live Курсы)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Считает чистую выплату после комиссии платёжки/агентки сразу в 10 валютах ГЕО!</div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr;gap:6px;margin-bottom:9px;">
         <input id="fx-amt" type="number" class="input" style="margin:0" value="1000" oninput="runCurrency()" placeholder="Сумма">
@@ -1410,19 +1676,19 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
     <!-- v9.0: МОНИТОР ДОМЕНОВ И ЛЕНДИНГОВ 24/7 (БЕЗ KEITARO) -->
     <div id="sub-tools-dommon" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🔔 Монитор Доменов и Лендингов 24/7</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Монитор Доменов и Лендингов 24/7</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Добавь до 10 своих доменов/лендов — бот каждые 30 мин проверяет HTTP и SSL-срок (алерт за 7 дней до истечения!) и мгновенно бьёт тревогу в Telegram!</div>
       <div style="display:flex;gap:6px;margin-bottom:8px;">
         <input id="dm-url" class="input" style="margin:0" placeholder="https://my-landing.site">
         <button class="btn btn-emerald btn-sm" onclick="addDomMonitor()">➕</button>
       </div>
-      <button id="btn-dm-chk" class="btn btn-glow btn-sm" style="width:100%;margin-bottom:8px;" onclick="checkDomMonitorsNow()">🔍 Проверить все домены сейчас</button>
+      <button id="btn-dm-chk" class="btn btn-glow btn-sm" style="width:100%;margin-bottom:8px;" onclick="checkDomMonitorsNow()">Проверить все домены сейчас</button>
       <div id="dm-list" style="font-size:12px;color:var(--muted);">Загрузка списка доменов...</div>
     </div>
 
     <!-- v9.0: ТЕПЛОВАЯ МАТРИЦА БЕЗУБЫТОЧНОСТИ (АПРУВ x CPC) -->
     <div id="sub-tools-breakeven" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">📊 Тепловая Матрица Безубыточности (Апрув × CPC)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Тепловая Матрица Безубыточности (Апрув × CPC)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Наглядно показывает ROI% в каждой точке: зелёное — льём в плюс, красное — зона слива!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
         <div><label style="font-size:10.5px;color:var(--muted)">Выплата ($)</label><input id="be-pay" type="number" class="input" style="margin:2px 0 0" value="35"></div>
@@ -1430,13 +1696,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <div><label style="font-size:10.5px;color:var(--muted)">Базовый CPC ($)</label><input id="be-cpc" type="number" step="0.01" class="input" style="margin:2px 0 0" value="0.25"></div>
         <div><label style="font-size:10.5px;color:var(--muted)">Базовый Апрув (%)</label><input id="be-app" type="number" class="input" style="margin:2px 0 0" value="50"></div>
       </div>
-      <button class="btn btn-glow btn-sm" style="width:100%" onclick="runBreakEven()">📊 Построить тепловую матрицу</button>
+      <button class="btn btn-glow btn-sm" style="width:100%" onclick="runBreakEven()">Построить тепловую матрицу</button>
       <div id="be-res"></div>
     </div>
 
     <!-- v9.0 БОНУС #2: ДЕТЕКТОР УСТАЛОСТИ КРЕАТИВА (AD FATIGUE) -->
     <div id="sub-tools-fatigue" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🔥 Детектор Усталости Креатива (Ad Fatigue)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Детектор Усталости Креатива (Ad Fatigue)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Точно считает индекс выгорания связки (0–100%), прогноз дней жизни и даёт чёткий план рефреша!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
         <div><label style="font-size:10.5px;color:var(--muted)">Частота (Frequency)</label><input id="ft-fr" type="number" step="0.1" class="input" style="margin:2px 0 0" value="2.5"></div>
@@ -1446,13 +1712,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <div><label style="font-size:10.5px;color:var(--muted)">CPM на старте ($)</label><input id="ft-ms" type="number" step="0.5" class="input" style="margin:2px 0 0" value="9.0"></div>
         <div><label style="font-size:10.5px;color:var(--muted)">CPM сейчас ($)</label><input id="ft-mn" type="number" step="0.5" class="input" style="margin:2px 0 0" value="15.0"></div>
       </div>
-      <button class="btn btn-glow btn-sm" style="width:100%" onclick="runAdFatigue()">🔥 Проверить выгорание связки</button>
+      <button class="btn btn-glow btn-sm" style="width:100%" onclick="runAdFatigue()">Проверить выгорание связки</button>
       <div id="ft-res"></div>
     </div>
 
     <div id="sub-tools-keitaro" class="glass">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:15px;font-weight:900;">🟣 Keitaro PRO (Admin API v1 + S2S)</span>
+        <span style="font-size:15px;font-weight:900;">Keitaro PRO (Admin API v1 + S2S)</span>
         <span id="kt-badge" class="badge badge-free" style="font-size:10px;">НЕ ПОДКЛЮЧЕН</span>
       </div>
       <div style="font-size:11.5px;color:var(--muted);margin-bottom:9px;">Подключи свой Keitaro — смотри живую стату, стопай/включай кампании в 1 клик и получай мгновенные пуши о лидах в Telegram!</div>
@@ -1463,16 +1729,16 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <input id="kt-notify" type="checkbox" checked> 🔔 Присылать S2S-постбэки (лиды/апрувы) в Telegram
       </label>
       <div style="display:flex;gap:6px;margin-bottom:10px;">
-        <button id="btn-kt-save" class="btn btn-glow btn-sm" style="flex:1" onclick="saveKeitaroConfig()">🔌 Подключить и проверить</button>
+        <button id="btn-kt-save" class="btn btn-glow btn-sm" style="flex:1" onclick="saveKeitaroConfig()">Подключить и проверить</button>
         <button class="btn btn-dark btn-sm" onclick="loadKeitaroConfig()">🔄</button>
       </div>
 
       <div style="background:rgba(99,102,241,0.1);border:1px solid rgba(129,140,248,0.28);border-radius:12px;padding:10px;margin-bottom:12px;">
-        <div style="font-size:11.5px;font-weight:800;color:#A5B4FC;margin-bottom:4px;">🔔 Твой личный S2S Postback URL (вставь в Keitaro):</div>
+        <div style="font-size:11.5px;font-weight:800;color:#A5B4FC;margin-bottom:4px;">Твой личный S2S Postback URL (вставь в Keitaro):</div>
         <input id="kt-pb-url" class="input" style="font-size:11px;margin-bottom:6px;" readonly>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-emerald btn-sm" style="flex:1" onclick="copyKeitaroPb()">📋 Копировать Postback</button>
-          <button class="btn btn-dark btn-sm" onclick="testKeitaroPb()">🧪 Тест-лид</button>
+          <button class="btn btn-emerald btn-sm" style="flex:1" onclick="copyKeitaroPb()">Копировать Postback</button>
+          <button class="btn btn-dark btn-sm" onclick="testKeitaroPb()">Тест-лид</button>
         </div>
       </div>
 
@@ -1481,15 +1747,15 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <select id="kt-grp" class="select" style="margin:0"><option value="campaign">🎯 По кампаниям</option><option value="country">🌎 По ГЕО</option><option value="offer">📦 По офферам</option><option value="sub_id_1">🏷️ По sub_id_1</option></select>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button id="btn-kt-rep" class="btn btn-glow btn-sm" style="flex:1" onclick="loadKeitaroReport()">📊 Статистика</button>
-        <button id="btn-kt-camps" class="btn btn-dark btn-sm" style="flex:1" onclick="loadKeitaroCampaigns()">🎯 Кампании</button>
-        <button id="btn-kt-assets" class="btn btn-dark btn-sm" style="flex:1" onclick="loadKeitaroAssets()">🌐 Домены</button>
+        <button id="btn-kt-rep" class="btn btn-glow btn-sm" style="flex:1" onclick="loadKeitaroReport()">Статистика</button>
+        <button id="btn-kt-camps" class="btn btn-dark btn-sm" style="flex:1" onclick="loadKeitaroCampaigns()">Кампании</button>
+        <button id="btn-kt-assets" class="btn btn-dark btn-sm" style="flex:1" onclick="loadKeitaroAssets()">Домены</button>
       </div>
       <div id="kt-out"></div>
 
       <div style="margin-top:12px;border-top:1px solid #E2DFD6;padding-top:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-size:13px;font-weight:900;color:#FCA5A5;">🚨 Keitaro Auto-Guard 24/7</span>
+          <span style="font-size:13px;font-weight:900;color:#FCA5A5;">Keitaro Auto-Guard 24/7</span>
           <span id="kg-badge" style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.18);color:#525049;font-weight:800;">ВЫКЛ</span>
         </div>
         <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Каждые 15 мин проверяет слив без лидов, просадку ROI, SSL доменов и шлёт алерт в ТГ с кнопкой 1-клик Стоп + вечерний P&amp;L дайджест в 22:00!</div>
@@ -1505,21 +1771,21 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
           <label style="display:flex;align-items:center;gap:5px;cursor:pointer;"><input id="kg-dig" type="checkbox" checked> 🌙 P&amp;L дайджест 22:00</label>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button id="btn-kg-save" class="btn btn-emerald btn-sm" style="flex:1" onclick="saveKeitaroGuard()">💾 Сохранить стража</button>
-          <button id="btn-kg-now" class="btn btn-dark btn-sm" style="flex:1" onclick="checkKeitaroGuardNow()">🔍 Проверить сейчас</button>
+          <button id="btn-kg-save" class="btn btn-emerald btn-sm" style="flex:1" onclick="saveKeitaroGuard()">Сохранить стража</button>
+          <button id="btn-kg-now" class="btn btn-dark btn-sm" style="flex:1" onclick="checkKeitaroGuardNow()">Проверить сейчас</button>
         </div>
         <div id="kg-out" style="font-size:11.5px;color:var(--muted);"></div>
       </div>
 
       <div style="margin-top:12px;border-top:1px solid #E2DFD6;padding-top:10px;">
-        <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">🔔 Последние S2S-постбэки (Лиды / Апрувы)</div>
+        <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Последние S2S-постбэки (Лиды / Апрувы)</div>
         <div id="kt-pb-feed" style="font-size:11.5px;color:var(--muted);">Пока нет постбэков — вставь URL выше в Keitaro или нажми «🧪 Тест-лид».</div>
       </div>
     </div>
 
     <!-- v7.0: КАЛЬКУЛЯТОР A/B СТАТ-ЗНАЧИМОСТИ -->
     <div id="sub-tools-abstat" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">📊 Калькулятор A/B Стат-Значимости (Z-Test)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Калькулятор A/B Стат-Значимости (Z-Test)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Точно покажет, подтверждена ли победа креатива B или это случайность и рано стопать тест!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div><label style="font-size:11px;color:#818CF8">🅰️ Клики A</label><input id="ab-ca" type="number" class="input" value="400"></div>
@@ -1527,13 +1793,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <div><label style="font-size:11px;color:#15803D">🅱️ Клики B</label><input id="ab-cb" type="number" class="input" value="420"></div>
         <div><label style="font-size:11px;color:#15803D">🅱️ Лиды B</label><input id="ab-lb" type="number" class="input" value="23"></div>
       </div>
-      <button class="btn btn-glow" onclick="runAbStat()">📊 Рассчитать Z-Test</button>
+      <button class="btn btn-glow" onclick="runAbStat()">Рассчитать Z-Test</button>
       <div id="abstat-res"></div>
     </div>
 
     <!-- v7.0: ПЛАН МАСШТАБИРОВАНИЯ НА 14 ДНЕЙ -->
     <div id="sub-tools-scale" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">📅 План Масштабирования Бюджета (14 дней)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">План Масштабирования Бюджета (14 дней)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Безопасный рост бюджета раз в 48ч (без сброса обучения FB/TT) + стоп-лосс и прогноз профита!</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div><label style="font-size:11px;color:var(--muted)">Старт ($/день)</label><input id="sc-start" type="number" class="input" value="50"></div>
@@ -1541,13 +1807,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <div><label style="font-size:11px;color:var(--muted)">Шаг скейла (%)</label><input id="sc-step" type="number" class="input" value="25"></div>
         <div><label style="font-size:11px;color:var(--muted)">Ожидаемый ROI (%)</label><input id="sc-roi" type="number" class="input" value="35"></div>
       </div>
-      <button class="btn btn-glow" onclick="runScalePlan()">📅 Построить план скейла</button>
+      <button class="btn btn-glow" onclick="runScalePlan()">Построить план скейла</button>
       <div id="scale-res"></div>
     </div>
 
     <!-- v7.0: ИНТЕРАКТИВНЫЙ PRE-LAUNCH ЧЕК-ЛИСТ -->
     <div id="sub-tools-checklist" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:6px;">🧪 Pre-Launch Чек-лист перед заливом</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:6px;">Pre-Launch Чек-лист перед заливом</div>
       <select id="chk-src" class="select" onchange="loadChecklist()">
         <option value="facebook">📘 Facebook / Instagram Ads</option>
         <option value="tiktok">🎵 TikTok Ads</option>
@@ -1561,12 +1827,12 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- ПРОФИТ-ТРЕКЕР СВЯЗОК -->
     <div id="sub-tools-tracker" class="glass" style="display:none">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:15px;font-weight:900;">📈 Профит-Трекер Связок</span>
+        <span style="font-size:15px;font-weight:900;">Профит-Трекер Связок</span>
         <button class="btn btn-dark btn-sm" onclick="loadTracker()">🔄</button>
       </div>
       <div id="trk-summary" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;"></div>
       <canvas id="trk-chart" height="120" style="width:100%;border-radius:12px;background:rgba(255,255,255,0.03);margin-bottom:10px;display:none;"></canvas>
-      <div style="font-size:12px;font-weight:800;margin-bottom:6px;color:#818CF8;">➕ Добавить тест / связку</div>
+      <div style="font-size:12px;font-weight:800;margin-bottom:6px;color:#818CF8;">Добавить тест / связку</div>
       <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px;">
         <input id="trk-offer" class="input" placeholder="Оффер">
         <input id="trk-geo" class="input" value="PL" placeholder="ГЕО">
@@ -1581,13 +1847,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <input id="trk-comm" type="number" class="input" value="5" placeholder="Ком. карт %">
         <input id="trk-tax" type="number" class="input" value="0" placeholder="НДС/Tax %">
       </div>
-      <button id="btn-trk" class="btn btn-glow" onclick="addTrackerCampaign()">💾 Сохранить связку</button>
+      <button id="btn-trk" class="btn btn-glow" onclick="addTrackerCampaign()">Сохранить связку</button>
       <div id="trk-list" style="margin-top:10px;"></div>
     </div>
 
     <!-- ИНТЕРАКТИВНЫЙ СИМУЛЯТОР ЮНИТ-ЭКОНОМИКИ И РЕАЛЬНОЙ МАРЖИ -->
     <div id="sub-tools-sim" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">💸 Симулятор Реальной Маржи и Масштабирования</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Симулятор Реальной Маржи и Масштабирования</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Двигай слайдеры — видишь реальный профит с учётом комиссий карт/НДС, Break-even CPA и прогноз на бюджет $1K / $5K / $10K!</div>
       <div style="font-size:12px;display:flex;justify-content:space-between;"><span>CPM ($)</span><b id="sv-cpm">$10</b></div>
       <input id="sl-cpm" type="range" min="1" max="40" step="0.5" value="10" style="width:100%;margin-bottom:8px;" oninput="calcUnitSim()">
@@ -1607,7 +1873,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
     <!-- НЕЙМИНГ КАМПАНИЙ + UTM/SUBID КОНСТРУКТОР -->
     <div id="sub-tools-naming" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">🏷️ Нейминг Кампаний + PRO UTM / SubID</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Нейминг Кампаний + PRO UTM / SubID</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Чистый стандарт Campaign/AdSet/Ad + готовые динамические макросы под Keitaro, Binom и UTM!</div>
       <input id="nm-url" class="input" value="https://your-tracker.com/click" placeholder="URL трекера / лендинга">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -1620,13 +1886,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <input id="nm-angle" class="input" value="PAIN1" placeholder="Угол/Хук">
         <input id="nm-buyer" class="input" value="MB" placeholder="Тег баера">
       </div>
-      <button class="btn btn-glow" onclick="runNamingUtm()">🏷️ Собрать нейминг + ссылку</button>
+      <button class="btn btn-glow" onclick="runNamingUtm()">Собрать нейминг + ссылку</button>
       <div id="nm-res"></div>
     </div>
 
     <!-- ГЕО-ПУЛЬТ МЕДИАБАЕРА -->
     <div id="sub-tools-geo" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:6px;">🌎 ГЕО-Пульт Медиабаера (Live Time &amp; Prime)</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:6px;">ГЕО-Пульт Медиабаера (Live Time &amp; Prime)</div>
       <select id="geo-sel" class="select" onchange="loadGeoPulse()">
         <option value="BR">🇧🇷 Бразилия (BR)</option><option value="MX">🇲🇽 Мексика (MX)</option>
         <option value="PL">🇵🇱 Польша (PL)</option><option value="DE">🇩🇪 Германия (DE)</option>
@@ -1640,33 +1906,33 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
     <!-- SPEED & PIXEL АУДИТОР + WEBP-СЖИМАТЕЛЬ ЛЕНДОВ -->
     <div id="sub-tools-speed" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ Speed &amp; Pixel Аудитор + Spy-разбор ленда</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Speed &amp; Pixel Аудитор + Spy-разбор ленда</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Проверяет TTFB, вес страницы, FB/TikTok Pixel и делает ИИ-разбор сильных и слабых мест!</div>
       <input id="spd-url" class="input" placeholder="https://your-landing-or-competitor.com">
-      <button id="btn-spd" class="btn btn-glow" onclick="runSpeedAudit()">⚡ Проверить скорость + Spy-разбор</button>
+      <button id="btn-spd" class="btn btn-glow" onclick="runSpeedAudit()">Проверить скорость + Spy-разбор</button>
       <div id="spd-res"></div>
 
       <div style="height:16px"></div>
-      <div style="font-size:14.5px;font-weight:900;margin-bottom:4px;">🗜️ WebP-Сжиматель Лендинга (ZIP → в 3–5× легче)</div>
+      <div style="font-size:14.5px;font-weight:900;margin-bottom:4px;">WebP-Сжиматель Лендинга (ZIP → в 3–5× легче)</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Загрузи ZIP своего ленда — пережмём все PNG/JPG в WebP, обновим ссылки в HTML и почистим код!</div>
       <input type="file" id="cmp-file" accept=".zip" class="input">
-      <button id="btn-cmp" class="btn btn-emerald" onclick="runCompressLanding()">🗜️ Сжать лендинг в WebP ZIP</button>
+      <button id="btn-cmp" class="btn btn-emerald" onclick="runCompressLanding()">Сжать лендинг в WebP ZIP</button>
       <div id="cmp-res"></div>
     </div>
 
     <!-- УНИКАЛЬНАЯ ФИЧА #3: ГЕНЕРАТОР СВЯЗКИ В 1 КЛИК -->
     <div id="sub-tools-bundle" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ Генератор полной связки в 1 клик</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Генератор полной связки в 1 клик</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Эксклюзив: введи оффер и ГЕО — получишь хуки, объявления, сценарий Reels, таргет, 8 анти-бан ключей, идею преленда и готовую UTM-ссылку!</div>
       <input id="bnd-offer" class="input" placeholder="Оффер / ниша (например: курс по трейдингу, фитнес-приложение)">
       <input id="bnd-geo" class="input" value="Польша / PL" placeholder="ГЕО и язык (например: Германия / DE)">
       <input id="bnd-url" class="input" value="https://your-offer.com" placeholder="Ссылка на оффер для UTM">
-      <button id="btn-bnd" class="btn btn-glow" onclick="runBundle()">⚡ Собрать готовую связку</button>
+      <button id="btn-bnd" class="btn btn-glow" onclick="runBundle()">Собрать готовую связку</button>
       <div id="bnd-res"></div>
     </div>
 
     <div id="sub-tools-roi" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:9px;">📊 Живой калькулятор ROI / ROAS / CPL</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:9px;">Живой калькулятор ROI / ROAS / CPL</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <input id="roi-spend" type="number" class="input" placeholder="Расход ($)" value="500" oninput="calcRoiLive()">
         <input id="roi-rev" type="number" class="input" placeholder="Доход ($)" value="880" oninput="calcRoiLive()">
@@ -1677,50 +1943,50 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     </div>
 
     <div id="sub-tools-lp" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🌐 Скачиватель лендингов (ZIP)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Скачиватель лендингов (ZIP)</div>
       <input id="lp-url" class="input" placeholder="https://competitor-landing.com">
-      <button id="btn-lp" class="btn btn-glow" onclick="runLandingDl()">🌐 Скачать лендинг в ZIP</button>
+      <button id="btn-lp" class="btn btn-glow" onclick="runLandingDl()">Скачать лендинг в ZIP</button>
       <div id="lp-res"></div>
     </div>
 
     <div id="sub-tools-dom" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🛡️ Чекер домена PRO (DNS/SSL/WHOIS)</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Чекер домена PRO (DNS/SSL/WHOIS)</div>
       <input id="dom-input" class="input" placeholder="example.com">
-      <button id="btn-dom" class="btn btn-glow" onclick="runDomain()">🛡️ Проверить домен</button>
+      <button id="btn-dom" class="btn btn-glow" onclick="runDomain()">Проверить домен</button>
       <div id="dom-result"></div>
     </div>
 
     <div id="sub-tools-qr" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">📱 Градиентный QR-код</div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Градиентный QR-код</div>
       <input id="qr-text" class="input" placeholder="https://t.me/MetaBreakerAI">
       <select id="qr-style" class="select">
         <option value="neon">💜 Неон</option><option value="fire">🔥 Огонь</option>
         <option value="ocean">🌊 Океан</option><option value="dark">🖤 Графит</option>
       </select>
-      <button id="btn-qr" class="btn btn-glow" onclick="runQr()">📱 Сгенерировать QR</button>
+      <button id="btn-qr" class="btn btn-glow" onclick="runQr()">Сгенерировать QR</button>
       <div id="qr-result"></div>
     </div>
 
     <div id="sub-tools-more" class="glass" style="display:none">
-      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">🔗 Сокращатель ссылок</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">Сокращатель ссылок</div>
       <input id="short-url" class="input" placeholder="https://very-long-url.com/...">
-      <button id="btn-short" class="btn btn-emerald" onclick="runShorten()">🔗 Сократить</button>
+      <button id="btn-short" class="btn btn-emerald" onclick="runShorten()">Сократить</button>
       <div id="short-result"></div>
 
       <div style="height:14px"></div>
-      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">🔑 Анти-Бан Ключи</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">Анти-Бан Ключи</div>
       <input id="kw-topic" class="input" placeholder="Тема оффера">
-      <button id="btn-kw" class="btn btn-dark" onclick="runKeywords()">🔑 Подобрать 12 ключей</button>
+      <button id="btn-kw" class="btn btn-dark" onclick="runKeywords()">Подобрать 12 ключей</button>
       <div id="kw-res"></div>
 
       <div style="height:14px"></div>
-      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">🔀 Вложенный Spintax</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">Вложенный Spintax</div>
       <input id="spin-in" class="input" placeholder="{Привет|{Хай|Йоу}}, {друг|бро}!">
-      <button class="btn btn-dark" onclick="runSpintax()">🔀 10 вариантов</button>
+      <button class="btn btn-dark" onclick="runSpintax()">10 вариантов</button>
       <div id="spin-result"></div>
 
       <div style="height:14px"></div>
-      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">🧹 PRO-Конвертер, Дедупликатор и ГЕО-Чекер прокси</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">PRO-Конвертер, Дедупликатор и ГЕО-Чекер прокси</div>
       <textarea id="prx-pro-in" class="textarea" rows="3" placeholder="Вставь прокси в любом формате (ip:port:user:pass, user:pass@ip:port, http://...)"></textarea>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
         <select id="prx-pro-fmt" class="select" style="margin:0">
@@ -1734,13 +2000,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
           <option value="true">🌍 + Чек живых и ГЕО</option>
         </select>
       </div>
-      <button id="btn-prx-pro" class="btn btn-emerald" onclick="runProxiesPro()">🧹 Конвертировать / Проверить</button>
+      <button id="btn-prx-pro" class="btn btn-emerald" onclick="runProxiesPro()">Конвертировать / Проверить</button>
       <div id="prx-pro-res"></div>
 
       <div style="height:14px"></div>
-      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">🕵️ Авто-парсер бесплатных прокси</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">Авто-парсер бесплатных прокси</div>
       <textarea id="prx-in" class="textarea" rows="2" placeholder="Оставь пустым для авто-парсинга HTTP+SOCKS5, или вставь список для чека..."></textarea>
-      <button id="btn-prx" class="btn btn-glow" onclick="runProxies()">🕵️ Найти / Проверить рабочие прокси</button>
+      <button id="btn-prx" class="btn btn-glow" onclick="runProxies()">Найти / Проверить рабочие прокси</button>
       <div id="prx-res"></div>
     </div>
   </section>
@@ -1749,10 +2015,10 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
   <section id="page-pro" class="page">
     <!-- ТРИПВАЙР PRO 3 ДНЯ ЗА 29 STARS -->
     <div class="plan-card" style="border:1px solid rgba(52,211,153,0.55);background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(99,102,241,0.12));">
-      <div style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.22);color:#15803D;font-size:10.5px;font-weight:900;margin-bottom:6px;">🔥 ХИТ ДЛЯ СТАРТА • ПОПРОБУЙ БЕЗЛИМИТ</div>
+      <div style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.22);color:#15803D;font-size:10.5px;font-weight:900;margin-bottom:6px;">ХИТ ДЛЯ СТАРТА • ПОПРОБУЙ БЕЗЛИМИТ</div>
       <div class="plan-head"><div class="plan-title">⚡ Тест-драйв PRO (3 дня)</div><div class="plan-price" style="color:#15803D;">29 ⭐</div></div>
       <div class="plan-sub">Полный безлимит на все 50+ инструментов Media Buyer OS на 72 часа. Окупается с первого креатива!</div>
-      <button class="btn btn-emerald" onclick="buyStars('stars_pro_3')">⚡ Включить PRO на 3 дня за 29 ⭐</button>
+      <button class="btn btn-emerald" onclick="buyStars('stars_pro_3')">Включить PRO на 3 дня за 29 ⭐</button>
     </div>
 
     <div class="plan-card featured">
@@ -1761,14 +2027,14 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       <div class="plan-sub">Полный безлимит на все 50+ функций: Матрица 3×3, Мульти-ГЕО ×5, ИИ-Доктор, Policy Shield, AI Reels, Преленды 2.0, JumpCut и Auto-Pack!</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button class="btn btn-gold" onclick="buyStars('stars_pro_30')">⭐ Оплатить PRO — 750 Telegram Stars</button>
-        <button class="btn btn-glow" onclick="buyCryptoBot()">💎 Оплатить PRO — 14.99 USDT (CryptoBot)</button>
+        <button class="btn btn-glow" onclick="buyCryptoBot()">Оплатить PRO — 14.99 USDT (CryptoBot)</button>
       </div>
     </div>
 
     <!-- v9.0: ПАРТНЁРСКАЯ ПРОГРАММА 2.0 (РЕВШАРА 25% В STARS) -->
     <div id="partner-card" class="glass" style="border-color:rgba(250,204,21,0.42);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(139,92,246,0.08));">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#9A6700;">🤝 Партнёрка 2.0 (Ревшара 25% в Stars)</span>
+        <span style="font-size:14.5px;font-weight:900;color:#9A6700;">Партнёрка 2.0 (Ревшара 25% в Stars)</span>
         <button class="btn btn-dark btn-sm" onclick="loadPartner()">🔄</button>
       </div>
       <div id="partner-body" style="font-size:12px;color:var(--muted);">Загрузка партнёрского кабинета...</div>
@@ -1777,7 +2043,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- v8.0: КОМАНДНЫЙ РЕЖИМ (TEAM SPACES) -->
     <div id="team-card" class="glass" style="border-color:rgba(56,189,248,0.35);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#7DD3FC;">👥 Команда (Team Space v8.0)</span>
+        <span style="font-size:14.5px;font-weight:900;color:#7DD3FC;">Команда (Team Space v8.0)</span>
         <button class="btn btn-dark btn-sm" onclick="loadTeam()">🔄</button>
       </div>
       <div id="team-body" style="font-size:12px;color:var(--muted);">Загрузка команды...</div>
@@ -1786,19 +2052,19 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     <!-- QUEST HUB + ЛИДЕРБОРД -->
     <div class="glass">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;">🎯 Quest Hub (Бесплатные кредиты и PRO)</span>
+        <span style="font-size:14.5px;font-weight:900;">Quest Hub (Бесплатные кредиты и PRO)</span>
         <button class="btn btn-dark btn-sm" onclick="loadQuests()">🔄</button>
       </div>
       <div id="quests-list" style="font-size:12px;color:var(--muted);">Загрузка заданий...</div>
       <div style="height:10px"></div>
-      <div style="font-size:13px;font-weight:800;margin-bottom:6px;">🏆 Топ-баеры MetaBreaker</div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:6px;">Топ-баеры MetaBreaker</div>
       <div id="lb-list" style="font-size:12px;color:var(--muted);"></div>
     </div>
 
     <!-- МОИ ПРОЕКТЫ (ИСТОРИЯ ГЕНЕРАЦИЙ) -->
     <div class="glass">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;">🗂️ Мои проекты (История)</span>
+        <span style="font-size:14.5px;font-weight:900;">Мои проекты (История)</span>
         <button class="btn btn-dark btn-sm" onclick="loadProjects()">🔄</button>
       </div>
       <div id="projects-list" style="font-size:12px;color:var(--muted);">Пока пусто — создай свой первый проект!</div>
@@ -1806,19 +2072,19 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
       <div class="plan-card" style="margin:0">
-        <div style="font-size:13.5px;font-weight:800;">⚡ +100 кред.</div>
+        <div style="font-size:13.5px;font-weight:800;">+100 кред.</div>
         <div style="font-size:16px;font-weight:900;color:#818CF8;margin:4px 0 8px;">250 ⭐</div>
         <button class="btn btn-dark btn-sm" style="width:100%" onclick="buyStars('stars_pack_100')">Купить</button>
       </div>
       <div class="plan-card" style="margin:0">
-        <div style="font-size:13.5px;font-weight:800;">🚀 +25 кред.</div>
+        <div style="font-size:13.5px;font-weight:800;">+25 кред.</div>
         <div style="font-size:16px;font-weight:900;color:#15803D;margin:4px 0 8px;">75 ⭐</div>
         <button class="btn btn-dark btn-sm" style="width:100%" onclick="buyStars('stars_pack_25')">Купить</button>
       </div>
     </div>
 
     <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">📊 Free vs PRO</div>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">Free vs PRO</div>
       <table class="compare-table">
         <tr><th>Функция</th><th style="text-align:center">Free</th><th style="text-align:center">PRO</th></tr>
         <tr><td>ИИ-Чат, Аудитор CTR, Картинки, TTS</td><td>10</td><td>∞</td></tr>
@@ -1829,7 +2095,7 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     </div>
 
     <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:7px;">🎟️ Промокод</div>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:7px;">Промокод</div>
       <div style="display:flex;gap:8px;">
         <input id="promo-in" class="input" style="margin:0" placeholder="Введи промокод...">
         <button class="btn btn-emerald btn-sm" onclick="redeemPromo()">OK</button>
@@ -1837,25 +2103,25 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     </div>
 
     <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">👥 Рефералка (+10 кредитов за друга)</div>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">Рефералка (+10 кредитов за друга)</div>
       <div id="ref-count" style="font-size:11.5px;color:var(--muted);margin-bottom:7px;">Приглашено: 0</div>
       <input id="ref-link" class="input" readonly>
       <div style="display:flex;gap:8px;">
-        <button class="btn btn-dark btn-sm" style="flex:1" onclick="copyRef()">📋 Копировать</button>
-        <button class="btn btn-glow btn-sm" style="flex:1" onclick="shareRef()">📤 Поделиться</button>
+        <button class="btn btn-dark btn-sm" style="flex:1" onclick="copyRef()">Копировать</button>
+        <button class="btn btn-glow btn-sm" style="flex:1" onclick="shareRef()">Поделиться</button>
       </div>
     </div>
 
     <div class="glass">
       <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">🆘 Поддержка (Тикет)</div>
       <textarea id="sup-msg" class="textarea" rows="2" placeholder="Опиши вопрос или проблему — админ ответит прямо в бот..."></textarea>
-      <button class="btn btn-dark" onclick="sendTicket()">📨 Отправить в поддержку</button>
+      <button class="btn btn-dark" onclick="sendTicket()">Отправить в поддержку</button>
     </div>
 
     <!-- СЕКРЕТНАЯ МИНИ-АДМИНКА (ТОЛЬКО ДЛЯ АДМИНА) -->
     <div id="admin-panel" class="glass" style="display:none;border-color:rgba(168,85,247,0.5);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#3730A3;">👑 Мини-Админка</span>
+        <span style="font-size:14.5px;font-weight:900;color:#3730A3;">Мини-Админка</span>
         <button class="btn btn-dark btn-sm" onclick="loadAdmin()">🔄</button>
       </div>
       <div id="admin-stats" class="result-box" style="margin-top:0;margin-bottom:10px;">Загрузка...</div>
@@ -1864,19 +2130,19 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <input id="adm-val" type="number" class="input" style="margin:0;width:85px" value="30" placeholder="Знач.">
       </div>
       <div style="display:flex;gap:6px;margin-bottom:10px;">
-        <button class="btn btn-gold btn-sm" style="flex:1" onclick="adminAct('grant_pro')">💎 Выдать Pro (дн.)</button>
-        <button class="btn btn-emerald btn-sm" style="flex:1" onclick="adminAct('add_credits')">🎁 +Кредиты</button>
+        <button class="btn btn-gold btn-sm" style="flex:1" onclick="adminAct('grant_pro')">Выдать Pro (дн.)</button>
+        <button class="btn btn-emerald btn-sm" style="flex:1" onclick="adminAct('add_credits')">+Кредиты</button>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px;">
         <input id="adm-code" class="input" style="margin:0" placeholder="Новый промокод (VIP25)">
-        <button class="btn btn-glow btn-sm" onclick="adminAct('create_promo')">➕ Промо</button>
+        <button class="btn btn-glow btn-sm" onclick="adminAct('create_promo')">Промо</button>
       </div>
 
       <!-- АВТО-ПУБЛИКАТОР ОБНОВЛЕНИЙ -->
       <div style="border-top:1px solid #E2DFD6;padding-top:10px;margin-top:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-size:13.5px;font-weight:900;color:#15803D;">🚀 Авто-публикатор обновлений</span>
-          <button id="btn-rel-toggle" class="btn btn-dark btn-sm" onclick="toggleAutoRelease()">🤖 Авто: ...</button>
+          <span style="font-size:13.5px;font-weight:900;color:#15803D;">Авто-публикатор обновлений</span>
+          <button id="btn-rel-toggle" class="btn btn-dark btn-sm" onclick="toggleAutoRelease()">Авто: ...</button>
         </div>
         <div id="rel-status" style="font-size:11.5px;color:var(--muted);margin-bottom:7px;">Загрузка статуса релизов...</div>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
@@ -1884,12 +2150,12 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
           <input id="rel-notes" class="input" style="margin:0" placeholder="Тезисы обновы для ИИ-генерации поста...">
         </div>
         <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button id="btn-rel-ai" class="btn btn-dark btn-sm" style="flex:1" onclick="genReleaseAi()">🤖 Написать ИИ-пост</button>
-          <button id="btn-rel-pub" class="btn btn-emerald btn-sm" style="flex:1" onclick="publishReleaseNow()">🚀 Опубликовать сейчас</button>
+          <button id="btn-rel-ai" class="btn btn-dark btn-sm" style="flex:1" onclick="genReleaseAi()">Написать ИИ-пост</button>
+          <button id="btn-rel-pub" class="btn btn-emerald btn-sm" style="flex:1" onclick="publishReleaseNow()">Опубликовать сейчас</button>
         </div>
         <textarea id="rel-text" class="textarea" rows="3" placeholder="Оставь пустым для публикации из releases.json, или отредактируй текст поста здесь..."></textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid #E2DFD6;">
-          <span style="font-size:12px;font-weight:800;color:#9A6700;">🔥 Авто-дожим Free → PRO (29 ⭐ / 24ч)</span>
+          <span style="font-size:12px;font-weight:800;color:#9A6700;">Авто-дожим Free → PRO (29 ⭐ / 24ч)</span>
           <button id="btn-nudge-tog" class="btn btn-dark btn-sm" onclick="toggleAdminNudge()">...</button>
         </div>
       </div>
@@ -1897,21 +2163,138 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
   </section>
 </div>
 
-<!-- 6-ВКЛАДОЧНАЯ НИЖНЯЯ ПАНЕЛЬ С ЧИСТЫМИ ВЕКТОРНЫМИ SVG -->
-<nav class="tabbar">
-  <button class="tab-btn active" data-tab="home" onclick="switchTab('home')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg></span>Главная</button>
-  <button class="tab-btn" data-tab="ai" onclick="switchTab('ai')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg></span>ИИ</button>
-  <button class="tab-btn" data-tab="creative" onclick="switchTab('creative')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>Крео</button>
-  <button class="tab-btn" data-tab="video" onclick="switchTab('video')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><polygon points="10 9 15 12 10 15 10 9"/></svg></span>Видео</button>
-  <button class="tab-btn" data-tab="tools" onclick="switchTab('tools')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span>Тулзы</button>
-  <button class="tab-btn pro-tab" data-tab="pro" onclick="switchTab('pro')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/></svg></span>PRO</button>
-</nav>
+<!-- ПЛАВАЮЩИЙ НИЖНИЙ DOCK (FLOATING OBSIDIAN PILL) -->
+<div class="dock-wrap">
+  <nav class="dock">
+    <button class="dock-btn active" data-dock="home" onclick="switchTab('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+      Обзор
+    </button>
+    <button class="dock-btn" data-dock="studio" onclick="openToolLauncher()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Студии
+    </button>
+    <button class="dock-btn" data-dock="search" onclick="openSheet('sheet-search')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      Поиск
+    </button>
+    <button class="dock-btn pro-dock" data-dock="pro" onclick="switchTab('pro')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/></svg>
+      PRO
+    </button>
+  </nav>
+</div>
+
+<!-- SHEET 1: ПРОФИЛЬ И БАЛАНС -->
+<div id="sheet-profile" class="sheet-backdrop" onclick="if(event.target===this)closeSheet('sheet-profile')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div id="u-name" class="sheet-title">MetaBreaker</div>
+        <div id="u-sub" style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px;">Загрузка...</div>
+      </div>
+      <button class="sheet-close" onclick="closeSheet('sheet-profile')">×</button>
+    </div>
+    <div class="sheet-body">
+      <div class="credits-grid">
+        <div class="cred-pill"><div class="cred-lbl">Креативы</div><div id="c-creative" class="cred-val">—</div></div>
+        <div class="cred-pill"><div class="cred-lbl">ИИ-Студия</div><div id="c-ai" class="cred-val">—</div></div>
+        <div class="cred-pill"><div class="cred-lbl">Видео</div><div id="c-video" class="cred-val">—</div></div>
+        <div class="cred-pill"><div class="cred-lbl">Тулзы</div><div id="c-tools" class="cred-val">—</div></div>
+      </div>
+      <button class="btn btn-gold" onclick="closeSheet('sheet-profile');switchTab('pro')">Управление подпиской PRO</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 2: SPOTLIGHT ПОИСК -->
+<div id="sheet-search" class="sheet-backdrop" onclick="if(event.target===this)closeSheet('sheet-search')">
+  <div class="sheet" style="min-height:62vh;">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">Поиск инструментов</div>
+      <button class="sheet-close" onclick="closeSheet('sheet-search')">×</button>
+    </div>
+    <input id="global-search" class="input" placeholder="Например: преленд, макет, парсер, озвучка..." oninput="runGlobalSearch(this.value)">
+    <div class="sheet-body">
+      <div id="search-results" class="sr-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 3: TOOL LAUNCHER (КАТАЛОГ ВСЕХ ИНСТРУМЕНТОВ СТУДИИ) -->
+<div id="sheet-tools" class="sheet-backdrop" onclick="if(event.target===this)closeSheet('sheet-tools')">
+  <div class="sheet" style="min-height:66vh;">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div id="launcher-title" class="sheet-title">Инструменты</div>
+      <button class="sheet-close" onclick="closeSheet('sheet-tools')">×</button>
+    </div>
+    <div class="studio-switcher" style="margin-bottom:12px;">
+      <button class="ss-btn" data-ltab="creative" onclick="renderToolLauncher('creative')">Крео</button>
+      <button class="ss-btn" data-ltab="video" onclick="renderToolLauncher('video')">Видео</button>
+      <button class="ss-btn" data-ltab="ai" onclick="renderToolLauncher('ai')">ИИ</button>
+      <button class="ss-btn" data-ltab="tools" onclick="renderToolLauncher('tools')">Тулзы</button>
+    </div>
+    <div class="sheet-body">
+      <div id="launcher-grid" class="launcher-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 4: НАТИВНОЕ МЕНЮ ВЫБОРА ГЕО (SINGLE & MULTI ДО 5 СТРАН) -->
+<div id="sheet-geo" class="sheet-backdrop" onclick="if(event.target===this)closeSheet('sheet-geo')">
+  <div class="sheet" style="min-height:72vh;">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div id="geo-sheet-title" class="sheet-title">Выбор ГЕО</div>
+        <div id="geo-sheet-sub" style="font-size:11.5px;color:var(--muted);margin-top:2px;">Выбери страну из списка</div>
+      </div>
+      <button class="sheet-close" onclick="closeSheet('sheet-geo')">×</button>
+    </div>
+    <input id="geo-search-in" class="input" placeholder="Поиск страны или кода (PL, Германия, US)..." oninput="renderGeoOptions(this.value)">
+    <div id="geo-sheet-list" class="sheet-body"></div>
+    <div id="geo-sheet-foot" class="geo-sheet-foot" style="display:none;">
+      <button class="btn btn-glow" onclick="applyMultiGeoSelection()">Применить выбор</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHEET 5: ЕЖЕДНЕВНОЕ КОЛЕСО БОНУСОВ -->
+<div id="sheet-wheel" class="sheet-backdrop" onclick="if(event.target===this)closeSheet('sheet-wheel')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">Ежедневная рулетка</div>
+      <button class="sheet-close" onclick="closeSheet('sheet-wheel')">×</button>
+    </div>
+    <div class="sheet-body" style="text-align:center;">
+      <div class="wheel-stage">
+        <div class="wheel-pointer"></div>
+        <div id="wheel-disc" class="wheel-disc"></div>
+        <div class="wheel-center">24H</div>
+      </div>
+      <div class="wheel-legend">
+        <span class="w-pill">+2</span>
+        <span class="w-pill">+3</span>
+        <span class="w-pill">+5</span>
+        <span class="w-pill">+10</span>
+        <span class="w-pill">+20</span>
+        <span class="w-pill" style="background:var(--ink);color:#fff;border-color:var(--ink);">1д PRO</span>
+      </div>
+      <button id="btn-spin" class="btn btn-glow" onclick="spinWheel()">Крутить рулетку</button>
+      <div id="wheel-msg" style="font-size:12.5px;color:var(--emerald);margin-top:10px;font-weight:700;"></div>
+    </div>
+  </div>
+</div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) {
   tg.ready(); tg.expand();
-  try { tg.setHeaderColor('#070A12'); tg.setBackgroundColor('#070A12'); } catch(e){}
+  try { tg.setHeaderColor('#ECEAE4'); tg.setBackgroundColor('#ECEAE4'); } catch(e){}
 }
 
 let state = { persona: 'arbitrage', ratio: '1:1', wheelDeg: 0, me: null };
@@ -2631,7 +3014,7 @@ async function runPresellPro() {
       pixel_id: document.getElementById('pre-pixel').value || '',
     });
     launchConfetti();
-    document.getElementById('pre-res').innerHTML = `<div class="result-box">✅ Боевой преленд <b>${d.template.toUpperCase()}</b> готов!<br>Заголовок: <b>${escapeHtml(d.headline)}</b><br>UTM-проброс: <b>ВКЛ</b><br><br><a class="btn btn-emerald btn-sm" style="display:block;text-align:center;text-decoration:none" href="${d.download_url}" download>📥 Скачать Преленд ZIP</a>${tgSendBtnHtml({ download_url: d.download_url, caption: '🌐 Боевой преленд (' + d.template + '): ' + offer })}</div>`;
+    document.getElementById('pre-res').innerHTML = `<div class="result-box">Боевой преленд <b>${d.template.toUpperCase()}</b> готов.<br>Заголовок: <b>${escapeHtml(d.headline)}</b><br>UTM-проброс: <b>ВКЛ</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">${d.preview_url ? `<a class="btn btn-glow btn-sm" style="text-align:center" href="${d.preview_url}" target="_blank">Открыть превью</a>` : ''}<a class="btn btn-emerald btn-sm" style="text-align:center" href="${d.download_url}" download>Скачать ZIP</a></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">${d.html_url ? `<button class="btn btn-dark btn-sm" onclick="sendToBot('${d.html_url}','Преленд HTML (${d.template}): ${escapeHtml(offer)}',this)">HTML в чат ТГ</button>` : ''}<button class="btn btn-dark btn-sm" onclick="sendToBot('${d.download_url}','Преленд ZIP (${d.template}): ${escapeHtml(offer)}',this)">ZIP в чат ТГ</button></div></div>`;
   } catch(e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = '🌐 Собрать боевой преленд ZIP'; }
 }
 
@@ -3367,7 +3750,7 @@ async function runFlexCard() {
       stats: document.getElementById('fx-stats').value,
       theme: document.getElementById('fx-theme').value,
     });
-    document.getElementById('fx-res').innerHTML = `<div class="result-box"><img src="${d.image_data_url}" class="result-img"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center" href="${d.download_url}" download>⬇️ Скачать PNG</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','🖼️ Моя карточка результата @MetaBreakerAI')">📤 В чат ТГ</button></div></div>`;
+    document.getElementById('fx-res').innerHTML = `<div class="result-box"><img src="${d.image_data_url}" class="result-img"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center" href="${d.download_url}" download>Скачать PNG</a><button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','Карточка результата @MetaBreakerAI',this)">В чат ТГ</button></div></div>`;
   } catch(e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = '🖼️ Сгенерировать PNG-карточку'; }
 }
@@ -3956,6 +4339,396 @@ async function runIphoneLiveVideo() {
 function setMiniTheme() {}
 
 // При старте делаем ТОЛЬКО 1 лёгкий запрос /api/me (остальное лениво подгружается по вкладкам)
+
+/* ==========================================================
+   STUDIO OS: НАВИГАЦИЯ, BOTTOM SHEETS, TOOL LAUNCHER & GEO PICKER
+========================================================== */
+const STUDIO_META = {
+  home: 'Обзор',
+  creative: 'Креативы',
+  video: 'Видео',
+  ai: 'ИИ-Студия',
+  tools: 'Тулзы',
+  pro: 'PRO и Аккаунт',
+};
+let _currentPage = 'home';
+let _lastStudio = 'creative';
+let _launcherTab = 'creative';
+
+function openSheet(id) {
+  haptic('light');
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('open');
+  if (id === 'sheet-search') {
+    const inp = document.getElementById('global-search');
+    if (inp) {
+      renderAllQuickSearch();
+      setTimeout(() => inp.focus(), 140);
+    }
+  }
+}
+function closeSheet(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('open');
+}
+
+function openStudio(tab) {
+  _lastStudio = tab;
+  switchTab(tab);
+}
+
+function _syncTopAndDock(tab) {
+  _currentPage = tab;
+  if (['ai','creative','video','tools'].includes(tab)) _lastStudio = tab;
+  document.body.classList.toggle('in-section', tab !== 'home');
+  const tEl = document.getElementById('tb-sec-title');
+  if (tEl) tEl.textContent = STUDIO_META[tab] || 'Studio';
+
+  document.querySelectorAll('.dock-btn').forEach(b => {
+    const k = b.dataset.dock;
+    const isAct = (k === 'home' && tab === 'home')
+      || (k === 'pro' && tab === 'pro')
+      || (k === 'studio' && ['ai','creative','video','tools'].includes(tab));
+    b.classList.toggle('active', isAct);
+  });
+
+  if (['ai','creative','video','tools'].includes(tab)) {
+    const pageEl = document.getElementById('page-' + tab);
+    const activeSub = pageEl?.querySelector('.subtab.active');
+    const lbl = document.getElementById('cur-tool-' + tab);
+    if (lbl && activeSub) lbl.textContent = activeSub.textContent.trim();
+  }
+}
+
+// Переопределяем switchTab и openSub, сохраняя 100% логику ленивой подгрузки
+const _origSwitchTab = switchTab;
+switchTab = function(tab) {
+  _origSwitchTab(tab);
+  _syncTopAndDock(tab);
+};
+
+const _origOpenSub = openSub;
+openSub = function(page, sub) {
+  _origOpenSub(page, sub);
+  _syncTopAndDock(page);
+  const pageEl = document.getElementById('page-' + page);
+  const btn = pageEl?.querySelector(`.subtab[data-sub="${page}-${sub}"]`);
+  const lbl = document.getElementById('cur-tool-' + page);
+  if (lbl && btn) lbl.textContent = btn.textContent.trim();
+  if (btn && btn.scrollIntoView) {
+    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e) {}
+  }
+};
+
+function openToolLauncher(tab) {
+  _launcherTab = tab || (['ai','creative','video','tools'].includes(_currentPage) ? _currentPage : _lastStudio);
+  renderToolLauncher(_launcherTab);
+  openSheet('sheet-tools');
+}
+
+function renderToolLauncher(tab) {
+  _launcherTab = tab;
+  const titleEl = document.getElementById('launcher-title');
+  if (titleEl) titleEl.textContent = STUDIO_META[tab] || 'Инструменты';
+  document.querySelectorAll('#sheet-tools [data-ltab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.ltab === tab);
+  });
+  const pageEl = document.getElementById('page-' + tab);
+  const grid = document.getElementById('launcher-grid');
+  if (!pageEl || !grid) return;
+  const tabs = Array.from(pageEl.querySelectorAll('.subtab'));
+  grid.innerHTML = tabs.map(t => {
+    const ds = t.dataset.sub || '';
+    const subKey = ds.replace(tab + '-', '');
+    const isAct = t.classList.contains('active') && _currentPage === tab;
+    const label = t.textContent.trim();
+    return `<button class="launcher-item ${isAct ? 'active' : ''}" onclick="selectLauncherTool('${tab}','${subKey}')">
+      <div class="li-title">${escapeHtml(label)}</div>
+      <div class="li-cat">${STUDIO_META[tab]}</div>
+    </button>`;
+  }).join('');
+}
+
+function selectLauncherTool(tab, sub) {
+  closeSheet('sheet-tools');
+  openSub(tab, sub);
+  if (sub === 'currency') runCurrency();
+  if (sub === 'dommon') loadDomMonitors();
+  if (sub === 'breakeven') runBreakEven();
+  if (sub === 'fatigue') runAdFatigue();
+  if (sub === 'keitaro') loadKeitaroConfig();
+  if (sub === 'geo') loadGeoPulse();
+}
+
+function renderAllQuickSearch() {
+  const box = document.getElementById('search-results');
+  const q = (document.getElementById('global-search')?.value || '').trim().toLowerCase();
+  const list = q.length >= 1
+    ? TOOL_INDEX.filter(t => (t[0] + ' ' + t[3]).toLowerCase().includes(q)).slice(0, 14)
+    : TOOL_INDEX.slice(0, 10);
+  if (!list.length) {
+    box.innerHTML = `<div style="padding:18px;font-size:13px;color:var(--muted);text-align:center;">Ничего не найдено по запросу «${escapeHtml(q)}»</div>`;
+    return;
+  }
+  box.innerHTML = list.map(t => {
+    const cleanName = t[0].replace(/^[\s\uD800-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F\u200D]+/u, '');
+    return `<div class="sr-item" onclick="jumpToTool('${t[1]}','${t[2]}')"><span>${escapeHtml(cleanName || t[0])}</span><span class="sr-cat">${(STUDIO_META[t[1]] || t[1]).toUpperCase()}</span></div>`;
+  }).join('');
+}
+
+runGlobalSearch = function() {
+  renderAllQuickSearch();
+};
+
+jumpToTool = function(page, sub) {
+  closeSheet('sheet-search');
+  const inp = document.getElementById('global-search');
+  if (inp) inp.value = '';
+  if (sub) {
+    openSub(page, sub);
+    if (sub === 'currency') runCurrency();
+    if (sub === 'dommon') loadDomMonitors();
+    if (sub === 'breakeven') runBreakEven();
+    if (sub === 'fatigue') runAdFatigue();
+    if (sub === 'keitaro') loadKeitaroConfig();
+    if (sub === 'geo') loadGeoPulse();
+  } else {
+    switchTab(page);
+  }
+};
+
+/* ==========================================================
+   УНИВЕРСАЛЬНЫЙ GEO PICKER (МЕНЮ ВЫБОРА ГЕО ВО ВСЕХ 18 РАЗДЕЛАХ)
+========================================================== */
+const GEO_CATALOG = [
+  { tier: 'СНГ / CIS', items: [
+    { code: 'RU', name: 'Россия', flag: '🇷🇺', lang: 'Russian' },
+    { code: 'KZ', name: 'Казахстан', flag: '🇰🇿', lang: 'Russian / Kazakh' },
+    { code: 'UA', name: 'Украина', flag: '🇺🇦', lang: 'Ukrainian' },
+    { code: 'BY', name: 'Беларусь', flag: '🇧🇾', lang: 'Russian' },
+    { code: 'UZ', name: 'Узбекистан', flag: '🇺🇿', lang: 'Uzbek / Russian' },
+    { code: 'AZ', name: 'Азербайджан', flag: '🇦🇿', lang: 'Azerbaijani' },
+    { code: 'GE', name: 'Грузия', flag: '🇬🇪', lang: 'Georgian' },
+    { code: 'AM', name: 'Армения', flag: '🇦🇲', lang: 'Armenian' },
+  ]},
+  { tier: 'Tier-1 (США и Западная Европа)', items: [
+    { code: 'US', name: 'США', flag: '🇺🇸', lang: 'English' },
+    { code: 'GB', name: 'Великобритания', flag: '🇬🇧', lang: 'English' },
+    { code: 'CA', name: 'Канада', flag: '🇨🇦', lang: 'English / French' },
+    { code: 'AU', name: 'Австралия', flag: '🇦🇺', lang: 'English' },
+    { code: 'DE', name: 'Германия', flag: '🇩🇪', lang: 'German' },
+    { code: 'FR', name: 'Франция', flag: '🇫🇷', lang: 'French' },
+    { code: 'IT', name: 'Италия', flag: '🇮🇹', lang: 'Italian' },
+    { code: 'ES', name: 'Испания', flag: '🇪🇸', lang: 'Spanish' },
+    { code: 'NL', name: 'Нидерланды', flag: '🇳🇱', lang: 'Dutch' },
+    { code: 'CH', name: 'Швейцария', flag: '🇨🇭', lang: 'German / French' },
+    { code: 'AT', name: 'Австрия', flag: '🇦🇹', lang: 'German' },
+    { code: 'SE', name: 'Швеция', flag: '🇸🇪', lang: 'Swedish' },
+    { code: 'NO', name: 'Норвегия', flag: '🇳🇴', lang: 'Norwegian' },
+    { code: 'BE', name: 'Бельгия', flag: '🇧🇪', lang: 'French / Dutch' },
+  ]},
+  { tier: 'Европа Tier-2 и MENA', items: [
+    { code: 'PL', name: 'Польша', flag: '🇵🇱', lang: 'Polish' },
+    { code: 'CZ', name: 'Чехия', flag: '🇨🇿', lang: 'Czech' },
+    { code: 'RO', name: 'Румыния', flag: '🇷🇴', lang: 'Romanian' },
+    { code: 'HU', name: 'Венгрия', flag: '🇭🇺', lang: 'Hungarian' },
+    { code: 'PT', name: 'Португалия', flag: '🇵🇹', lang: 'Portuguese' },
+    { code: 'GR', name: 'Греция', flag: '🇬🇷', lang: 'Greek' },
+    { code: 'TR', name: 'Турция', flag: '🇹🇷', lang: 'Turkish' },
+    { code: 'AE', name: 'ОАЭ', flag: '🇦🇪', lang: 'Arabic / English' },
+    { code: 'IL', name: 'Израиль', flag: '🇮🇱', lang: 'Hebrew' },
+  ]},
+  { tier: 'LatAm (Латинская Америка)', items: [
+    { code: 'BR', name: 'Бразилия', flag: '🇧🇷', lang: 'Portuguese' },
+    { code: 'MX', name: 'Мексика', flag: '🇲🇽', lang: 'Spanish' },
+    { code: 'CO', name: 'Колумбия', flag: '🇨🇴', lang: 'Spanish' },
+    { code: 'CL', name: 'Чили', flag: '🇨🇱', lang: 'Spanish' },
+    { code: 'AR', name: 'Аргентина', flag: '🇦🇷', lang: 'Spanish' },
+    { code: 'PE', name: 'Перу', flag: '🇵🇪', lang: 'Spanish' },
+  ]},
+  { tier: 'Азия', items: [
+    { code: 'IN', name: 'Индия', flag: '🇮🇳', lang: 'English / Hindi' },
+    { code: 'ID', name: 'Индонезия', flag: '🇮🇩', lang: 'Indonesian' },
+    { code: 'TH', name: 'Таиланд', flag: '🇹🇭', lang: 'Thai' },
+    { code: 'VN', name: 'Вьетнам', flag: '🇻🇳', lang: 'Vietnamese' },
+    { code: 'PH', name: 'Филиппины', flag: '🇵🇭', lang: 'English / Tagalog' },
+    { code: 'KR', name: 'Южная Корея', flag: '🇰🇷', lang: 'Korean' },
+    { code: 'JP', name: 'Япония', flag: '🇯🇵', lang: 'Japanese' },
+  ]},
+];
+
+const GEO_BY_CODE = {};
+GEO_CATALOG.forEach(g => g.items.forEach(item => { GEO_BY_CODE[item.code] = item; }));
+
+const GEO_FIELD_CONFIG = {
+  'ang-geo': { format: 'label' },
+  'tga-geo': { format: 'code' },
+  'mv-geos': { multi: true, max: 5 },
+  'sn-geo':  { format: 'code' },
+  'qz-geo':  { format: 'code' },
+  'hl-geo':  { format: 'code' },
+  'rs-geo':  { format: 'code' },
+  'ugc-geo': { format: 'label' },
+  'cmt-geo': { format: 'label' },
+  'm3-geo':  { format: 'label' },
+  'mg-geos': { multi: true, max: 5 },
+  'pre-geo': { format: 'code' },
+  'wp2-geo': { format: 'code' },
+  'fp-geo':  { format: 'code' },
+  'fl2-geo': { format: 'code' },
+  'trk-geo': { format: 'code' },
+  'nm-geo':  { format: 'code' },
+  'bnd-geo': { format: 'label' },
+};
+
+let _activeGeoInputId = null;
+let _geoTempMulti = [];
+
+function _extractGeoCode(raw) {
+  const s = String(raw || '').toUpperCase();
+  const m = s.match(/\b([A-Z]{2})\b/);
+  if (m && GEO_BY_CODE[m[1]]) return m[1];
+  for (const code of Object.keys(GEO_BY_CODE)) {
+    if (s.includes(GEO_BY_CODE[code].name.toUpperCase())) return code;
+  }
+  return 'RU';
+}
+
+function _parseMultiCodes(raw) {
+  return String(raw || '').toUpperCase().split(/[\s,;]+/).map(x => x.trim()).filter(x => GEO_BY_CODE[x]).slice(0, 5);
+}
+
+function _updateGeoButtonUI(id) {
+  const inp = document.getElementById(id);
+  const btn = document.getElementById('geobtn-' + id);
+  const cfg = GEO_FIELD_CONFIG[id];
+  if (!inp || !btn || !cfg) return;
+
+  if (cfg.multi) {
+    const codes = _parseMultiCodes(inp.value);
+    const pills = codes.map(c => {
+      const it = GEO_BY_CODE[c];
+      return `<span class="geo-chip-pill">${it.flag} ${it.code}</span>`;
+    }).join('');
+    btn.innerHTML = `<div class="geo-btn-l"><div class="geo-chips-wrap">${pills || '<span class="geo-label" style="color:var(--muted)">Выбери ГЕО</span>'}<span class="geo-add-hint">${codes.length}/${cfg.max}</span></div></div><span class="geo-chev">▾</span>`;
+  } else {
+    const code = _extractGeoCode(inp.value);
+    const it = GEO_BY_CODE[code] || GEO_BY_CODE.RU;
+    btn.innerHTML = `<div class="geo-btn-l"><span class="geo-flag">${it.flag}</span><span class="geo-label">${it.name}</span><span class="geo-code">${it.code}</span></div><span class="geo-chev">▾</span>`;
+  }
+}
+
+function initGeoPickers() {
+  Object.keys(GEO_FIELD_CONFIG).forEach(id => {
+    const inp = document.getElementById(id);
+    if (!inp || document.getElementById('geobtn-' + id)) return;
+    const isCompact = (inp.getAttribute('style') || '').includes('margin:0');
+    inp.type = 'hidden';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'geobtn-' + id;
+    btn.className = 'geo-btn' + (isCompact ? ' compact' : '');
+    btn.onclick = () => openGeoPicker(id);
+    inp.parentNode.insertBefore(btn, inp.nextSibling);
+    _updateGeoButtonUI(id);
+  });
+}
+
+function openGeoPicker(id) {
+  _activeGeoInputId = id;
+  const cfg = GEO_FIELD_CONFIG[id] || { format: 'code' };
+  const inp = document.getElementById(id);
+  const titleEl = document.getElementById('geo-sheet-title');
+  const subEl = document.getElementById('geo-sheet-sub');
+  const footEl = document.getElementById('geo-sheet-foot');
+  const sIn = document.getElementById('geo-search-in');
+  if (sIn) sIn.value = '';
+
+  if (cfg.multi) {
+    _geoTempMulti = _parseMultiCodes(inp ? inp.value : '');
+    if (titleEl) titleEl.textContent = 'Выбор нескольких ГЕО';
+    if (subEl) subEl.textContent = `Отметь до ${cfg.max} стран (выбрано ${_geoTempMulti.length})`;
+    if (footEl) footEl.style.display = 'block';
+  } else {
+    if (titleEl) titleEl.textContent = 'Выбор ГЕО';
+    if (subEl) subEl.textContent = 'Выбери страну из меню';
+    if (footEl) footEl.style.display = 'none';
+  }
+  renderGeoOptions('');
+  openSheet('sheet-geo');
+}
+
+function renderGeoOptions(query) {
+  const q = (query || '').trim().toLowerCase();
+  const cfg = GEO_FIELD_CONFIG[_activeGeoInputId] || { format: 'code' };
+  const inp = document.getElementById(_activeGeoInputId);
+  const curSingle = cfg.multi ? '' : _extractGeoCode(inp ? inp.value : 'RU');
+  const box = document.getElementById('geo-sheet-list');
+  if (!box) return;
+
+  let out = '';
+  GEO_CATALOG.forEach(group => {
+    const items = group.items.filter(it => {
+      if (!q) return true;
+      return it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q) || it.lang.toLowerCase().includes(q);
+    });
+    if (!items.length) return;
+    out += `<div class="geo-tier-h">${group.tier}</div><div class="geo-grid">`;
+    items.forEach(it => {
+      const sel = cfg.multi ? _geoTempMulti.includes(it.code) : (curSingle === it.code);
+      out += `<button type="button" class="geo-opt ${sel ? 'selected' : ''}" onclick="pickGeoCode('${it.code}')">
+        <span class="geo-opt-l"><span class="geo-flag">${it.flag}</span><span class="geo-opt-name">${it.name}</span></span>
+        <span class="geo-opt-code">${sel && cfg.multi ? '✓' : it.code}</span>
+      </button>`;
+    });
+    out += '</div>';
+  });
+  box.innerHTML = out || '<div style="padding:18px;text-align:center;color:var(--muted);font-size:13px;">Страна не найдена</div>';
+}
+
+function pickGeoCode(code) {
+  haptic('light');
+  const cfg = GEO_FIELD_CONFIG[_activeGeoInputId] || { format: 'code' };
+  const inp = document.getElementById(_activeGeoInputId);
+  const it = GEO_BY_CODE[code];
+  if (!inp || !it) return;
+
+  if (cfg.multi) {
+    const idx = _geoTempMulti.indexOf(code);
+    if (idx >= 0) {
+      if (_geoTempMulti.length > 1) _geoTempMulti.splice(idx, 1);
+      else toast('Нужно оставить хотя бы 1 ГЕО');
+    } else {
+      if (_geoTempMulti.length >= (cfg.max || 5)) {
+        toast(`Максимум ${cfg.max || 5} стран`);
+        return;
+      }
+      _geoTempMulti.push(code);
+    }
+    const subEl = document.getElementById('geo-sheet-sub');
+    if (subEl) subEl.textContent = `Отметь до ${cfg.max} стран (выбрано ${_geoTempMulti.length})`;
+    renderGeoOptions(document.getElementById('geo-search-in')?.value || '');
+  } else {
+    inp.value = cfg.format === 'label' ? `${it.name} / ${it.code}` : it.code;
+    _updateGeoButtonUI(_activeGeoInputId);
+    closeSheet('sheet-geo');
+  }
+}
+
+function applyMultiGeoSelection() {
+  const inp = document.getElementById(_activeGeoInputId);
+  if (!inp) return;
+  if (!_geoTempMulti.length) _geoTempMulti = ['DE', 'ES', 'PL'];
+  inp.value = _geoTempMulti.join(',');
+  _updateGeoButtonUI(_activeGeoInputId);
+  closeSheet('sheet-geo');
+}
+
+// Запускаем инициализацию GEO Picker и синхронизацию шапки
+initGeoPickers();
+_syncTopAndDock('home');
+
 loadMe();
 calcRoiLive();
 calcUnitSim();
