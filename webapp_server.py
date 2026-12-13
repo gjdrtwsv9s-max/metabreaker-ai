@@ -345,22 +345,167 @@ async def api_pay_stars(body: PayReq, request: Request, x_tg_init_data: str | No
         raise HTTPException(status_code=500, detail=f"Ошибка Stars: {e}")
 
 
+_TON_RATE_CACHE: dict[str, float] = {"rate": 0.0, "ts": 0.0}
+
+WEB_CRYPTO_PLANS = {
+    "pro_30": ("14.99", "MetaBreaker PRO (30 дней)", "pro", 30, 750),
+    "cpa_parser_30": ("6.99", "Парсер CPA-Чатов (30 дней)", "cpa_parser", 30, 350),
+    "cpa_parser_life": ("19.99", "Парсер CPA-Чатов (Навсегда)", "cpa_parser", 0, 990),
+}
+
+
+def _get_ton_usd_rate() -> float:
+    now = time.time()
+    if _TON_RATE_CACHE["rate"] > 0 and (now - _TON_RATE_CACHE["ts"]) < 300:
+        return _TON_RATE_CACHE["rate"]
+    if CRYPTOBOT_TOKEN:
+        try:
+            r = requests.get(
+                "https://pay.crypt.bot/api/getExchangeRates",
+                headers={"Crypto-Pay-API-Token": CRYPTOBOT_TOKEN},
+                timeout=8,
+            ).json()
+            for item in r.get("result", []):
+                if item.get("source") == "TON" and item.get("target") == "USD" and item.get("is_valid"):
+                    val = float(item.get("rate") or 0)
+                    if val > 0:
+                        _TON_RATE_CACHE["rate"] = val
+                        _TON_RATE_CACHE["ts"] = now
+                        return val
+        except Exception:
+            pass
+    return _TON_RATE_CACHE["rate"] or 1.5
+
+
+class CryptoPayReq(BaseModel):
+    asset: str = "USDT"  # USDT | TON
+    plan: str = "pro_30"  # pro_30 | cpa_parser_30 | cpa_parser_life
+
+
 @app.post("/api/pay/cryptobot")
-async def api_pay_cryptobot(request: Request, x_tg_init_data: str | None = Header(default=None)):
+async def api_pay_cryptobot(
+    body: CryptoPayReq | None = None,
+    request: Request = None,
+    x_tg_init_data: str | None = Header(default=None),
+):
     user = _resolve_user(request, x_tg_init_data)
     uid = user["id"] or ADMIN_ID
+    req_asset = ((body.asset if body else "USDT") or "USDT").strip().upper()
+    asset = "TON" if req_asset in ("TON", "GRAM", "TONCOIN") else "USDT"
+    plan_key = (body.plan if body else "pro_30") or "pro_30"
+    if plan_key not in WEB_CRYPTO_PLANS:
+        plan_key = "pro_30"
+    amount_usd, prod_title, prod_kind, prod_days, _ = WEB_CRYPTO_PLANS[plan_key]
+    inv_payload = f"user_{uid}" if prod_kind == "pro" else f"cpaparser_{prod_days}_{uid}"
+
     headers = {"Crypto-Pay-API-Token": CRYPTOBOT_TOKEN}
-    payload = {
-        "asset": "USDT",
-        "amount": "14.99",
-        "description": f"MetaBreaker Pro (30 дней) для {uid}",
-        "payload": f"user_{uid}",
-    }
+    if asset == "TON":
+        payload = {
+            "currency_type": "fiat",
+            "fiat": "USD",
+            "accepted_assets": "TON",
+            "amount": amount_usd,
+            "description": f"{prod_title} (TON) для {uid}",
+            "payload": inv_payload,
+        }
+    else:
+        payload = {
+            "asset": "USDT",
+            "amount": amount_usd,
+            "description": f"{prod_title} для {uid}",
+            "payload": inv_payload,
+        }
     r = requests.post("https://pay.crypt.bot/api/createInvoice", json=payload, headers=headers, timeout=15)
     data = r.json()
     if data.get("ok"):
-        return {"ok": True, "pay_url": data["result"]["bot_invoice_url"], "invoice_id": str(data["result"]["invoice_id"])}
+        res = data["result"]
+        rate = _get_ton_usd_rate()
+        approx_ton = round(float(amount_usd) / rate, 2) if rate > 0 else 0
+        return {
+            "ok": True,
+            "pay_url": res["bot_invoice_url"],
+            "invoice_id": str(res["invoice_id"]),
+            "asset": asset,
+            "amount_usd": amount_usd,
+            "approx_ton": approx_ton,
+            "plan": plan_key,
+        }
     raise HTTPException(status_code=500, detail="CryptoBot API отклонил запрос")
+
+
+class CryptoCheckReq(BaseModel):
+    invoice_id: str = ""
+
+
+@app.post("/api/pay/cryptobot/check")
+async def api_pay_cryptobot_check(
+    body: CryptoCheckReq,
+    request: Request,
+    x_tg_init_data: str | None = Header(default=None),
+):
+    user = _resolve_user(request, x_tg_init_data)
+    uid = user["id"]
+    if uid == 0:
+        raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
+    headers = {"Crypto-Pay-API-Token": CRYPTOBOT_TOKEN}
+    params = {"status": "paid"}
+    if (body.invoice_id or "").strip():
+        params["invoice_ids"] = body.invoice_id.strip()
+    r = requests.get("https://pay.crypt.bot/api/getInvoices", headers=headers, params=params, timeout=15)
+    data = r.json()
+    valid_payloads = {f"user_{uid}", f"cpaparser_30_{uid}", f"cpaparser_0_{uid}"}
+    paid_inv = None
+    if data.get("ok"):
+        for inv in data.get("result", {}).get("items", []):
+            inv_id = str(inv.get("invoice_id", ""))
+            if inv.get("payload") in valid_payloads and inv.get("status") == "paid" and inv_id and not database.is_invoice_used(inv_id):
+                paid_inv = inv
+                break
+    if not paid_inv:
+        return {"ok": False, "paid": False, "message": "Оплата пока не поступила. Завершите перевод в CryptoBot и проверьте снова."}
+
+    inv_id = str(paid_inv["invoice_id"])
+    inv_pl = str(paid_inv.get("payload", ""))
+    paid_asset = str(paid_inv.get("paid_asset") or paid_inv.get("asset") or "USDT").upper()
+    paid_amt = str(paid_inv.get("paid_amount") or paid_inv.get("amount") or "")
+    database.mark_invoice_used(inv_id, uid, f"{paid_amt} {paid_asset}".strip())
+
+    if inv_pl.startswith("cpaparser_"):
+        days = int(inv_pl.split("_")[1])
+        expiry = database.grant_cpa_parser_access(uid, days=days)
+        rev_base = 350 if days > 0 else 990
+        msg = f"Парсер CPA-чатов активирован до {expiry}."
+        adm_prod = f"Парсер CPA-Чатов ({expiry})"
+    else:
+        expiry = database.grant_pro(uid, days=30)
+        rev_base = 750
+        msg = f"MetaBreaker PRO активирован до {expiry}."
+        adm_prod = f"PRO (до {expiry})"
+
+    try:
+        ref_id, bonus_stars = database.credit_partner_revshare(uid, rev_base, pct=25)
+        if ref_id and bonus_stars > 0:
+            usdt_eq = round(bonus_stars * 0.02, 2)
+            bot.send_message(
+                ref_id,
+                f"🤝 <b>Партнёрка — начислена ревшара 25% ({paid_asset})!</b>\n"
+                f"Начислено: <b>+{bonus_stars} Stars</b> (≈ ${usdt_eq:.2f} USDT).\n"
+                f"Вывод доступен в USDT, TON или Stars в разделе Партнёрка.",
+                parse_mode="HTML",
+            )
+    except Exception:
+        pass
+    try:
+        bot.send_message(
+            ADMIN_ID,
+            f"💰 <b>Оплата CryptoBot ({paid_asset})!</b>\n"
+            f"Юзер @{user.get('username') or uid} (ID <code>{uid}</code>) купил {adm_prod}\n"
+            f"Счёт #{inv_id} · {paid_amt} {paid_asset}",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+    return {"ok": True, "paid": True, "message": msg, "me": _build_me_payload(user)}
 
 
 # ---------- ИИ-СТУДИЯ (ВСЕ ФУНКЦИИ + ИИ-АУДИТОР КРЕАТИВОВ) ----------
@@ -2730,9 +2875,9 @@ def api_v9_ad_fatigue(body: FatigueReq):
 
 @app.get("/api/v9/partner")
 def api_v9_partner_get(request: Request, x_tg_init_data: str | None = Header(default=None)):
-    """🤝 Партнёрка 2.0 (25% ревшара в Stars)."""
+    """Партнёрская программа (25% ревшара, вывод в USDT / TON / Stars)."""
     user = _resolve_user(request, x_tg_init_data)
-    return {"ok": True, **database.get_partner_stats(user["id"])}
+    return {"ok": True, **database.get_partner_stats(user["id"], ton_usd_rate=_get_ton_usd_rate())}
 
 
 class PartnerRedeemReq(BaseModel):
@@ -2747,11 +2892,17 @@ def api_v9_partner_redeem(body: PartnerRedeemReq, request: Request, x_tg_init_da
     ok, msg = database.partner_redeem_reward(user["id"], body.reward_key)
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
-    return {"ok": True, "message": msg, "partner": database.get_partner_stats(user["id"]), "me": _build_me_payload(user)}
+    return {
+        "ok": True,
+        "message": msg,
+        "partner": database.get_partner_stats(user["id"], ton_usd_rate=_get_ton_usd_rate()),
+        "me": _build_me_payload(user),
+    }
 
 
 class PartnerPayoutReq(BaseModel):
     target: str
+    currency: str = "USDT"  # USDT | TON | STARS
 
 
 @app.post("/api/v9/partner/payout")
@@ -2759,21 +2910,29 @@ def api_v9_partner_payout(body: PartnerPayoutReq, request: Request, x_tg_init_da
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
-    ok, msg, amt = database.partner_request_payout(user["id"], body.target)
+    rate = _get_ton_usd_rate()
+    ok, msg, amt, cur, amt_text = database.partner_request_payout(
+        user["id"], body.target, body.currency, ton_usd_rate=rate
+    )
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     try:
         bot.send_message(
             ADMIN_ID,
-            f"💸 <b>ЗАЯВКА НА ВЫВОД ПАРТНЁРКИ 2.0!</b>\n\n"
-            f"👤 Баер: @{user.get('username') or user['id']} (ID <code>{user['id']}</code>)\n"
-            f"⭐ Сумма: <b>{amt} Stars</b>\n"
+            f"💸 <b>ЗАЯВКА НА ВЫВОД ПАРТНЁРКИ ({cur})</b>\n\n"
+            f"👤 Партнёр: @{user.get('username') or user['id']} (ID <code>{user['id']}</code>)\n"
+            f"💱 Валюта: <b>{cur}</b>\n"
+            f"💰 К выплате: <b>{amt_text}</b> (списано {amt} Stars)\n"
             f"🎯 Реквизиты: <code>{body.target}</code>",
             parse_mode="HTML",
         )
     except Exception:
         pass
-    return {"ok": True, "message": msg, "partner": database.get_partner_stats(user["id"])}
+    return {
+        "ok": True,
+        "message": msg,
+        "partner": database.get_partner_stats(user["id"], ton_usd_rate=rate),
+    }
 
 
 # ---------- v10.0 «TITANIUM NEURAL GLASS» — 5 НОВЫХ API ----------

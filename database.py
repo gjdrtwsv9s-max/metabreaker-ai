@@ -306,10 +306,20 @@ def init_db():
                 user_id INTEGER NOT NULL,
                 stars_amount INTEGER NOT NULL,
                 target TEXT DEFAULT '',
+                currency TEXT DEFAULT 'STARS',
+                payout_amount_text TEXT DEFAULT '',
                 status TEXT DEFAULT 'pending',
                 created_at TEXT
             )"""
         )
+        for _pp_col in (
+            "ALTER TABLE partner_payouts ADD COLUMN currency TEXT DEFAULT 'STARS'",
+            "ALTER TABLE partner_payouts ADD COLUMN payout_amount_text TEXT DEFAULT ''",
+        ):
+            try:
+                cursor.execute(_pp_col)
+            except Exception:
+                pass
 
         cursor.execute(
             """CREATE TABLE IF NOT EXISTS parser_licenses (
@@ -1595,7 +1605,33 @@ def credit_partner_revshare(buyer_user_id: int, paid_stars: int, pct: int = 25) 
     return ref_id, bonus
 
 
-def get_partner_stats(user_id: int) -> dict:
+STAR_USD_VALUE = 0.02  # 750 Stars ≈ $14.99 → $0.02 за 1 Star
+
+
+def _normalize_payout_currency(currency: str) -> str:
+    c = (currency or "USDT").strip().upper()
+    if c in ("TON", "GRAM", "TONCOIN"):
+        return "TON"
+    if c in ("STARS", "STAR", "XTR"):
+        return "STARS"
+    return "USDT"
+
+
+def format_payout_equivalent(stars_amount: int, currency: str, ton_usd_rate: float | None = None) -> tuple[str, float]:
+    cur = _normalize_payout_currency(currency)
+    usd_val = round(int(stars_amount) * STAR_USD_VALUE, 2)
+    if cur == "STARS":
+        return f"{int(stars_amount)} Stars", float(stars_amount)
+    if cur == "TON":
+        rate = float(ton_usd_rate or 0)
+        if rate <= 0:
+            rate = 1.5
+        ton_val = round(usd_val / rate, 3)
+        return f"{ton_val:.3f} TON (~${usd_val:.2f})", ton_val
+    return f"${usd_val:.2f} USDT", usd_val
+
+
+def get_partner_stats(user_id: int, ton_usd_rate: float | None = None) -> dict:
     with db_lock:
         cursor.execute(
             "SELECT COALESCE(partner_balance_stars, 0), COALESCE(partner_earned_total, 0) FROM users WHERE user_id = ?",
@@ -1607,28 +1643,46 @@ def get_partner_stats(user_id: int) -> dict:
         cursor.execute("SELECT COUNT(*) FROM users WHERE referred_by = ? AND is_pro = 1", (user_id,))
         refs_pro = cursor.fetchone()[0]
         cursor.execute(
-            "SELECT id, stars_amount, target, status, created_at FROM partner_payouts WHERE user_id = ? ORDER BY id DESC LIMIT 10",
+            """SELECT id, stars_amount, target, COALESCE(currency, 'STARS'), COALESCE(payout_amount_text, ''), status, created_at
+               FROM partner_payouts WHERE user_id = ? ORDER BY id DESC LIMIT 10""",
             (user_id,),
         )
         payouts = [
-            {"id": r[0], "stars": r[1], "target": r[2], "status": r[3], "created_at": r[4]}
+            {
+                "id": r[0],
+                "stars": r[1],
+                "target": r[2],
+                "currency": r[3] or "STARS",
+                "amount_text": r[4] or f"{r[1]} Stars",
+                "status": r[5],
+                "created_at": r[6],
+            }
             for r in cursor.fetchall()
         ]
+    bal_stars = int(row[0])
+    bal_usdt = round(bal_stars * STAR_USD_VALUE, 2)
+    rate = float(ton_usd_rate or 0)
+    bal_ton = round(bal_usdt / rate, 3) if rate > 0 else round(bal_usdt / 1.5, 3)
     return {
-        "balance_stars": int(row[0]),
+        "balance_stars": bal_stars,
+        "balance_usdt": bal_usdt,
+        "balance_ton": bal_ton,
+        "ton_usd_rate": round(rate, 4) if rate > 0 else 0,
+        "star_usd_rate": STAR_USD_VALUE,
         "earned_total": int(row[1]),
         "refs_total": int(refs_total),
         "refs_pro": int(refs_pro),
         "revshare_pct": 25,
+        "min_payout_stars": 100,
         "payouts": payouts,
     }
 
 
 def partner_redeem_reward(user_id: int, reward_key: str) -> tuple[bool, str]:
     catalog = {
-        "pro_3": (29, "pro", 3, "💎 PRO на 3 дня"),
-        "pack_25": (75, "credits", 25, "🎁 +25 кредитов во все разделы"),
-        "pro_30": (750, "pro", 30, "💎 PRO на 30 дней"),
+        "pro_3": (29, "pro", 3, "PRO на 3 дня"),
+        "pack_25": (75, "credits", 25, "+25 кредитов во все разделы"),
+        "pro_30": (750, "pro", 30, "PRO на 30 дней"),
     }
     if reward_key not in catalog:
         return False, "Неизвестная награда"
@@ -1638,37 +1692,49 @@ def partner_redeem_reward(user_id: int, reward_key: str) -> tuple[bool, str]:
         row = cursor.fetchone()
         bal = int(row[0]) if row else 0
         if bal < cost:
-            return False, f"Недостаточно партнёрских Stars ({bal}/{cost} ⭐)"
+            return False, f"Недостаточно партнёрских Stars ({bal}/{cost})"
         cursor.execute(
             "UPDATE users SET partner_balance_stars = partner_balance_stars - ? WHERE user_id = ?",
             (cost, user_id),
         )
         cursor.execute(
-            "INSERT INTO partner_payouts (user_id, stars_amount, target, status, created_at) VALUES (?, ?, ?, 'done', ?)",
-            (user_id, cost, f"Обмен: {label}", datetime.now().strftime("%Y-%m-%d %H:%M")),
+            "INSERT INTO partner_payouts (user_id, stars_amount, target, currency, payout_amount_text, status, created_at) VALUES (?, ?, ?, 'STARS', ?, 'done', ?)",
+            (user_id, cost, f"Обмен: {label}", f"{cost} Stars", datetime.now().strftime("%Y-%m-%d %H:%M")),
         )
         conn.commit()
     if kind == "pro":
         exp = grant_pro(user_id, days=val)
-        return True, f"🎉 Обменяно {cost} ⭐ → {label} (до {exp})!"
+        return True, f"Обменяно {cost} Stars → {label} (до {exp})"
     add_credits_all(user_id, val)
-    return True, f"🎉 Обменяно {cost} ⭐ → {label}!"
+    return True, f"Обменяно {cost} Stars → {label}"
 
 
-def partner_request_payout(user_id: int, target: str) -> tuple[bool, str, int]:
-    tgt = target.strip()[:120]
+def partner_request_payout(
+    user_id: int,
+    target: str,
+    currency: str = "USDT",
+    ton_usd_rate: float | None = None,
+) -> tuple[bool, str, int, str, str]:
+    cur = _normalize_payout_currency(currency)
+    tgt = (target or "").strip()[:140]
     if not tgt:
-        return False, "Укажи @username или USDT-кошелёк для вывода", 0
+        hints = {
+            "USDT": "Укажи TRC20 / TON кошелёк или @username (CryptoBot) для выплаты USDT",
+            "TON": "Укажи TON-кошелёк (UQ.../EQ...) или @username (CryptoBot) для выплаты TON",
+            "STARS": "Укажи свой @username в Telegram для начисления Stars",
+        }
+        return False, hints[cur], 0, cur, ""
     with db_lock:
         cursor.execute("SELECT COALESCE(partner_balance_stars, 0) FROM users WHERE user_id = ?", (user_id,))
         row = cursor.fetchone()
         bal = int(row[0]) if row else 0
         if bal < 100:
-            return False, f"Минимальный вывод — 100 ⭐ (сейчас у тебя {bal} ⭐)", 0
+            return False, f"Минимальный вывод — 100 Stars / $2.00 (сейчас {bal} Stars)", 0, cur, ""
+        amount_text, _ = format_payout_equivalent(bal, cur, ton_usd_rate)
         cursor.execute("UPDATE users SET partner_balance_stars = 0 WHERE user_id = ?", (user_id,))
         cursor.execute(
-            "INSERT INTO partner_payouts (user_id, stars_amount, target, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
-            (user_id, bal, tgt, datetime.now().strftime("%Y-%m-%d %H:%M")),
+            "INSERT INTO partner_payouts (user_id, stars_amount, target, currency, payout_amount_text, status, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+            (user_id, bal, tgt, cur, amount_text, datetime.now().strftime("%Y-%m-%d %H:%M")),
         )
         conn.commit()
-    return True, f"✅ Заявка на вывод {bal} ⭐ ({tgt}) отправлена админу!", bal
+    return True, f"Заявка на вывод {amount_text} ({cur}) отправлена администратору.", bal, cur, amount_text

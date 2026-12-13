@@ -1022,9 +1022,12 @@ def choose_whitepage_lang(call):
 # --- ОПЛАТА CRYPTOBOT ---
 
 CRYPTO_PRODUCTS = {
-    "buy_pro": ("14.99", "MetaBreaker Pro (30 дней)", "pro", 30, 750),
-    "buy_cpa_parser_30": ("6.99", "VIP Парсер CPA-Чатов (30 дней)", "cpa_parser", 30, 350),
-    "buy_cpa_parser_life": ("19.99", "VIP Парсер CPA-Чатов (НАВСЕГДА)", "cpa_parser", 0, 990),
+    "buy_pro": ("14.99", "MetaBreaker Pro (30 дней)", "pro", 30, 750, "USDT"),
+    "buy_pro_ton": ("14.99", "MetaBreaker Pro (30 дней)", "pro", 30, 750, "TON"),
+    "buy_cpa_parser_30": ("6.99", "VIP Парсер CPA-Чатов (30 дней)", "cpa_parser", 30, 350, "USDT"),
+    "buy_cpa_parser_30_ton": ("6.99", "VIP Парсер CPA-Чатов (30 дней)", "cpa_parser", 30, 350, "TON"),
+    "buy_cpa_parser_life": ("19.99", "VIP Парсер CPA-Чатов (НАВСЕГДА)", "cpa_parser", 0, 990, "USDT"),
+    "buy_cpa_parser_life_ton": ("19.99", "VIP Парсер CPA-Чатов (НАВСЕГДА)", "cpa_parser", 0, 990, "TON"),
 }
 
 
@@ -1032,18 +1035,30 @@ CRYPTO_PRODUCTS = {
 def process_buy_pro(call):
     safe_answer_callback(call.id)
     user_id = call.from_user.id
-    amount_usdt, prod_title, prod_kind, prod_days, _ = CRYPTO_PRODUCTS[call.data]
-    msg = bot.send_message(call.message.chat.id, "⏳ Создаю счет в CryptoBot...")
+    amount_usd, prod_title, prod_kind, prod_days, _, pay_asset = CRYPTO_PRODUCTS[call.data]
+    msg = bot.send_message(call.message.chat.id, f"⏳ Создаю счет в CryptoBot ({pay_asset})...")
 
     try:
         headers = {"Crypto-Pay-API-Token": CRYPTOBOT_TOKEN}
         inv_payload = f"user_{user_id}" if prod_kind == "pro" else f"cpaparser_{prod_days}_{user_id}"
-        payload = {
-            "asset": "USDT",
-            "amount": amount_usdt,
-            "description": f"{prod_title} для {user_id}",
-            "payload": inv_payload,
-        }
+        if pay_asset == "TON":
+            payload = {
+                "currency_type": "fiat",
+                "fiat": "USD",
+                "accepted_assets": "TON",
+                "amount": amount_usd,
+                "description": f"{prod_title} (TON) для {user_id}",
+                "payload": inv_payload,
+            }
+            price_label = f"${amount_usd} в TON (по курсу CryptoBot)"
+        else:
+            payload = {
+                "asset": "USDT",
+                "amount": amount_usd,
+                "description": f"{prod_title} для {user_id}",
+                "payload": inv_payload,
+            }
+            price_label = f"{amount_usd} USDT"
         r = requests.post("https://pay.crypt.bot/api/createInvoice", json=payload, headers=headers, timeout=15)
         data = r.json()
 
@@ -1054,7 +1069,7 @@ def process_buy_pro(call):
             user_states[f"pay_inv_{user_id}"] = invoice_id
 
             markup = types.InlineKeyboardMarkup()
-            markup.add(types.InlineKeyboardButton("💸 Оплатить в CryptoBot", url=pay_url))
+            markup.add(types.InlineKeyboardButton(f"💸 Оплатить {pay_asset} в CryptoBot", url=pay_url))
             markup.add(types.InlineKeyboardButton("✅ Я оплатил (Проверить)", callback_data=f"check_pay_{invoice_id}"))
             safe_edit_text(
                 call.message.chat.id,
@@ -1062,7 +1077,7 @@ def process_buy_pro(call):
                 text=(
                     f"💳 <b>Счет #{invoice_id} создан!</b>\n"
                     f"📦 Товар: <b>{prod_title}</b>\n"
-                    f"💵 К оплате: <b>{amount_usdt} USDT</b> по кнопке ниже.\n"
+                    f"💵 К оплате: <b>{price_label}</b> по кнопке ниже.\n"
                     f"После оплаты нажми «Я оплатил», чтобы я проверил статус."
                 ),
                 reply_markup=markup,
@@ -1127,11 +1142,15 @@ def check_payment(call):
                 adm_prod = f"Pro (до {expiry})"
 
             try:
+                paid_asset = str(paid_invoice.get("paid_asset") or paid_invoice.get("asset") or "USDT").upper()
                 ref_id, bonus_stars = database.credit_partner_revshare(user_id, rev_base, pct=25)
                 if ref_id and bonus_stars > 0:
+                    usdt_eq = round(bonus_stars * 0.02, 2)
                     bot.send_message(
                         ref_id,
-                        f"🤝 <b>Партнёрка 2.0 — Ревшара 25% с CryptoBot!</b>\n⭐ Начислено <b>+{bonus_stars} Stars</b> на партнёрский баланс!",
+                        f"🤝 <b>Партнёрка — Ревшара 25% ({paid_asset} CryptoBot)!</b>\n"
+                        f"Начислено <b>+{bonus_stars} Stars</b> (≈ ${usdt_eq:.2f} USDT).\n"
+                        f"Вывести можно в USDT, TON или Stars в разделе «Партнёрка» в Студии.",
                         parse_mode="HTML",
                     )
             except Exception:
@@ -4331,9 +4350,11 @@ def _send_cpa_chat_parser_paywall(chat_id: int):
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
         types.InlineKeyboardButton("⭐ Открыть на 30 дней — 350 Stars", callback_data="stars_cpa_parser_30"),
-        types.InlineKeyboardButton("👑 Открыть НАВСЕГДА — 990 Stars 🔥", callback_data="stars_cpa_parser_life"),
-        types.InlineKeyboardButton("💎 CryptoBot: 30 дней — 6.99 USDT", callback_data="buy_cpa_parser_30"),
-        types.InlineKeyboardButton("💎 CryptoBot: НАВСЕГДА — 19.99 USDT", callback_data="buy_cpa_parser_life"),
+        types.InlineKeyboardButton("👑 Открыть НАВСЕГДА — 990 Stars", callback_data="stars_cpa_parser_life"),
+        types.InlineKeyboardButton("💵 CryptoBot USDT: 30 дней — 6.99 USDT", callback_data="buy_cpa_parser_30"),
+        types.InlineKeyboardButton("💎 CryptoBot TON: 30 дней — $6.99 в TON", callback_data="buy_cpa_parser_30_ton"),
+        types.InlineKeyboardButton("💵 CryptoBot USDT: НАВСЕГДА — 19.99 USDT", callback_data="buy_cpa_parser_life"),
+        types.InlineKeyboardButton("💎 CryptoBot TON: НАВСЕГДА — $19.99 в TON", callback_data="buy_cpa_parser_life_ton"),
     )
     bot.send_message(
         chat_id,

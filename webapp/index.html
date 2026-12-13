@@ -405,6 +405,21 @@
   }
   .q-bar { height: 3px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin-top: 7px; }
   .q-bar-fill { height: 100%; background: var(--ink); border-radius: 99px; }
+  .prt-cur-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    background: var(--surface-2); padding: 3px; border-radius: 11px; margin-bottom: 8px;
+  }
+  .prt-cur-btn {
+    border: none; border-radius: 8px; padding: 7px 4px; background: transparent;
+    color: var(--muted); font-family: var(--mono); font-size: 11.5px; font-weight: 700; cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .prt-cur-btn.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(22,22,24,0.08); }
+  .crypto-pending-box {
+    display: none; margin-top: 10px; padding: 11px 12px; border-radius: 12px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+  }
+  .crypto-pending-box.show { display: block; }
 
   .input, .textarea, .select {
     width: 100%; background: var(--surface-in); color: var(--ink);
@@ -1766,7 +1781,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         </div>
         <button class="bill-btn-white" onclick="buyStars('stars_cpa_parser_30')"><span>Доступ на 30 дней</span><span class="bill-btn-mono">350 Stars</span></button>
         <button class="bill-btn-outline" onclick="buyStars('stars_cpa_parser_life')"><span>Бессрочная лицензия</span><span class="bill-btn-mono">990 Stars</span></button>
-        <div style="font-size:11px;color:rgba(255,255,255,0.48);text-align:center;margin-top:10px;">Оплата в USDT доступна через команду /parse_chats в боте</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+          <button class="bill-btn-outline" style="margin-top:0;padding:10px 11px;font-size:12px;" onclick="buyCryptoBot('USDT','cpa_parser_30')"><span>30д USDT</span><span class="bill-btn-mono">$6.99</span></button>
+          <button class="bill-btn-outline" style="margin-top:0;padding:10px 11px;font-size:12px;" onclick="buyCryptoBot('TON','cpa_parser_30')"><span>30д TON</span><span class="bill-btn-mono">$6.99</span></button>
+          <button class="bill-btn-outline" style="margin-top:0;padding:10px 11px;font-size:12px;" onclick="buyCryptoBot('USDT','cpa_parser_life')"><span>Навсегда USDT</span><span class="bill-btn-mono">$19.99</span></button>
+          <button class="bill-btn-outline" style="margin-top:0;padding:10px 11px;font-size:12px;" onclick="buyCryptoBot('TON','cpa_parser_life')"><span>Навсегда TON</span><span class="bill-btn-mono">$19.99</span></button>
+        </div>
+        <div id="crypto-pending-cpa" class="crypto-pending-box"></div>
       </div>
 
       <!-- Рабочая форма для владельцев VIP-доступа и Админа -->
@@ -2194,10 +2215,15 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
           <span>Оплатить в Telegram Stars</span>
           <span class="bill-btn-mono">750 Stars</span>
         </button>
-        <button class="bill-btn-outline" onclick="buyCryptoBot()">
+        <button class="bill-btn-outline" onclick="buyCryptoBot('USDT','pro_30')">
           <span>Оплатить USDT (CryptoBot)</span>
           <span class="bill-btn-mono">$14.99</span>
         </button>
+        <button class="bill-btn-outline" onclick="buyCryptoBot('TON','pro_30')">
+          <span>Оплатить TON (CryptoBot)</span>
+          <span class="bill-btn-mono">$14.99</span>
+        </button>
+        <div id="crypto-pending-pro" class="crypto-pending-box"></div>
       </div>
 
       <!-- ПРОБНЫЙ ПЕРИОД -->
@@ -3017,10 +3043,43 @@ async function buyStars(plan) {
     else window.open(d.invoice_url, '_blank');
   } catch(e){ toast(e.message); }
 }
-async function buyCryptoBot() {
+let _lastCryptoInvoiceId = '';
+async function buyCryptoBot(asset = 'USDT', plan = 'pro_30') {
   haptic('heavy');
-  try { const d = await apiPost('/api/pay/cryptobot', {}); if (tg?.openTelegramLink) tg.openTelegramLink(d.pay_url); else window.open(d.pay_url,'_blank'); }
-  catch(e){ toast(e.message); }
+  try {
+    const d = await apiPost('/api/pay/cryptobot', { asset, plan });
+    _lastCryptoInvoiceId = d.invoice_id || '';
+    const boxId = plan.startsWith('cpa_parser') ? 'crypto-pending-cpa' : 'crypto-pending-pro';
+    const box = document.getElementById(boxId);
+    if (box) {
+      const amtHint = d.asset === 'TON' && d.approx_ton ? `≈ ${d.approx_ton} TON ($${d.amount_usd})` : `$${d.amount_usd} USDT`;
+      box.innerHTML = `<div style="font-size:11.5px;color:rgba(255,255,255,0.82);margin-bottom:8px;">Счёт <b>#${escapeHtml(d.invoice_id)}</b> · ${escapeHtml(amtHint)} открыт в CryptoBot.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <a class="bill-btn-outline" style="margin-top:0;justify-content:center;padding:9px;font-size:12px;text-decoration:none;" href="${d.pay_url}" target="_blank">Открыть счёт</a>
+          <button class="bill-btn-white" style="justify-content:center;padding:9px;font-size:12px;" onclick="checkCryptoBotPayment('${escapeHtml(d.invoice_id)}','${boxId}',this)">Проверить оплату</button>
+        </div>`;
+      box.classList.add('show');
+    }
+    if (tg?.openTelegramLink) tg.openTelegramLink(d.pay_url);
+    else window.open(d.pay_url, '_blank');
+  } catch(e){ toast(e.message); }
+}
+async function checkCryptoBotPayment(invoiceId, boxId, btnEl) {
+  haptic('medium');
+  const orig = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Проверяю...'; }
+  try {
+    const d = await apiPost('/api/pay/cryptobot/check', { invoice_id: invoiceId || _lastCryptoInvoiceId });
+    toast(d.message || 'Проверено');
+    if (d.paid) {
+      launchConfetti();
+      const box = document.getElementById(boxId);
+      if (box) box.classList.remove('show');
+      if (d.me) renderMe(d.me);
+      else loadMe();
+    }
+  } catch(e) { toast(e.message); }
+  finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; } }
 }
 async function redeemPromo() {
   const code = document.getElementById('promo-in').value.trim(); if (!code) return toast('Введи промокод');
@@ -4231,18 +4290,49 @@ async function runAdFatigue() {
   } catch(e) { toast(e.message); }
 }
 
+let _partnerData = null;
+let _partnerPayoutCur = 'USDT';
+
+function setPartnerCurrency(cur) {
+  haptic('light');
+  _partnerPayoutCur = cur;
+  document.querySelectorAll('.prt-cur-btn').forEach(b => b.classList.toggle('active', b.dataset.pcur === cur));
+  const inp = document.getElementById('prt-tgt');
+  const est = document.getElementById('prt-est');
+  const hints = {
+    USDT: 'TRC20 / TON адрес или @username (CryptoBot)',
+    TON: 'TON-кошелёк (UQ.../EQ...) или @username',
+    STARS: '@username в Telegram для начисления Stars',
+  };
+  if (inp) inp.placeholder = hints[cur] || hints.USDT;
+  if (est && _partnerData) {
+    const d = _partnerData;
+    if (cur === 'USDT') est.textContent = `К выводу: $${Number(d.balance_usdt || 0).toFixed(2)} USDT · мин. $2.00 (100 Stars)`;
+    else if (cur === 'TON') est.textContent = `К выводу: ${Number(d.balance_ton || 0).toFixed(3)} TON (≈ $${Number(d.balance_usdt || 0).toFixed(2)}) · мин. 100 Stars`;
+    else est.textContent = `К выводу: ${d.balance_stars || 0} Stars · мин. 100 Stars`;
+  }
+}
+
 async function loadPartner() {
   const el = document.getElementById('partner-body'); if (!el) return;
   try {
     const r = await smartFetch('/api/v9/partner', { headers: authHeaders(false) }, 2);
     const d = await r.json();
+    _partnerData = d;
+    const hist = (d.payouts || []).slice(0, 5).map(p => {
+      const st = p.status === 'done' ? 'Выполнено' : 'В обработке';
+      return `<div class="prt-row" style="padding:8px 0;">
+        <div style="min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.amount_text || (p.stars + ' Stars'))} · ${escapeHtml(p.currency || 'STARS')}</div><div style="font-family:var(--mono);font-size:10px;color:var(--muted);">${escapeHtml(p.target)} · ${escapeHtml(p.created_at || '')}</div></div>
+        <span class="q-status-done">${st}</span>
+      </div>`;
+    }).join('');
     el.innerHTML = `
       <div class="prt-kpi-grid">
-        <div class="prt-kpi"><div class="prt-kpi-lbl">Баланс</div><div class="prt-kpi-val">${d.balance_stars} <span class="prt-kpi-unit">Stars</span></div></div>
-        <div class="prt-kpi"><div class="prt-kpi-lbl">Начислено</div><div class="prt-kpi-val">${d.earned_total} <span class="prt-kpi-unit">Stars</span></div></div>
-        <div class="prt-kpi"><div class="prt-kpi-lbl">Реф / PRO</div><div class="prt-kpi-val">${d.refs_total} <span class="prt-kpi-unit">/ ${d.refs_pro}</span></div></div>
+        <div class="prt-kpi"><div class="prt-kpi-lbl">Баланс</div><div class="prt-kpi-val">${d.balance_stars} <span class="prt-kpi-unit">Stars</span></div><div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:2px;">≈ $${Number(d.balance_usdt || 0).toFixed(2)}</div></div>
+        <div class="prt-kpi"><div class="prt-kpi-lbl">Начислено</div><div class="prt-kpi-val">${d.earned_total} <span class="prt-kpi-unit">Stars</span></div><div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:2px;">25% ревшара</div></div>
+        <div class="prt-kpi"><div class="prt-kpi-lbl">Реф / PRO</div><div class="prt-kpi-val">${d.refs_total} <span class="prt-kpi-unit">/ ${d.refs_pro}</span></div><div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:2px;">все оплаты</div></div>
       </div>
-      <div style="font-size:12px;color:var(--muted);line-height:1.45;">25% с каждой оплаты PRO приглашённых пользователей. Доступен обмен на подписку или вывод от 100 Stars.</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;">Начисление 25% с оплат приглашённых (Stars, USDT, TON). Доступен обмен на подписку или вывод в USDT, TON и Telegram Stars.</div>
       <div class="prt-ledger">
         <div class="prt-row">
           <div><div class="blr-title">PRO на 3 дня</div><div class="blr-sub">29 Stars</div></div>
@@ -4257,18 +4347,27 @@ async function loadPartner() {
           <button class="blr-btn" onclick="partnerRedeem('pro_30')">Обменять</button>
         </div>
       </div>
+      <div class="sec-mini-label" style="margin-top:6px;">Вывод средств</div>
+      <div class="prt-cur-seg">
+        <button type="button" class="prt-cur-btn ${_partnerPayoutCur==='USDT'?'active':''}" data-pcur="USDT" onclick="setPartnerCurrency('USDT')">USDT</button>
+        <button type="button" class="prt-cur-btn ${_partnerPayoutCur==='TON'?'active':''}" data-pcur="TON" onclick="setPartnerCurrency('TON')">TON</button>
+        <button type="button" class="prt-cur-btn ${_partnerPayoutCur==='STARS'?'active':''}" data-pcur="STARS" onclick="setPartnerCurrency('STARS')">Stars</button>
+      </div>
+      <div id="prt-est" style="font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:8px;"></div>
       <div style="display:flex;gap:6px;align-items:center;">
-        <input id="prt-tgt" class="input" style="margin:0" placeholder="@username или USDT-кошелёк (от 100 Stars)">
+        <input id="prt-tgt" class="input" style="margin:0" placeholder="TRC20 / TON адрес или @username (CryptoBot)">
         <button class="btn btn-glow btn-sm" style="padding:11px 14px;" onclick="partnerPayout()">Вывести</button>
-      </div>`;
+      </div>
+      ${hist ? `<div class="sec-mini-label" style="margin-top:14px;">История операций</div><div class="prt-ledger" style="margin:0;">${hist}</div>` : ''}`;
+    setPartnerCurrency(_partnerPayoutCur);
   } catch(e) { el.textContent = 'Ошибка загрузки партнёрки'; }
 }
 async function partnerRedeem(key) {
   try { const d = await apiPost('/api/v9/partner/redeem', { reward_key: key }); toast(d.message); if (d.me) renderMe(d.me); loadPartner(); } catch(e) { toast(e.message); }
 }
 async function partnerPayout() {
-  const target = document.getElementById('prt-tgt').value.trim(); if (!target) return toast('Укажи @username или кошелёк');
-  try { const d = await apiPost('/api/v9/partner/payout', { target }); toast(d.message); loadPartner(); } catch(e) { toast(e.message); }
+  const target = document.getElementById('prt-tgt').value.trim(); if (!target) return toast('Укажи реквизиты для вывода');
+  try { const d = await apiPost('/api/v9/partner/payout', { target, currency: _partnerPayoutCur }); toast(d.message); loadPartner(); } catch(e) { toast(e.message); }
 }
 
 /* ==========================================================

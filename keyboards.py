@@ -118,19 +118,21 @@ def get_shop_kb(lang: str = "ru"):
     markup = types.InlineKeyboardMarkup(row_width=1)
     if lang == "en":
         markup.add(
-            types.InlineKeyboardButton("⚡ PRO Test-Drive (3 days) — 29 Stars 🔥", callback_data="stars_pro_3"),
+            types.InlineKeyboardButton("⚡ PRO Test-Drive (3 days) — 29 Stars", callback_data="stars_pro_3"),
             types.InlineKeyboardButton("⭐ +25 Credits Pack — 75 Stars", callback_data="stars_pack_25"),
             types.InlineKeyboardButton("⭐ +100 Credits Pack — 250 Stars", callback_data="stars_pack_100"),
             types.InlineKeyboardButton("⭐ Pro Unlimited (30d) — 750 Stars", callback_data="stars_pro_30"),
-            types.InlineKeyboardButton("💎 Pro Unlimited (30d) — 14.99 USDT (CryptoBot)", callback_data="buy_pro"),
+            types.InlineKeyboardButton("💵 Pro Unlimited (30d) — 14.99 USDT (CryptoBot)", callback_data="buy_pro"),
+            types.InlineKeyboardButton("💎 Pro Unlimited (30d) — TON (CryptoBot)", callback_data="buy_pro_ton"),
         )
     else:
         markup.add(
-            types.InlineKeyboardButton("⚡ Тест-драйв PRO (3 дня) — 29 Stars 🔥", callback_data="stars_pro_3"),
+            types.InlineKeyboardButton("⚡ Тест-драйв PRO (3 дня) — 29 Stars", callback_data="stars_pro_3"),
             types.InlineKeyboardButton("⭐ Пакет +25 кредитов — 75 Stars", callback_data="stars_pack_25"),
             types.InlineKeyboardButton("⭐ Пакет +100 кредитов — 250 Stars", callback_data="stars_pack_100"),
             types.InlineKeyboardButton("⭐ Подписка Pro (30 дней) — 750 Stars", callback_data="stars_pro_30"),
-            types.InlineKeyboardButton("💎 Подписка Pro (30 дней) — 14.99 USDT (CryptoBot)", callback_data="buy_pro"),
+            types.InlineKeyboardButton("💵 Подписка Pro (30 дней) — 14.99 USDT (CryptoBot)", callback_data="buy_pro"),
+            types.InlineKeyboardButton("💎 Подписка Pro (30 дней) — TON (CryptoBot)", callback_data="buy_pro_ton"),
         )
     return markup
 
