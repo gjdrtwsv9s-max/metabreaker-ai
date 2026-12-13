@@ -280,14 +280,14 @@ async def health():
 
 
 @app.get("/api/me")
-async def api_me(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_me(request: Request, x_tg_init_data: str | None = Header(default=None)):
     return _build_me_payload(_resolve_user(request, x_tg_init_data))
 
 
 # ---------- КОЛЕСО ФОРТУНЫ, DAILY, ПРОМОКОДЫ, ОПЛАТА ----------
 
 @app.post("/api/wheel/spin")
-async def api_wheel_spin(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_wheel_spin(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
@@ -297,7 +297,7 @@ async def api_wheel_spin(request: Request, x_tg_init_data: str | None = Header(d
 
 
 @app.post("/api/daily")
-async def api_daily(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_daily(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
@@ -310,7 +310,7 @@ class PromoReq(BaseModel):
 
 
 @app.post("/api/promo")
-async def api_promo(body: PromoReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_promo(body: PromoReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
@@ -323,7 +323,7 @@ class PayReq(BaseModel):
 
 
 @app.post("/api/pay/stars")
-async def api_pay_stars(body: PayReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_pay_stars(body: PayReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Оплата Stars доступна внутри Telegram.")
@@ -383,7 +383,7 @@ class CryptoPayReq(BaseModel):
 
 
 @app.post("/api/pay/cryptobot")
-async def api_pay_cryptobot(
+def api_pay_cryptobot(
     body: CryptoPayReq | None = None,
     request: Request = None,
     x_tg_init_data: str | None = Header(default=None),
@@ -438,7 +438,7 @@ class CryptoCheckReq(BaseModel):
 
 
 @app.post("/api/pay/cryptobot/check")
-async def api_pay_cryptobot_check(
+def api_pay_cryptobot_check(
     body: CryptoCheckReq,
     request: Request,
     x_tg_init_data: str | None = Header(default=None),
@@ -517,7 +517,7 @@ class AiChatReq(BaseModel):
 
 
 @app.post("/api/ai/chat")
-async def api_ai_chat(body: AiChatReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_ai_chat(body: AiChatReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     uid = user["id"]
     if body.reset:
@@ -567,7 +567,7 @@ class TopicReq(BaseModel):
 
 
 @app.post("/api/ai/reels")
-async def api_ai_reels(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_ai_reels(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "ai")
     prompt = (
@@ -582,7 +582,7 @@ async def api_ai_reels(body: TopicReq, request: Request, x_tg_init_data: str | N
 
 
 @app.post("/api/ai/ad-text")
-async def api_ai_ad_text(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_ai_ad_text(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "ai")
     prompt = f"Напиши 3 ярких продающих варианта рекламного текста (заголовок + оффер + CTA) для темы: «{body.topic}»."
@@ -618,14 +618,14 @@ def api_ai_tts(body: TtsReq, request: Request, x_tg_init_data: str | None = Head
 
 
 @app.post("/api/ai/transcribe")
-async def api_ai_transcribe(
+def api_ai_transcribe(
     request: Request,
     file: UploadFile = File(...),
     x_tg_init_data: str | None = Header(default=None),
 ):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "ai")
-    raw = await file.read()
+    raw = file.file.read()
     if len(raw) > 20 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Файл больше 20 МБ")
     full_text, srt = video_gen.transcribe_media_file(raw, file.filename or "audio.mp3")
@@ -639,7 +639,7 @@ async def api_ai_transcribe(
 
 
 @app.post("/api/ai/audit-creative")
-async def api_ai_audit_creative(
+def api_ai_audit_creative(
     request: Request,
     file: UploadFile = File(...),
     platform: str = Form("Facebook / Instagram"),
@@ -648,7 +648,7 @@ async def api_ai_audit_creative(
     """УНИКАЛЬНАЯ ФИЧА: ИИ-Аудитор Креативов — оценка CTR, риска бана и 3 правки."""
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "ai")
-    raw = await file.read()
+    raw = file.file.read()
     bio = io.BytesIO()
     with Image.open(io.BytesIO(raw)) as im:
         im.convert("RGB").thumbnail((1024, 1024))
@@ -684,7 +684,7 @@ async def api_ai_audit_creative(
 
 
 @app.post("/api/ai/ab-battle")
-async def api_ai_ab_battle(
+def api_ai_ab_battle(
     request: Request,
     file_a: UploadFile = File(...),
     file_b: UploadFile = File(...),
@@ -703,8 +703,8 @@ async def api_ai_ab_battle(
             rgb.save(bio, "JPEG", quality=82)
         return base64.b64encode(bio.getvalue()).decode("utf-8")
 
-    b64_a = _prep_b64(await file_a.read())
-    b64_b = _prep_b64(await file_b.read())
+    b64_a = _prep_b64(file_a.file.read())
+    b64_b = _prep_b64(file_b.file.read())
 
     try:
         resp = whisper_client.chat.completions.create(
@@ -752,7 +752,7 @@ async def api_ai_ab_battle(
 
 
 @app.post("/api/creative/spy-remix")
-async def api_creative_spy_remix(
+def api_creative_spy_remix(
     request: Request,
     file: UploadFile = File(...),
     target_lang: str = Form("Russian"),
@@ -761,7 +761,7 @@ async def api_creative_spy_remix(
     """УНИКАЛЬНАЯ ФИЧА: Spy Remix 1-Click — превращает чужой креатив в 100% уникальный новый арт + свежий хук!"""
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "creative")
-    raw = await file.read()
+    raw = file.file.read()
     bio = io.BytesIO()
     with Image.open(io.BytesIO(raw)) as im:
         rgb = im.convert("RGB")
@@ -851,16 +851,19 @@ def api_video_faceless_reels(body: FacelessReelsReq, request: Request, x_tg_init
 # ---------- КРЕАТИВЫ (ВСЕ ФУНКЦИИ) ----------
 
 @app.post("/api/creative/hd")
-async def api_creative_hd(request: Request, file: UploadFile = File(...), x_tg_init_data: str | None = Header(default=None)):
+def api_creative_hd(request: Request, file: UploadFile = File(...), x_tg_init_data: str | None = Header(default=None)):
+    import gc
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "creative")
-    raw = await file.read()
+    raw = file.file.read()
     uid_tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"wa_hd_in_{uid_tag}.jpg")
     op = temp_path(f"wa_hd_out_{uid_tag}.jpg")
     try:
         with Image.open(io.BytesIO(raw)) as im:
-            im.convert("RGB").save(ip, "JPEG", quality=92)
+            im_rgb = im.convert("RGB")
+            im_rgb.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+            im_rgb.save(ip, "JPEG", quality=92)
         image_gen.enhance_photo_hd(ip, op)
         with open(ip, "rb") as f1, open(op, "rb") as f2:
             b1 = base64.b64encode(f1.read()).decode("utf-8")
@@ -869,26 +872,29 @@ async def api_creative_hd(request: Request, file: UploadFile = File(...), x_tg_i
         return {"ok": True, "before_url": f"data:image/jpeg;base64,{b1}", "after_url": f"data:image/jpeg;base64,{b2}", "me": _build_me_payload(user)}
     finally:
         safe_remove(ip, op)
+        gc.collect()
 
 
 @app.post("/api/creative/multi-uniq")
-async def api_creative_multi_uniq(
+def api_creative_multi_uniq(
     request: Request,
     file: UploadFile = File(...),
     copies: int = Form(5),
     mirror: bool = Form(True),
     x_tg_init_data: str | None = Header(default=None),
 ):
+    import gc
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "creative")
     copies = max(2, min(10, copies))
-    raw = await file.read()
+    raw = file.file.read()
     uid_tag = uuid.uuid4().hex[:8]
     zip_path = temp_path(f"wa_muniq_{uid_tag}.zip")
     temp_variants = []
     try:
         with Image.open(io.BytesIO(raw)) as im:
-            src_copy = im.copy()
+            src_copy = im.convert("RGB")
+            src_copy.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
         orig_md5 = hashlib.md5(raw).hexdigest()[:10]
         hashes = []
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -903,10 +909,11 @@ async def api_creative_multi_uniq(
         return {"ok": True, "download_url": dl_url, "orig_md5": orig_md5, "hashes": hashes, "me": _build_me_payload(user)}
     finally:
         safe_remove(*temp_variants)
+        gc.collect()
 
 
 @app.post("/api/creative/photo-ops")
-async def api_creative_photo_ops(
+def api_creative_photo_ops(
     request: Request,
     file: UploadFile = File(...),
     mode: str = Form("text"),
@@ -914,29 +921,32 @@ async def api_creative_photo_ops(
     x_tg_init_data: str | None = Header(default=None),
 ):
     """Универсальный обработчик фото: text | localize | add_wm | remove_wm | noise."""
+    import gc
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "creative")
-    raw = await file.read()
+    raw = file.file.read()
     uid_tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"wa_pop_in_{uid_tag}.jpg")
     op = temp_path(f"wa_pop_out_{uid_tag}.jpg")
     note = ""
     try:
         with Image.open(io.BytesIO(raw)) as src:
-            src.convert("RGB").save(ip, "JPEG", quality=94)
+            src_rgb = src.convert("RGB")
+            src_rgb.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+            src_rgb.save(ip, "JPEG", quality=93)
 
         if mode == "noise":
             image_gen.apply_ai_noise(ip, op)
-            note = "🛡️ Anti-AI шум наложен!"
+            note = "Anti-AI шум наложен."
         elif mode == "remove_wm":
             with Image.open(ip) as src:
-                image_gen.remove_watermark_blur(src).convert("RGB").save(op, "JPEG", quality=95)
-            note = "🧽 Вотермарк удалён (OpenCV Inpainting)!"
+                image_gen.remove_watermark_blur(src).convert("RGB").save(op, "JPEG", quality=94)
+            note = "Вотермарк удалён."
         elif mode == "add_wm":
             wm_text = param.strip() or "@MetaBreakerAI"
             with Image.open(ip) as src:
-                image_gen.apply_custom_watermark(src, wm_text).convert("RGB").save(op, "JPEG", quality=95)
-            note = f"💧 Вотермарк «{wm_text}» добавлен!"
+                image_gen.apply_custom_watermark(src, wm_text).convert("RGB").save(op, "JPEG", quality=94)
+            note = f"Вотермарк «{wm_text}» добавлен."
         elif mode == "localize":
             target_lang = param.strip() or "English"
             b64 = base64.b64encode(Path(ip).read_bytes()).decode("utf-8")
@@ -948,19 +958,20 @@ async def api_creative_photo_ops(
             if tr.startswith("ERROR"):
                 raise HTTPException(status_code=502, detail=tr)
             with Image.open(ip) as src:
-                image_gen.draw_wrapped_caption(src, tr.strip(), add_gradient=True).convert("RGB").save(op, "JPEG", quality=95)
-            note = f"🌍 Перевод ({target_lang}): {tr.strip()}"
+                image_gen.draw_wrapped_caption(src, tr.strip(), add_gradient=True).convert("RGB").save(op, "JPEG", quality=94)
+            note = f"Перевод ({target_lang}): {tr.strip()}"
         else:
             caption = param.strip() or "MetaBreaker AI"
             with Image.open(ip) as src:
-                image_gen.draw_wrapped_caption(src, caption, add_gradient=True).convert("RGB").save(op, "JPEG", quality=95)
-            note = f"✍️ Текст наложен!"
+                image_gen.draw_wrapped_caption(src, caption, add_gradient=True).convert("RGB").save(op, "JPEG", quality=94)
+            note = "Текст наложен."
 
         b64_out = base64.b64encode(Path(op).read_bytes()).decode("utf-8")
         database.spend_credit(user["id"], "creative")
         return {"ok": True, "image_data_url": f"data:image/jpeg;base64,{b64_out}", "note": note, "me": _build_me_payload(user)}
     finally:
         safe_remove(ip, op)
+        gc.collect()
 
 
 class WhitePageReq(BaseModel):
@@ -969,7 +980,7 @@ class WhitePageReq(BaseModel):
 
 
 @app.post("/api/creative/whitepage")
-async def api_whitepage(body: WhitePageReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_whitepage(body: WhitePageReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "creative")
     bio = tools_module.generate_whitepage_zip(body.niche, lang=body.lang)
@@ -1078,44 +1089,58 @@ def api_mockup(body: MockupReq, request: Request, x_tg_init_data: str | None = H
 
 # ---------- ВИДЕО-СТУДИЯ (ВСЕ ФУНКЦИИ ВИДЕО!) ----------
 
+def _ffmpeg_bin() -> str:
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
+
+
 @app.post("/api/video/reels916")
-async def api_video_reels916(request: Request, file: UploadFile = File(...), x_tg_init_data: str | None = Header(default=None)):
+def api_video_reels916(request: Request, file: UploadFile = File(...), x_tg_init_data: str | None = Header(default=None)):
+    import gc, subprocess
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
-    raw = await file.read()
+    raw = file.file.read()
     if len(raw) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Видео больше 25 МБ")
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"wa_v916_in_{tag}.mp4")
     op = temp_path(f"wa_v916_out_{tag}.mp4")
-    src_clip = out_clip = None
     try:
         Path(ip).write_bytes(raw)
-        from moviepy.editor import VideoFileClip
-        src_clip = VideoFileClip(ip)
-        out_clip = src_clip.fl_image(lambda fr: video_gen._make_916_blur_frame(fr, 720, 1280))
-        out_clip.write_videofile(op, codec="libx264", audio_codec="aac", bitrate="2800k", preset="ultrafast", logger=None)
+        cmd = [
+            _ffmpeg_bin(), "-y", "-i", ip,
+            "-filter_complex",
+            "[0:v]split=2[bg][fg];[bg]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=18:4[b];[fg]scale=720:1280:force_original_aspect_ratio=decrease[f];[b][f]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]",
+            "-map", "[v]", "-map", "0:a?",
+            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "2200k",
+            "-c:a", "aac", "-b:a", "128k", "-threads", "2", "-movflags", "+faststart",
+            op,
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90)
+        if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
+            raise HTTPException(status_code=400, detail="Не удалось сконвертировать видео в 9:16")
         dl_url = _register_download(op, "reels_9x16.mp4", "video/mp4")
         database.spend_credit(user["id"], "video")
         return {"ok": True, "video_url": dl_url, "me": _build_me_payload(user)}
     finally:
-        for c in (out_clip, src_clip):
-            if c:
-                try: c.close()
-                except Exception: pass
         safe_remove(ip)
+        gc.collect()
 
 
 @app.post("/api/video/subtitles")
-async def api_video_subtitles(
+def api_video_subtitles(
     request: Request,
     file: UploadFile = File(...),
     style: str = Form("tiktok"),
     x_tg_init_data: str | None = Header(default=None),
 ):
+    import gc
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
-    raw = await file.read()
+    raw = file.file.read()
     if len(raw) > 25 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Видео больше 25 МБ")
     tag = uuid.uuid4().hex[:8]
@@ -1145,7 +1170,7 @@ async def api_video_subtitles(
             ovl = video_gen._render_caption_overlay(tx, clip.w, clip.h, add_pill=(style == "cinema"), font_ratio=0.056, style=style)
             sub_clips.append(ImageClip(np.array(ovl)).set_start(st).set_end(en))
         final = CompositeVideoClip([clip, *sub_clips])
-        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", logger=None)
+        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=2, logger=None)
         dl_url = _register_download(op, f"subtitles_{style}.mp4", "video/mp4")
         database.spend_credit(user["id"], "video")
         return {"ok": True, "video_url": dl_url, "phrases": len(sub_clips), "me": _build_me_payload(user)}
@@ -1155,18 +1180,20 @@ async def api_video_subtitles(
                 try: c.close()
                 except Exception: pass
         safe_remove(ip, aud)
+        gc.collect()
 
 
 @app.post("/api/video/dub")
-async def api_video_dub(
+def api_video_dub(
     request: Request,
     file: UploadFile = File(...),
     target_lang: str = Form("English"),
     x_tg_init_data: str | None = Header(default=None),
 ):
+    import gc
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
-    raw = await file.read()
+    raw = file.file.read()
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"wa_vdub_in_{tag}.mp4")
     aud = temp_path(f"wa_vdub_aud_{tag}.mp3")
@@ -1193,7 +1220,7 @@ async def api_video_dub(
         if new_audio.duration > clip.duration:
             new_audio = new_audio.subclip(0, clip.duration)
         final = clip.set_audio(new_audio)
-        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", logger=None)
+        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=2, logger=None)
         dl_url = _register_download(op, f"dubbed_{target_lang}.mp4", "video/mp4")
         database.spend_credit(user["id"], "video")
         return {"ok": True, "video_url": dl_url, "translated": translated, "me": _build_me_payload(user)}
@@ -1203,75 +1230,74 @@ async def api_video_dub(
                 try: c.close()
                 except Exception: pass
         safe_remove(ip, aud, voice)
+        gc.collect()
 
 
 @app.post("/api/video/trim")
-async def api_video_trim(
+def api_video_trim(
     request: Request,
     file: UploadFile = File(...),
     start_sec: float = Form(0.0),
     end_sec: float = Form(5.0),
     x_tg_init_data: str | None = Header(default=None),
 ):
+    import gc, subprocess
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
     if start_sec < 0 or end_sec <= start_sec:
         raise HTTPException(status_code=400, detail="Конец должен быть больше начала")
-    raw = await file.read()
+    raw = file.file.read()
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"wa_vtr_in_{tag}.mp4")
     op = temp_path(f"wa_vtr_out_{tag}.mp4")
-    clip = sub = None
     try:
         Path(ip).write_bytes(raw)
-        from moviepy.editor import VideoFileClip
-        clip = VideoFileClip(ip)
-        if start_sec >= clip.duration:
-            raise HTTPException(status_code=400, detail=f"Начало больше длины видео ({clip.duration:.1f}с)")
-        sub = clip.subclip(start_sec, min(end_sec, clip.duration))
-        sub.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", logger=None)
+        dur = max(0.2, float(end_sec) - float(start_sec))
+        cmd = [
+            _ffmpeg_bin(), "-y", "-ss", f"{float(start_sec):.3f}", "-i", ip, "-t", f"{dur:.3f}",
+            "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-threads", "2", "-movflags", "+faststart",
+            op,
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+        if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
+            raise HTTPException(status_code=400, detail="Не удалось обрезать видео (проверь таймкоды)")
         dl_url = _register_download(op, "trimmed.mp4", "video/mp4")
         database.spend_credit(user["id"], "video")
         return {"ok": True, "video_url": dl_url, "me": _build_me_payload(user)}
     finally:
-        for c in (sub, clip):
-            if c:
-                try: c.close()
-                except Exception: pass
         safe_remove(ip)
+        gc.collect()
 
 
 @app.post("/api/video/convert")
-async def api_video_convert(request: Request, file: UploadFile = File(...), x_tg_init_data: str | None = Header(default=None)):
+def api_video_convert(request: Request, file: UploadFile = File(...), x_tg_init_data: str | None = Header(default=None)):
+    import gc, subprocess
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
-    raw = await file.read()
+    raw = file.file.read()
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"wa_vcv_in_{tag}.mp4")
     mp3 = temp_path(f"wa_vcv_{tag}.mp3")
     gif = temp_path(f"wa_vcv_{tag}.gif")
-    clip = gif_clip = None
     try:
         Path(ip).write_bytes(raw)
-        from moviepy.editor import VideoFileClip
-        clip = VideoFileClip(ip)
+        ff = _ffmpeg_bin()
         mp3_url = None
-        if clip.audio:
-            clip.audio.write_audiofile(mp3, logger=None)
+        r_mp3 = subprocess.run([ff, "-y", "-i", ip, "-vn", "-acodec", "libmp3lame", "-q:a", "4", "-threads", "2", mp3], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=45)
+        if r_mp3.returncode == 0 and os.path.exists(mp3) and os.path.getsize(mp3) > 512:
             mp3_url = _register_download(mp3, "audio.mp3", "audio/mpeg")
-        gif_clip = clip.subclip(0, min(5.0, clip.duration))
-        if gif_clip.w > 480:
-            gif_clip = gif_clip.resize(width=480)
-        gif_clip.write_gif(gif, fps=10, logger=None)
+        r_gif = subprocess.run(
+            [ff, "-y", "-i", ip, "-t", "5", "-vf", "fps=10,scale=480:-1:flags=lanczos", "-threads", "2", gif],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
+        )
+        if r_gif.returncode != 0 or not os.path.exists(gif) or os.path.getsize(gif) < 512:
+            raise HTTPException(status_code=400, detail="Не удалось сконвертировать видео в GIF")
         gif_url = _register_download(gif, "preview.gif", "image/gif")
         database.spend_credit(user["id"], "video")
         return {"ok": True, "mp3_url": mp3_url, "gif_url": gif_url, "me": _build_me_payload(user)}
     finally:
-        for c in (gif_clip, clip):
-            if c:
-                try: c.close()
-                except Exception: pass
         safe_remove(ip)
+        gc.collect()
 
 
 class UrlReq(BaseModel):
@@ -1279,7 +1305,7 @@ class UrlReq(BaseModel):
 
 
 @app.post("/api/video/download")
-async def api_video_download(body: UrlReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_video_download(body: UrlReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
     base_out = temp_path(f"wa_dl_{uuid.uuid4().hex[:8]}")
@@ -1288,12 +1314,16 @@ async def api_video_download(body: UrlReq, request: Request, x_tg_init_data: str
         "merge_output_format": "mp4",
         "outtmpl": f"{base_out}.%(ext)s",
         "max_filesize": 49 * 1024 * 1024,
+        "socket_timeout": 15,
         "quiet": True,
         "no_warnings": True,
         "nocheckcertificate": True,
     }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([body.url.strip()])
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.download([body.url.strip()])
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Не удалось скачать видео: {str(e)[:140]}")
     files = glob.glob(f"{base_out}.*")
     vid = next((f for f in files if f.endswith(".mp4")), files[0] if files else None)
     if not vid:
@@ -1312,7 +1342,7 @@ class BundleReq(BaseModel):
 
 
 @app.post("/api/tools/bundle")
-async def api_tools_bundle(body: BundleReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_bundle(body: BundleReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     """УНИКАЛЬНАЯ ФИЧА: Генератор полной арбитражной связки в 1 клик!"""
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
@@ -1343,7 +1373,7 @@ class QrReq(BaseModel):
 
 
 @app.post("/api/tools/qr")
-async def api_tools_qr(body: QrReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_qr(body: QrReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
     out = tools_module.generate_styled_qr(body.data, random.randint(10000, 99999), style=body.style)
@@ -1360,7 +1390,7 @@ class DomainReq(BaseModel):
 
 
 @app.post("/api/tools/domain")
-async def api_tools_domain(body: DomainReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_domain(body: DomainReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
     rep = re.sub(r"<[^>]+>", "", tools_module.check_domain_pro(body.domain))
@@ -1369,7 +1399,7 @@ async def api_tools_domain(body: DomainReq, request: Request, x_tg_init_data: st
 
 
 @app.post("/api/tools/shorten")
-async def api_tools_shorten(body: UrlReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_shorten(body: UrlReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
     short = tools_module.shorten_url(body.url)
@@ -1378,7 +1408,7 @@ async def api_tools_shorten(body: UrlReq, request: Request, x_tg_init_data: str 
 
 
 @app.post("/api/tools/landing")
-async def api_tools_landing(body: UrlReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_landing(body: UrlReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
     zp, cnt = tools_module.download_landing_zip(body.url, random.randint(10000, 99999))
@@ -1392,7 +1422,7 @@ class SpintaxReq(BaseModel):
 
 
 @app.post("/api/tools/spintax")
-async def api_tools_spintax(body: SpintaxReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_spintax(body: SpintaxReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
 
@@ -1410,7 +1440,7 @@ async def api_tools_spintax(body: SpintaxReq, request: Request, x_tg_init_data: 
 
 
 @app.post("/api/tools/keywords")
-async def api_tools_keywords(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_keywords(body: TopicReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
     ans = ask_pollinations(
@@ -1429,7 +1459,7 @@ class ProxyCheckReq(BaseModel):
 
 
 @app.post("/api/tools/proxies")
-async def api_tools_proxies(body: ProxyCheckReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tools_proxies(body: ProxyCheckReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "tools")
     plist = []
@@ -1464,7 +1494,7 @@ class TicketReq(BaseModel):
 
 
 @app.post("/api/support/ticket")
-async def api_support_ticket(body: TicketReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_support_ticket(body: TicketReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
@@ -1492,7 +1522,7 @@ async def api_support_ticket(body: TicketReq, request: Request, x_tg_init_data: 
 
 
 @app.get("/api/admin/overview")
-async def api_admin_overview(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_admin_overview(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if not database.is_user_admin(user["id"]):
         raise HTTPException(status_code=403, detail="Только для администратора")
@@ -1512,7 +1542,7 @@ class AdminActReq(BaseModel):
 
 
 @app.post("/api/admin/action")
-async def api_admin_action(body: AdminActReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_admin_action(body: AdminActReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if not database.is_user_admin(user["id"]):
         raise HTTPException(status_code=403, detail="Только для администратора")
@@ -1622,7 +1652,7 @@ def api_send_to_chat(body: SendToChatReq, request: Request, x_tg_init_data: str 
 # ---------- МОИ ПРОЕКТЫ (ИСТОРИЯ) ----------
 
 @app.get("/api/projects")
-async def api_projects(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_projects(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     return {"ok": True, "projects": database.list_projects(user["id"], limit=25)}
 
@@ -1630,7 +1660,7 @@ async def api_projects(request: Request, x_tg_init_data: str | None = Header(def
 # ---------- QUEST HUB & ЛИДЕРБОРД ----------
 
 @app.get("/api/quests")
-async def api_quests(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_quests(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     return {
         "ok": True,
@@ -1644,7 +1674,7 @@ class QuestClaimReq(BaseModel):
 
 
 @app.post("/api/quests/claim")
-async def api_quests_claim(body: QuestClaimReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_quests_claim(body: QuestClaimReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
@@ -1674,7 +1704,7 @@ class CampaignReq(BaseModel):
 
 
 @app.get("/api/tracker/campaigns")
-async def api_tracker_list(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tracker_list(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     items = database.list_campaigns(user["id"], limit=50)
     total_spend = round(sum(x["gross_spend"] for x in items), 2)
@@ -1695,7 +1725,7 @@ async def api_tracker_list(request: Request, x_tg_init_data: str | None = Header
 
 
 @app.post("/api/tracker/campaigns")
-async def api_tracker_add(body: CampaignReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tracker_add(body: CampaignReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if user["id"] == 0:
         raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
@@ -1727,7 +1757,7 @@ async def api_tracker_add(body: CampaignReq, request: Request, x_tg_init_data: s
 
 
 @app.delete("/api/tracker/campaigns/{cid}")
-async def api_tracker_delete(cid: int, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_tracker_delete(cid: int, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     database.delete_campaign(user["id"], cid)
     return {"ok": True}
@@ -2071,7 +2101,7 @@ def api_mb_proxy_pro(body: ProxyProReq, request: Request, x_tg_init_data: str | 
 
 
 @app.get("/api/mb/geo-pulse")
-async def api_mb_geo_pulse(geo: str = "BR"):
+def api_mb_geo_pulse(geo: str = "BR"):
     """🌎 ГЕО-Пульт Медиабаера (живое время, прайм-тайм, CPM/CPC, табу)."""
     return {
         "ok": True,
@@ -2092,7 +2122,7 @@ class NamingUtmReq(BaseModel):
 
 
 @app.post("/api/mb/naming-utm")
-async def api_mb_naming_utm(body: NamingUtmReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_mb_naming_utm(body: NamingUtmReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     """🏷️ Генератор Нейминга кампаний + PRO UTM/SubID Конструктор!"""
     user = _resolve_user(request, x_tg_init_data)
     res = mediabuyer_module.build_naming_and_utm(
@@ -2156,7 +2186,7 @@ class AbStatReq(BaseModel):
 
 
 @app.post("/api/v7/ab-stat")
-async def api_v7_ab_stat(body: AbStatReq):
+def api_v7_ab_stat(body: AbStatReq):
     """📊 Калькулятор A/B Стат-Значимости (Z-Test, p-value, confidence)."""
     return {"ok": True, **mediabuyer_module.calc_ab_significance(body.clicks_a, body.leads_a, body.clicks_b, body.leads_b)}
 
@@ -2170,7 +2200,7 @@ class ScalePlanReq(BaseModel):
 
 
 @app.post("/api/v7/scale-plan")
-async def api_v7_scale_plan(body: ScalePlanReq):
+def api_v7_scale_plan(body: ScalePlanReq):
     """📅 План масштабирования бюджета на 14 дней."""
     return {"ok": True, **mediabuyer_module.build_scaling_roadmap(body.start_budget, body.target_budget, body.step_pct, body.expected_roi, body.days)}
 
@@ -2210,7 +2240,7 @@ def api_v7_brand_dna(
 
 
 @app.get("/api/v7/checklist")
-async def api_v7_checklist(source: str = "facebook"):
+def api_v7_checklist(source: str = "facebook"):
     """🧪 Pre-Launch Чек-лист запуска под выбранный источник."""
     return {"ok": True, **mediabuyer_module.get_prelaunch_checklist(source)}
 
@@ -2218,7 +2248,7 @@ async def api_v7_checklist(source: str = "facebook"):
 # ---------- АВТО-ПУБЛИКАТОР ОБНОВЛЕНИЙ (АДМИН API) ----------
 
 @app.get("/api/admin/release/status")
-async def api_admin_release_status(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_admin_release_status(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if not database.is_user_admin(user["id"]):
         raise HTTPException(status_code=403, detail="Только для администратора")
@@ -2240,7 +2270,7 @@ class ReleaseToggleReq(BaseModel):
 
 
 @app.post("/api/admin/release/toggle")
-async def api_admin_release_toggle(body: ReleaseToggleReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_admin_release_toggle(body: ReleaseToggleReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     if not database.is_user_admin(user["id"]):
         raise HTTPException(status_code=403, detail="Только для администратора")
@@ -2308,7 +2338,7 @@ def _require_keitaro_cfg(uid: int) -> dict:
 
 
 @app.get("/api/keitaro/config")
-async def api_keitaro_get_config(request: Request, x_tg_init_data: str | None = Header(default=None)):
+def api_keitaro_get_config(request: Request, x_tg_init_data: str | None = Header(default=None)):
     user = _resolve_user(request, x_tg_init_data)
     uid = user["id"]
     if uid == 0:

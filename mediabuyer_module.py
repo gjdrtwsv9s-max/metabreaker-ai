@@ -1022,57 +1022,63 @@ def process_video_jumpcut(raw_mp4: bytes, thresh: float = 0.022, min_silence: fl
         clip = VideoFileClip(ip)
         orig_dur = float(clip.duration)
         if not clip.audio:
-            raise ValueError("В видео нет звуковой дорожки для анализа тишины")
-
-        sr = 8000
-        arr = clip.audio.to_soundarray(fps=sr)
-        mono = np.mean(np.abs(arr), axis=1) if arr.ndim > 1 else np.abs(arr)
-        win = int(sr * 0.05)  # 50ms окна
-        n_win = max(1, len(mono) // win)
-        rms = mono[: n_win * win].reshape(n_win, win).mean(axis=1)
-        peak = float(np.max(rms)) if len(rms) else 0.0
-        eff_thresh = max(thresh, peak * 0.09)
-        active = rms >= eff_thresh
-
-        # Собираем отрезки речи
-        segments = []
-        in_seg = False
-        st = 0.0
-        for i, flag in enumerate(active):
-            t = i * 0.05
-            if flag and not in_seg:
-                st = max(0.0, t - 0.08)
-                in_seg = True
-            elif not flag and in_seg:
-                en = min(orig_dur, t + 0.08)
-                if en - st >= 0.15:
-                    segments.append([st, en])
-                in_seg = False
-        if in_seg:
-            segments.append([st, orig_dur])
-
-        # Склеиваем близкие сегменты (короче min_silence)
-        merged = []
-        for seg in segments:
-            if merged and seg[0] - merged[-1][1] < min_silence:
-                merged[-1][1] = max(merged[-1][1], seg[1])
-            else:
-                merged.append(seg)
-
-        if not merged or len(merged) == 1 and (merged[0][1] - merged[0][0]) >= orig_dur * 0.97:
-            # Если тишины почти нет — просто слегка ускоряем динамику 1.06x
             from moviepy.video.fx.all import speedx
-            final = clip.fx(speedx, 1.06)
+            final = clip.fx(speedx, 1.08)
             cuts = 0
         else:
-            for s0, s1 in merged[:80]:
-                if s1 > s0 + 0.08:
-                    subclips.append(clip.subclip(s0, min(s1, orig_dur)))
-            final = concatenate_videoclips(subclips, method="chain")
-            cuts = max(0, len(subclips) - 1)
+            sr = 8000
+            arr = clip.audio.to_soundarray(fps=sr)
+            mono = np.mean(np.abs(arr), axis=1) if arr.ndim > 1 else np.abs(arr)
+            win = int(sr * 0.05)  # 50ms окна
+            n_win = max(1, len(mono) // win)
+            rms = mono[: n_win * win].reshape(n_win, win).mean(axis=1)
+            peak = float(np.max(rms)) if len(rms) else 0.0
+            eff_thresh = max(thresh, peak * 0.09)
+            active = rms >= eff_thresh
+
+            # Собираем отрезки речи
+            segments = []
+            in_seg = False
+            st = 0.0
+            for i, flag in enumerate(active):
+                t = i * 0.05
+                if flag and not in_seg:
+                    st = max(0.0, t - 0.08)
+                    in_seg = True
+                elif not flag and in_seg:
+                    en = min(orig_dur, t + 0.08)
+                    if en - st >= 0.15:
+                        segments.append([st, en])
+                    in_seg = False
+            if in_seg:
+                segments.append([st, orig_dur])
+
+            # Склеиваем близкие сегменты (короче min_silence)
+            merged = []
+            for seg in segments:
+                if merged and seg[0] - merged[-1][1] < min_silence:
+                    merged[-1][1] = max(merged[-1][1], seg[1])
+                else:
+                    merged.append(seg)
+
+            if not merged or (len(merged) == 1 and (merged[0][1] - merged[0][0]) >= orig_dur * 0.97):
+                from moviepy.video.fx.all import speedx
+                final = clip.fx(speedx, 1.06)
+                cuts = 0
+            else:
+                for s0, s1 in merged[:60]:
+                    if s1 > s0 + 0.08:
+                        subclips.append(clip.subclip(s0, min(s1, orig_dur)))
+                if not subclips:
+                    from moviepy.video.fx.all import speedx
+                    final = clip.fx(speedx, 1.06)
+                    cuts = 0
+                else:
+                    final = concatenate_videoclips(subclips, method="chain")
+                    cuts = max(0, len(subclips) - 1)
 
         new_dur = float(final.duration)
-        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=4, logger=None)
+        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=2, logger=None)
         return op, {
             "orig_sec": round(orig_dur, 1),
             "new_sec": round(new_dur, 1),
@@ -1085,6 +1091,8 @@ def process_video_jumpcut(raw_mp4: bytes, thresh: float = 0.022, min_silence: fl
                 try: c.close()
                 except Exception: pass
         safe_remove(ip)
+        import gc
+        gc.collect()
 
 
 def process_video_adspec(raw_mp4: bytes, target_sec: float = 15.0, normalize_audio: bool = True) -> tuple[str, dict]:

@@ -168,57 +168,61 @@ def ask_pollinations_messages(
 
 
 def generate_ai_image_bytes(prompt_en: str, width: int = 1024, height: int = 1024, seed: int | None = None, timeout: int = 24) -> bytes | None:
-    """Генерирует качественное фото через каскад бесплатных провайдеров (HF FLUX.1-schnell -> HF SDXL -> Pollinations FLUX -> Turbo)."""
+    """Генерирует качественное фото через каскад бесплатных провайдеров (gen.pollinations.ai FLUX/Turbo -> image.pollinations.ai -> AI Horde)."""
     import random as _rnd
     import time as _t
     import urllib.parse as _up
 
-    clean_prompt = (prompt_en or "minimalist studio photo").strip()
+    clean_prompt = (prompt_en or "minimalist studio photo").strip()[:450]
     s = seed if seed is not None else _rnd.randint(1, 9999999)
-
-    # 1. Hugging Face Inference Router (отлично и быстро работает с Render EU, не банит датацентр-IP!)
-    hf_tok = (os.getenv("HF_TOKEN") or "").strip()
-    if hf_tok:
-        w_hf = max(512, min(1024, (int(width) // 64) * 64))
-        h_hf = max(512, min(1024, (int(height) // 64) * 64))
-        for model in (
-            "black-forest-labs/FLUX.1-schnell",
-            "stabilityai/stable-diffusion-xl-base-1.0",
-        ):
-            try:
-                r = requests.post(
-                    f"https://router.huggingface.co/hf-inference/models/{model}",
-                    headers={
-                        "Authorization": f"Bearer {hf_tok}",
-                        "Accept": "image/jpeg",
-                        "Content-Type": "application/json",
-                    },
-                    json={"inputs": clean_prompt, "parameters": {"width": w_hf, "height": h_hf}},
-                    timeout=min(timeout, 22),
-                )
-                if r.status_code == 200 and "image" in r.headers.get("content-type", "") and len(r.content) > 2500:
-                    return r.content
-                logger.warning("HF %s returned HTTP %s: %s", model, r.status_code, r.text[:140])
-            except Exception as e:
-                logger.warning("HF %s failed (%s)", model, e)
-
-    # 2. Pollinations fallback (FLUX + Turbo)
     q = _up.quote(clean_prompt)
+
+    # 1. Pollinations (новый быстрый endpoint gen.pollinations.ai + резервный image.pollinations.ai)
     urls = [
-        f"https://image.pollinations.ai/prompt/{q}?model=flux&width={width}&height={height}&seed={s}&nologo=true",
-        f"https://image.pollinations.ai/prompt/{q}?model=turbo&width={min(width, 768)}&height={min(height, 1024)}&seed={s + 1}&nologo=true",
-        f"https://image.pollinations.ai/prompt/{q}?width={min(width, 640)}&height={min(height, 640)}&seed={s + 2}&nologo=true",
+        f"https://gen.pollinations.ai/image/{q}?model=flux&width={min(width, 1024)}&height={min(height, 1024)}&seed={s}",
+        f"https://gen.pollinations.ai/image/{q}?model=turbo&width={min(width, 768)}&height={min(height, 1024)}&seed={s + 1}",
+        f"https://image.pollinations.ai/prompt/{q}?model=flux&width={min(width, 768)}&height={min(height, 768)}&seed={s + 2}&nologo=true",
     ]
     for idx, u in enumerate(urls):
         try:
-            r = requests.get(u, timeout=timeout, headers={"User-Agent": "Mozilla/5.0"})
+            r = requests.get(u, timeout=min(timeout, 22), headers={"User-Agent": "Mozilla/5.0"})
             if r.status_code == 200 and "image" in r.headers.get("content-type", "") and len(r.content) > 2500:
                 return r.content
             logger.warning("Pollinations attempt #%d returned HTTP %s", idx + 1, r.status_code)
         except Exception as e:
             logger.warning("Pollinations image gen attempt #%d failed (%s)", idx + 1, e)
         if idx < len(urls) - 1:
-            _t.sleep(1.0)
+            _t.sleep(0.6)
+
+    # 2. AI Horde (Stable Horde) — бесплатный распределённый датацентр-фолбэк (не банит облачные IP)
+    try:
+        w_ah = max(512, min(768, (int(width) // 64) * 64))
+        h_ah = max(512, min(768, (int(height) // 64) * 64))
+        ah_headers = {"apikey": "0000000000", "Client-Agent": "MetaBreakerStudio:1.0:tg"}
+        ah_body = {
+            "prompt": clean_prompt,
+            "params": {"width": w_ah, "height": h_ah, "steps": 18, "n": 1},
+            "nsfw": False,
+            "r2": True,
+        }
+        ar = requests.post("https://stablehorde.net/api/v2/generate/async", headers=ah_headers, json=ah_body, timeout=12)
+        if ar.status_code in (200, 202):
+            job_id = ar.json().get("id")
+            if job_id:
+                deadline = _t.time() + min(timeout, 22)
+                while _t.time() < deadline:
+                    _t.sleep(2.2)
+                    st = requests.get(f"https://stablehorde.net/api/v2/generate/status/{job_id}", headers=ah_headers, timeout=10).json()
+                    if st.get("done") and st.get("generations"):
+                        img_url = st["generations"][0].get("img", "")
+                        if img_url.startswith("http"):
+                            ir = requests.get(img_url, timeout=15)
+                            if ir.status_code == 200 and len(ir.content) > 2500:
+                                return ir.content
+                        break
+    except Exception as e:
+        logger.warning("AI Horde image fallback failed (%s)", e)
+
     return None
 
 
