@@ -560,8 +560,106 @@
   .plan-card.featured { border: 2px solid var(--ink); }
   .plan-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   .plan-title { font-size: 15px; font-weight: 800; }
-  .plan-price { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--signal); }
+  .plan-price { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--ink); }
   .plan-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; line-height: 1.45; }
+
+  /* ВЗРОСЛЫЙ БИЛЛИНГ (STRIPE / LINEAR / APPLE ONE STYLE) */
+  .pro-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    background: var(--surface-2); padding: 4px; border-radius: 14px; margin-bottom: 14px;
+  }
+  .pro-seg-btn {
+    border: none; border-radius: 10px; padding: 8px 4px; background: transparent;
+    color: var(--muted); font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .pro-seg-btn.active { background: var(--surface); color: var(--ink); box-shadow: 0 2px 6px rgba(22,22,24,0.08); }
+  .pro-pane { display: none; }
+  .pro-pane.active { display: block; }
+
+  .bill-head { padding: 2px 2px 14px; }
+  .bill-head h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); margin-bottom: 4px; }
+  .bill-head p { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+  .bill-pro-card {
+    background: var(--ink); color: #FFFFFF;
+    border-radius: 22px; padding: 20px 18px 18px; margin-bottom: 12px;
+    box-shadow: 0 14px 32px rgba(22, 22, 24, 0.16);
+  }
+  .bill-top-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .bill-tier-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(255,255,255,0.72); border: 1px solid rgba(255,255,255,0.16);
+    padding: 4px 9px; border-radius: 999px;
+  }
+  .bill-period { font-family: var(--mono); font-size: 10.5px; color: rgba(255,255,255,0.48); }
+  .bill-price-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .bill-price-main { font-family: var(--mono); font-size: 30px; font-weight: 700; letter-spacing: -0.04em; color: #FFFFFF; }
+  .bill-price-alt { font-family: var(--mono); font-size: 12px; color: rgba(255,255,255,0.58); }
+  .bill-desc { font-size: 12.5px; color: rgba(255,255,255,0.66); line-height: 1.45; margin-bottom: 16px; }
+  .bill-perks {
+    border-top: 1px solid rgba(255,255,255,0.10); border-bottom: 1px solid rgba(255,255,255,0.10);
+    padding: 12px 0; margin-bottom: 16px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .bill-perk { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: rgba(255,255,255,0.88); }
+  .bill-perk-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--signal); flex-shrink: 0; }
+  .bill-btn-white {
+    width: 100%; border: none; border-radius: 12px; padding: 13px 16px;
+    background: #FFFFFF; color: var(--ink);
+    font-family: var(--sans); font-size: 13.5px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .bill-btn-white:active { opacity: 0.86; }
+  .bill-btn-outline {
+    width: 100%; border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 12px 16px;
+    background: rgba(255,255,255,0.05); color: #FFFFFF; margin-top: 8px;
+    font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .bill-btn-outline:active { opacity: 0.8; }
+  .bill-btn-mono { font-family: var(--mono); font-size: 12px; opacity: 0.78; }
+
+  .bill-trial-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 16px; margin-bottom: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .bill-trial-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .bill-trial-title { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .bill-trial-price { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--ink); }
+
+  .bill-ledger {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 4px 16px; margin-bottom: 12px;
+  }
+  .bill-ledger-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 13px 0; border-bottom: 1px solid var(--border);
+  }
+  .bill-ledger-row:last-child { border-bottom: none; }
+  .blr-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .blr-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .blr-btn {
+    border: 1px solid var(--border-hi); border-radius: 10px; padding: 8px 13px;
+    background: var(--surface-in); color: var(--ink);
+    font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  }
+  .blr-btn:active { background: var(--ink); color: #FFFFFF; border-color: var(--ink); }
+
+  .sec-mini-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.07em; margin: 14px 2px 8px;
+  }
+  .card-head-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;
+  }
+  .card-head-title { font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .btn-refresh {
+    border: 1px solid var(--border); border-radius: 9px; padding: 5px 10px;
+    background: var(--surface-in); color: var(--muted);
+    font-family: var(--sans); font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn-refresh:active { color: var(--ink); border-color: var(--ink); }
 
   .compare-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .compare-table td, .compare-table th { padding: 8px 5px; border-bottom: 1px solid var(--border); text-align: left; }
@@ -1606,20 +1704,21 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       </div>
 
       <!-- Paywall для пользователей без купленного аддона -->
-      <div id="cpac-paywall" style="display:none;background:linear-gradient(145deg,rgba(245,158,11,0.14),rgba(15,23,42,0.92));border:1px solid rgba(251,191,36,0.45);border-radius:16px;padding:14px;margin-bottom:6px;">
-        <div style="font-size:14px;font-weight:900;color:#9A6700;margin-bottom:6px;">Отдельная платная VIP-функция</div>
-        <div style="font-size:12px;color:#E2E8F0;line-height:1.45;margin-bottom:11px;">
-          Этот парсер не входит в обычную PRO-подписку и покупается отдельным модулем (+ сразу выдаёт ключ и Windows Setup.exe):<br>
-          • 💬📢 <b>Живые флуд-чаты и CPA-каналы</b> (0 людей, 0 ботов)<br>
-          • 🔥 Фильтр «Без бирж и вакансий» + все CPA-вертикали<br>
-          • 🕸️ Snowball-поиск по описаниям каналов и чатов<br>
-          • 📊 Безлимитная выгрузка в <b>Excel CSV</b> и <b>TXT</b>
+      <div id="cpac-paywall" class="bill-pro-card" style="display:none;margin-bottom:8px;">
+        <div class="bill-top-row">
+          <span class="bill-tier-tag">Отдельный модуль</span>
+          <span class="bill-period">Web + Windows EXE</span>
         </div>
-        <div style="display:grid;gap:7px;">
-          <button class="btn btn-gold" onclick="buyStars('stars_cpa_parser_30')">⭐ Открыть на 30 дней — 350 Stars</button>
-          <button class="btn btn-glow" onclick="buyStars('stars_cpa_parser_life')">Открыть НАВСЕГДА — 990 Stars 🔥</button>
+        <div style="font-size:17px;font-weight:800;letter-spacing:-0.025em;margin-bottom:6px;">Парсер CPA &amp; MediaBuying</div>
+        <div class="bill-desc" style="margin-bottom:12px;">Приобретается отдельно от PRO-подписки. Включает лицензионный ключ и установщик Setup.exe.</div>
+        <div class="bill-perks">
+          <div class="bill-perk"><span class="bill-perk-dot"></span>Живые флуд-чаты и каналы без ботов и личных аккаунтов</div>
+          <div class="bill-perk"><span class="bill-perk-dot"></span>Фильтр «Без бирж и вакансий» по всем вертикалям</div>
+          <div class="bill-perk"><span class="bill-perk-dot"></span>Snowball-поиск по описаниям и выгрузка CSV / TXT</div>
         </div>
-        <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:7px;">Также доступна оплата USDT (CryptoBot) через команду /parse_chats в боте</div>
+        <button class="bill-btn-white" onclick="buyStars('stars_cpa_parser_30')"><span>Доступ на 30 дней</span><span class="bill-btn-mono">350 Stars</span></button>
+        <button class="bill-btn-outline" onclick="buyStars('stars_cpa_parser_life')"><span>Бессрочная лицензия</span><span class="bill-btn-mono">990 Stars</span></button>
+        <div style="font-size:11px;color:rgba(255,255,255,0.48);text-align:center;margin-top:10px;">Оплата в USDT доступна через команду /parse_chats в боте</div>
       </div>
 
       <!-- Рабочая форма для владельцев VIP-доступа и Админа -->
@@ -2011,152 +2110,197 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
     </div>
   </section>
 
-  <!-- ==================== 6. PRO, КВЕСТЫ, ПРОЕКТЫ И АДМИНКА ==================== -->
+  <!-- ==================== 6. БИЛЛИНГ, ПАРТНЁРКА И АККАУНТ ==================== -->
   <section id="page-pro" class="page">
-    <!-- ТРИПВАЙР PRO 3 ДНЯ ЗА 29 STARS -->
-    <div class="plan-card" style="border:1px solid rgba(52,211,153,0.55);background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(99,102,241,0.12));">
-      <div style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.22);color:#15803D;font-size:10.5px;font-weight:900;margin-bottom:6px;">ХИТ ДЛЯ СТАРТА • ПОПРОБУЙ БЕЗЛИМИТ</div>
-      <div class="plan-head"><div class="plan-title">⚡ Тест-драйв PRO (3 дня)</div><div class="plan-price" style="color:#15803D;">29 ⭐</div></div>
-      <div class="plan-sub">Полный безлимит на все 50+ инструментов Media Buyer OS на 72 часа. Окупается с первого креатива!</div>
-      <button class="btn btn-emerald" onclick="buyStars('stars_pro_3')">Включить PRO на 3 дня за 29 ⭐</button>
+    <div class="pro-seg">
+      <button class="pro-seg-btn active" data-protab="billing" onclick="switchProTab('billing')">Тарифы</button>
+      <button class="pro-seg-btn" data-protab="partner" onclick="switchProTab('partner')">Партнёрка</button>
+      <button class="pro-seg-btn" data-protab="account" onclick="switchProTab('account')">Аккаунт</button>
     </div>
 
-    <div class="plan-card featured">
-      <div class="pro-tag">💎 ВЫБОР 87% МЕДИАБАЕРОВ</div>
-      <div class="plan-head"><div class="plan-title">MetaBreaker PRO (30 дней)</div><div class="plan-price">750 ⭐ / $14.99</div></div>
-      <div class="plan-sub">Полный безлимит на все 50+ функций: Матрица 3×3, Мульти-ГЕО ×5, ИИ-Доктор, Policy Shield, AI Reels, Преленды 2.0, JumpCut и Auto-Pack!</div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <button class="btn btn-gold" onclick="buyStars('stars_pro_30')">⭐ Оплатить PRO — 750 Telegram Stars</button>
-        <button class="btn btn-glow" onclick="buyCryptoBot()">Оплатить PRO — 14.99 USDT (CryptoBot)</button>
-      </div>
-    </div>
-
-    <!-- v9.0: ПАРТНЁРСКАЯ ПРОГРАММА 2.0 (РЕВШАРА 25% В STARS) -->
-    <div id="partner-card" class="glass" style="border-color:rgba(250,204,21,0.42);background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(139,92,246,0.08));">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#9A6700;">Партнёрка 2.0 (Ревшара 25% в Stars)</span>
-        <button class="btn btn-dark btn-sm" onclick="loadPartner()">🔄</button>
-      </div>
-      <div id="partner-body" style="font-size:12px;color:var(--muted);">Загрузка партнёрского кабинета...</div>
-    </div>
-
-    <!-- v8.0: КОМАНДНЫЙ РЕЖИМ (TEAM SPACES) -->
-    <div id="team-card" class="glass" style="border-color:rgba(56,189,248,0.35);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#7DD3FC;">Команда (Team Space v8.0)</span>
-        <button class="btn btn-dark btn-sm" onclick="loadTeam()">🔄</button>
-      </div>
-      <div id="team-body" style="font-size:12px;color:var(--muted);">Загрузка команды...</div>
-    </div>
-
-    <!-- QUEST HUB + ЛИДЕРБОРД -->
-    <div class="glass">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;">Quest Hub (Бесплатные кредиты и PRO)</span>
-        <button class="btn btn-dark btn-sm" onclick="loadQuests()">🔄</button>
-      </div>
-      <div id="quests-list" style="font-size:12px;color:var(--muted);">Загрузка заданий...</div>
-      <div style="height:10px"></div>
-      <div style="font-size:13px;font-weight:800;margin-bottom:6px;">Топ-баеры MetaBreaker</div>
-      <div id="lb-list" style="font-size:12px;color:var(--muted);"></div>
-    </div>
-
-    <!-- МОИ ПРОЕКТЫ (ИСТОРИЯ ГЕНЕРАЦИЙ) -->
-    <div class="glass">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;">Мои проекты (История)</span>
-        <button class="btn btn-dark btn-sm" onclick="loadProjects()">🔄</button>
-      </div>
-      <div id="projects-list" style="font-size:12px;color:var(--muted);">Пока пусто — создай свой первый проект!</div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-      <div class="plan-card" style="margin:0">
-        <div style="font-size:13.5px;font-weight:800;">+100 кред.</div>
-        <div style="font-size:16px;font-weight:900;color:#818CF8;margin:4px 0 8px;">250 ⭐</div>
-        <button class="btn btn-dark btn-sm" style="width:100%" onclick="buyStars('stars_pack_100')">Купить</button>
-      </div>
-      <div class="plan-card" style="margin:0">
-        <div style="font-size:13.5px;font-weight:800;">+25 кред.</div>
-        <div style="font-size:16px;font-weight:900;color:#15803D;margin:4px 0 8px;">75 ⭐</div>
-        <button class="btn btn-dark btn-sm" style="width:100%" onclick="buyStars('stars_pack_25')">Купить</button>
-      </div>
-    </div>
-
-    <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">Free vs PRO</div>
-      <table class="compare-table">
-        <tr><th>Функция</th><th style="text-align:center">Free</th><th style="text-align:center">PRO</th></tr>
-        <tr><td>ИИ-Чат, Аудитор CTR, Картинки, TTS</td><td>10</td><td>∞</td></tr>
-        <tr><td>Мульти-Уник ×10, HD Фото, White Page</td><td>Огр.</td><td>∞</td></tr>
-        <tr><td>9:16 Reels, Субтитры, Дубляж 6 яз.</td><td>Огр.</td><td>∞</td></tr>
-        <tr><td>Связки 1-клик, Лендинги, Домен PRO</td><td>Огр.</td><td>∞</td></tr>
-      </table>
-    </div>
-
-    <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:7px;">Промокод</div>
-      <div style="display:flex;gap:8px;">
-        <input id="promo-in" class="input" style="margin:0" placeholder="Введи промокод...">
-        <button class="btn btn-emerald btn-sm" onclick="redeemPromo()">OK</button>
-      </div>
-    </div>
-
-    <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:4px;">Рефералка (+10 кредитов за друга)</div>
-      <div id="ref-count" style="font-size:11.5px;color:var(--muted);margin-bottom:7px;">Приглашено: 0</div>
-      <input id="ref-link" class="input" readonly>
-      <div style="display:flex;gap:8px;">
-        <button class="btn btn-dark btn-sm" style="flex:1" onclick="copyRef()">Копировать</button>
-        <button class="btn btn-glow btn-sm" style="flex:1" onclick="shareRef()">Поделиться</button>
-      </div>
-    </div>
-
-    <div class="glass">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">🆘 Поддержка (Тикет)</div>
-      <textarea id="sup-msg" class="textarea" rows="2" placeholder="Опиши вопрос или проблему — админ ответит прямо в бот..."></textarea>
-      <button class="btn btn-dark" onclick="sendTicket()">Отправить в поддержку</button>
-    </div>
-
-    <!-- СЕКРЕТНАЯ МИНИ-АДМИНКА (ТОЛЬКО ДЛЯ АДМИНА) -->
-    <div id="admin-panel" class="glass" style="display:none;border-color:rgba(168,85,247,0.5);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:14.5px;font-weight:900;color:#3730A3;">Мини-Админка</span>
-        <button class="btn btn-dark btn-sm" onclick="loadAdmin()">🔄</button>
-      </div>
-      <div id="admin-stats" class="result-box" style="margin-top:0;margin-bottom:10px;">Загрузка...</div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <input id="adm-uid" type="number" class="input" style="margin:0" placeholder="User ID">
-        <input id="adm-val" type="number" class="input" style="margin:0;width:85px" value="30" placeholder="Знач.">
-      </div>
-      <div style="display:flex;gap:6px;margin-bottom:10px;">
-        <button class="btn btn-gold btn-sm" style="flex:1" onclick="adminAct('grant_pro')">Выдать Pro (дн.)</button>
-        <button class="btn btn-emerald btn-sm" style="flex:1" onclick="adminAct('add_credits')">+Кредиты</button>
-      </div>
-      <div style="display:flex;gap:6px;margin-bottom:12px;">
-        <input id="adm-code" class="input" style="margin:0" placeholder="Новый промокод (VIP25)">
-        <button class="btn btn-glow btn-sm" onclick="adminAct('create_promo')">Промо</button>
+    <!-- ПОДВКЛАДКА 1: ВЗРОСЛЫЙ БИЛЛИНГ -->
+    <div id="pro-pane-billing" class="pro-pane active">
+      <div class="bill-head">
+        <h2>Подписка и доступ</h2>
+        <p>Моментальная активация безлимита и пакетов кредитов без привязки банковской карты.</p>
       </div>
 
-      <!-- АВТО-ПУБЛИКАТОР ОБНОВЛЕНИЙ -->
-      <div style="border-top:1px solid #E2DFD6;padding-top:10px;margin-top:4px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-size:13.5px;font-weight:900;color:#15803D;">Авто-публикатор обновлений</span>
-          <button id="btn-rel-toggle" class="btn btn-dark btn-sm" onclick="toggleAutoRelease()">Авто: ...</button>
+      <!-- ОСНОВНОЙ ТАРИФ PRO -->
+      <div class="bill-pro-card">
+        <div class="bill-top-row">
+          <span class="bill-tier-tag">MetaBreaker PRO</span>
+          <span class="bill-period">30 дней</span>
         </div>
-        <div id="rel-status" style="font-size:11.5px;color:var(--muted);margin-bottom:7px;">Загрузка статуса релизов...</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <input id="rel-ver" class="input" style="margin:0;width:82px" value="8.0" placeholder="v8.0">
-          <input id="rel-notes" class="input" style="margin:0" placeholder="Тезисы обновы для ИИ-генерации поста...">
+        <div class="bill-price-row">
+          <span class="bill-price-main">$14.99</span>
+          <span class="bill-price-alt">/ 750 Stars</span>
         </div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <button id="btn-rel-ai" class="btn btn-dark btn-sm" style="flex:1" onclick="genReleaseAi()">Написать ИИ-пост</button>
-          <button id="btn-rel-pub" class="btn btn-emerald btn-sm" style="flex:1" onclick="publishReleaseNow()">Опубликовать сейчас</button>
+        <div class="bill-desc">Полный безлимит на все рабочие студии без дневных ограничений.</div>
+        <div class="bill-perks">
+          <div class="bill-perk"><span class="bill-perk-dot"></span>Безлимитный ИИ-чат, FLUX, озвучка ×5 ГЕО и Policy Shield</div>
+          <div class="bill-perk"><span class="bill-perk-dot"></span>iPhone Live Видео 9:16 и все статичные макеты iOS 18</div>
+          <div class="bill-perk"><span class="bill-perk-dot"></span>Лендинги 1-клик, Преленды 2.0, White Page и Мульти-уник</div>
+          <div class="bill-perk"><span class="bill-perk-dot"></span>Приоритетная очередь рендера и доступ к Team Space</div>
         </div>
-        <textarea id="rel-text" class="textarea" rows="3" placeholder="Оставь пустым для публикации из releases.json, или отредактируй текст поста здесь..."></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid #E2DFD6;">
-          <span style="font-size:12px;font-weight:800;color:#9A6700;">Авто-дожим Free → PRO (29 ⭐ / 24ч)</span>
-          <button id="btn-nudge-tog" class="btn btn-dark btn-sm" onclick="toggleAdminNudge()">...</button>
+        <button class="bill-btn-white" onclick="buyStars('stars_pro_30')">
+          <span>Оплатить в Telegram Stars</span>
+          <span class="bill-btn-mono">750 Stars</span>
+        </button>
+        <button class="bill-btn-outline" onclick="buyCryptoBot()">
+          <span>Оплатить USDT (CryptoBot)</span>
+          <span class="bill-btn-mono">$14.99</span>
+        </button>
+      </div>
+
+      <!-- ПРОБНЫЙ ПЕРИОД -->
+      <div class="bill-trial-card">
+        <div class="bill-trial-top">
+          <span class="bill-trial-title">Пробный доступ на 72 часа</span>
+          <span class="bill-trial-price">29 Stars</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--muted);line-height:1.45;">Полный функционал PRO на 3 дня для проверки на рабочих связках. Без автосписаний.</div>
+        <button class="btn btn-glow" onclick="buyStars('stars_pro_3')">Активировать на 3 дня · 29 Stars</button>
+      </div>
+
+      <!-- ПАКЕТЫ КРЕДИТОВ -->
+      <div class="sec-mini-label">Разовые пакеты кредитов</div>
+      <div class="bill-ledger">
+        <div class="bill-ledger-row">
+          <div>
+            <div class="blr-title">+25 кредитов</div>
+            <div class="blr-sub">75 Stars · без срока действия</div>
+          </div>
+          <button class="blr-btn" onclick="buyStars('stars_pack_25')">Выбрать</button>
+        </div>
+        <div class="bill-ledger-row">
+          <div>
+            <div class="blr-title">+100 кредитов</div>
+            <div class="blr-sub">250 Stars · экономия 17%</div>
+          </div>
+          <button class="blr-btn" onclick="buyStars('stars_pack_100')">Выбрать</button>
+        </div>
+      </div>
+
+      <!-- СРАВНЕНИЕ -->
+      <div class="sec-mini-label">Сравнение условий</div>
+      <div class="glass" style="padding:12px 16px;">
+        <table class="compare-table">
+          <tr><th>Модуль</th><th style="text-align:center">Free</th><th style="text-align:center">PRO</th></tr>
+          <tr><td>ИИ-Чат, FLUX, Аудитор, TTS</td><td>10</td><td style="color:var(--ink);">Безлимит</td></tr>
+          <tr><td>Макеты iOS, Лендинги, White Page</td><td>Огр.</td><td style="color:var(--ink);">Безлимит</td></tr>
+          <tr><td>iPhone Live MP4, Reels, Дубляж</td><td>Огр.</td><td style="color:var(--ink);">Безлимит</td></tr>
+          <tr><td>Связки 1-клик, Домен PRO, Уник</td><td>Огр.</td><td style="color:var(--ink);">Безлимит</td></tr>
+        </table>
+      </div>
+
+      <!-- ПРОМОКОД -->
+      <div class="sec-mini-label">Код доступа</div>
+      <div class="glass" style="padding:14px;">
+        <div style="display:flex;gap:8px;">
+          <input id="promo-in" class="input" style="margin:0" placeholder="Введите промокод">
+          <button class="btn btn-glow btn-sm" style="padding:0 16px;" onclick="redeemPromo()">Применить</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ПОДВКЛАДКА 2: ПАРТНЁРКА И КОМАНДА -->
+    <div id="pro-pane-partner" class="pro-pane">
+      <div id="partner-card" class="glass">
+        <div class="card-head-row">
+          <span class="card-head-title">Партнёрская программа · 25%</span>
+          <button class="btn-refresh" onclick="loadPartner()">Обновить</button>
+        </div>
+        <div id="partner-body" style="font-size:12.5px;color:var(--muted);">Загрузка партнёрского кабинета...</div>
+      </div>
+
+      <div id="team-card" class="glass">
+        <div class="card-head-row">
+          <span class="card-head-title">Командное пространство</span>
+          <button class="btn-refresh" onclick="loadTeam()">Обновить</button>
+        </div>
+        <div id="team-body" style="font-size:12.5px;color:var(--muted);">Загрузка команды...</div>
+      </div>
+
+      <div class="glass">
+        <div class="card-head-row" style="margin-bottom:4px;">
+          <span class="card-head-title">Реферальная ссылка</span>
+          <span id="ref-count" style="font-family:var(--mono);font-size:11px;color:var(--muted);">Приглашено: 0</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">+10 кредитов на баланс за каждого приглашённого участника.</div>
+        <input id="ref-link" class="input" readonly>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-dark btn-sm" style="flex:1" onclick="copyRef()">Копировать</button>
+          <button class="btn btn-glow btn-sm" style="flex:1" onclick="shareRef()">Поделиться</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ПОДВКЛАДКА 3: АККАУНТ, ИСТОРИЯ И ПОДДЕРЖКА -->
+    <div id="pro-pane-account" class="pro-pane">
+      <div class="glass">
+        <div class="card-head-row">
+          <span class="card-head-title">История проектов</span>
+          <button class="btn-refresh" onclick="loadProjects()">Обновить</button>
+        </div>
+        <div id="projects-list" style="font-size:12.5px;color:var(--muted);">Пока пусто — создайте первый проект в любой студии.</div>
+      </div>
+
+      <div class="glass">
+        <div class="card-head-row">
+          <span class="card-head-title">Бонусные задания</span>
+          <button class="btn-refresh" onclick="loadQuests()">Обновить</button>
+        </div>
+        <div id="quests-list" style="font-size:12.5px;color:var(--muted);">Загрузка заданий...</div>
+        <div style="height:12px"></div>
+        <div style="font-size:13px;font-weight:800;margin-bottom:6px;color:var(--ink);">Рейтинг участников</div>
+        <div id="lb-list" style="font-size:12px;color:var(--muted);"></div>
+      </div>
+
+      <div class="glass">
+        <div class="card-head-title" style="margin-bottom:8px;">Служба поддержки</div>
+        <textarea id="sup-msg" class="textarea" rows="2" placeholder="Опишите вопрос — ответ придёт прямо в чат бота..."></textarea>
+        <button class="btn btn-dark" onclick="sendTicket()">Отправить обращение</button>
+      </div>
+
+      <!-- АДМИНИСТРИРОВАНИЕ (ТОЛЬКО ДЛЯ АДМИНА) -->
+      <div id="admin-panel" class="glass" style="display:none;border-color:var(--ink);">
+        <div class="card-head-row">
+          <span class="card-head-title">Панель администратора</span>
+          <button class="btn-refresh" onclick="loadAdmin()">Обновить</button>
+        </div>
+        <div id="admin-stats" class="result-box" style="margin-top:0;margin-bottom:10px;">Загрузка...</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="adm-uid" type="number" class="input" style="margin:0" placeholder="User ID">
+          <input id="adm-val" type="number" class="input" style="margin:0;width:88px" value="30" placeholder="Знач.">
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <button class="btn btn-gold btn-sm" style="flex:1" onclick="adminAct('grant_pro')">Выдать PRO (дн.)</button>
+          <button class="btn btn-emerald btn-sm" style="flex:1" onclick="adminAct('add_credits')">+ Кредиты</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:12px;">
+          <input id="adm-code" class="input" style="margin:0" placeholder="Новый промокод (VIP25)">
+          <button class="btn btn-glow btn-sm" onclick="adminAct('create_promo')">Создать</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
+          <div class="card-head-row" style="margin-bottom:6px;">
+            <span style="font-size:13px;font-weight:800;color:var(--ink);">Авто-публикатор обновлений</span>
+            <button id="btn-rel-toggle" class="btn-refresh" onclick="toggleAutoRelease()">Авто: ...</button>
+          </div>
+          <div id="rel-status" style="font-size:11.5px;color:var(--muted);margin-bottom:7px;">Загрузка статуса релизов...</div>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <input id="rel-ver" class="input" style="margin:0;width:82px" value="8.0" placeholder="v8.0">
+            <input id="rel-notes" class="input" style="margin:0" placeholder="Тезисы обновления...">
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <button id="btn-rel-ai" class="btn btn-dark btn-sm" style="flex:1" onclick="genReleaseAi()">Сгенерировать пост</button>
+            <button id="btn-rel-pub" class="btn btn-emerald btn-sm" style="flex:1" onclick="publishReleaseNow()">Опубликовать</button>
+          </div>
+          <textarea id="rel-text" class="textarea" rows="3" placeholder="Оставьте пустым для публикации из releases.json или отредактируйте текст..."></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+            <span style="font-size:12px;font-weight:700;color:var(--muted);">Авто-оффер Free → PRO (29 Stars)</span>
+            <button id="btn-nudge-tog" class="btn-refresh" onclick="toggleAdminNudge()">...</button>
+          </div>
         </div>
       </div>
     </div>
@@ -4723,6 +4867,12 @@ function applyMultiGeoSelection() {
   inp.value = _geoTempMulti.join(',');
   _updateGeoButtonUI(_activeGeoInputId);
   closeSheet('sheet-geo');
+}
+
+function switchProTab(key) {
+  haptic('light');
+  document.querySelectorAll('.pro-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.protab === key));
+  document.querySelectorAll('.pro-pane').forEach(p => p.classList.toggle('active', p.id === 'pro-pane-' + key));
 }
 
 // Запускаем инициализацию GEO Picker и синхронизацию шапки
