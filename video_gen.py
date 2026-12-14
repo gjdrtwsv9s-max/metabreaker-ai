@@ -108,8 +108,9 @@ def synthesize_speech(
     else:
         voice = EDGE_VOICE_MAP.get(lang_code, "en-US-ChristopherNeural")
 
-    clean_text = re.sub(r"[\U00010000-\U0010ffff]", "", (text or "")).strip()[:5000]
-    if not re.search(r"[A-Za-zА-Яа-яЁё0-9]", clean_text):
+    import re as _re
+    clean_text = _re.sub(r"[\U00010000-\U0010ffff]", "", (text or "")).strip()[:5000]
+    if not _re.search(r"[A-Za-zА-Яа-яЁё0-9]", clean_text):
         raise ValueError("Недостаточно распознаваемого текста для озвучки")
     try:
         def _run_edge():
