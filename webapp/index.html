@@ -2569,6 +2569,15 @@ async function apiUpload(url, fd) {
   if (data.me) renderMe(data.me);
   return data;
 }
+const apiForm = apiUpload;
+
+async function apiGet(url) {
+  const res = await smartFetch(url, { method: 'GET', headers: authHeaders(false) }, 2);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || ('Ошибка ' + res.status));
+  if (data.me) renderMe(data.me);
+  return data;
+}
 
 function renderMe(me) {
   state.me = me;
@@ -3014,10 +3023,13 @@ async function runShorten() {
   catch(e){ toast(e.message); }
 }
 async function runKeywords() {
-  const topic = document.getElementById('kw-topic').value.trim(); if (!topic) return toast('Введи тему');
-  const btn = document.getElementById('btn-kw'); btn.disabled=true;
-  try { const d = await apiPost('/api/tools/keywords', { topic }); document.getElementById('kw-res').innerHTML = `<div class="result-box">${escapeHtml(d.keywords)}</div>`; }
-  catch(e){ toast(e.message); } finally { btn.disabled=false; }
+  const topic = document.getElementById('kw-topic').value.trim(); if (!topic) return toast('Введи тему оффера');
+  const btn = document.getElementById('btn-kw'); btn.disabled=true; btn.textContent='Подбираю 12 ключей...';
+  try {
+    const d = await apiPost('/api/tools/keywords', { topic });
+    document.getElementById('kw-res').innerHTML = `<div class="result-box">${escapeHtml(d.keywords)}<div style="margin-top:8px;"><button class="btn btn-dark btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(d.keywords)});toast('Ключи скопированы')">Копировать</button></div></div>`;
+  }
+  catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='Подобрать 12 ключей'; }
 }
 async function runSpintax() {
   const pattern = document.getElementById('spin-in').value.trim(); if (!pattern) return toast('Введи шаблон');

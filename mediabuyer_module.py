@@ -1004,81 +1004,181 @@ h1{{margin:0 0 12px;font-size:26px;line-height:1.18;letter-spacing:-.03em;color:
 
 
 # ==============================================================================
-# 10. АВТО-JUMPCUT (ВЫРЕЗКА ТИШИНЫ) + AD-SPEC ПОЛИРОВЩИК ВИДЕО
+# 10. LOW-RAM FFMPEG ХЕЛПЕРЫ + УМНЫЙ СКАЧИВАТЕЛЬ + JUMPCUT + AD-SPEC
 # ==============================================================================
 
+def _ff_exe() -> str:
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
+
+
+def _ff_probe(video_path: str) -> tuple[int, int, float, bool]:
+    """Быстро узнаёт (width, height, duration_sec, has_audio) через ffmpeg -i без ffprobe и MoviePy."""
+    import subprocess
+    p = subprocess.run([_ff_exe(), "-i", video_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+    err = p.stderr.decode("utf-8", errors="ignore")
+    dur = 5.0
+    md = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    if md:
+        dur = int(md.group(1)) * 3600 + int(md.group(2)) * 60 + float(md.group(3))
+    w, h = 720, 1280
+    mv = re.search(r"Video:.*?,\s*(\d{2,5})x(\d{2,5})", err)
+    if mv:
+        w, h = int(mv.group(1)), int(mv.group(2))
+    has_audio = "Audio:" in err
+    return w, h, max(0.5, dur), has_audio
+
+
+def smart_download_video(url: str, base_out: str, audio_only: bool = False) -> str:
+    """Надёжно скачивает видео/аудио по ссылке с облачных IP: TikWM для TikTok + yt-dlp (tv_embedded/android_vr/mweb)."""
+    clean_url = (url or "").strip()
+    if not clean_url:
+        raise ValueError("Укажи ссылку на видео")
+
+    low_u = clean_url.lower()
+    # 1. TikTok через быстрый TikWM API (без водяного знака и без блокировок датацентров!)
+    if "tiktok.com" in low_u:
+        try:
+            tr = requests.get("https://www.tikwm.com/api/", params={"url": clean_url}, timeout=15).json()
+            play_url = (tr.get("data") or {}).get("play") or (tr.get("data") or {}).get("wmplay")
+            if play_url:
+                if play_url.startswith("/"):
+                    play_url = "https://www.tikwm.com" + play_url
+                vr = requests.get(play_url, timeout=30, stream=True, headers={"User-Agent": "Mozilla/5.0"})
+                if vr.status_code == 200:
+                    out_mp4 = f"{base_out}.mp4"
+                    total = 0
+                    with open(out_mp4, "wb") as f:
+                        for chunk in vr.iter_content(chunk_size=65536):
+                            if chunk:
+                                total += len(chunk)
+                                if total > 48 * 1024 * 1024:
+                                    break
+                                f.write(chunk)
+                    if os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 8192:
+                        return out_mp4
+        except Exception as e:
+            logger.warning("TikWM fallback to yt-dlp: %s", e)
+
+    # 2. yt-dlp с обходом bot-check YouTube (tv_embedded / android_vr / mweb)
+    fmt = "bestaudio/best[height<=480]/best" if audio_only else "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best"
+    is_yt = ("youtube.com" in low_u) or ("youtu.be" in low_u)
+    attempts = (
+        [
+            {"youtube": {"player_client": ["tv_embedded", "android_vr"]}},
+            {"youtube": {"player_client": ["mweb", "android"]}},
+            {},
+        ]
+        if is_yt
+        else [{}]
+    )
+    last_err = ""
+    for ext_args in attempts:
+        for old_f in glob.glob(f"{base_out}.*"):
+            safe_remove(old_f)
+        ydl_opts = {
+            "format": fmt,
+            "merge_output_format": "mp4",
+            "outtmpl": f"{base_out}.%(ext)s",
+            "max_filesize": 48 * 1024 * 1024,
+            "socket_timeout": 15,
+            "quiet": True,
+            "no_warnings": True,
+            "nocheckcertificate": True,
+        }
+        if ext_args:
+            ydl_opts["extractor_args"] = ext_args
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.download([clean_url])
+            files = [f for f in glob.glob(f"{base_out}.*") if not f.endswith(".part") and os.path.getsize(f) > 2048]
+            if files:
+                mp4 = next((f for f in files if f.lower().endswith(".mp4")), files[0])
+                return mp4
+        except Exception as e:
+            last_err = str(e)
+            logger.warning("yt-dlp attempt (%s) failed: %s", ext_args, last_err[:120])
+
+    if "Sign in" in last_err or "not a bot" in last_err:
+        raise ValueError("YouTube временно ограничил этот ролик с серверного IP — попробуй ссылку на TikTok, Shorts или другой публичный ролик")
+    raise ValueError(f"Не удалось скачать ролик по ссылке ({last_err[:110] or 'недоступно'})")
+
+
 def process_video_jumpcut(raw_mp4: bytes, thresh: float = 0.022, min_silence: float = 0.35) -> tuple[str, dict]:
-    """Вырезает тишину и длинные паузы из разговорного UGC-видео (динамичный TikTok Jump-Cut)."""
-    from moviepy.editor import VideoFileClip, concatenate_videoclips
+    """Вырезает тишину и длинные паузы из разговорного UGC-видео через быстрый Low-RAM FFmpeg."""
+    import gc, subprocess
 
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"mb_jc_in_{tag}.mp4")
     op = temp_path(f"mb_jc_out_{tag}.mp4")
-    clip = final = None
-    subclips = []
+    ff = _ff_exe()
     try:
         with open(ip, "wb") as f:
             f.write(raw_mp4)
-        clip = VideoFileClip(ip)
-        orig_dur = float(clip.duration)
-        if not clip.audio:
-            from moviepy.video.fx.all import speedx
-            final = clip.fx(speedx, 1.08)
+        _, _, orig_dur, has_audio = _ff_probe(ip)
+
+        keep_segs: list[tuple[float, float]] = []
+        if has_audio:
+            p = subprocess.run(
+                [ff, "-i", ip, "-af", f"silencedetect=noise=-30dB:d={max(0.25, float(min_silence)):.2f}", "-f", "null", "-"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=35,
+            )
+            log = p.stderr.decode("utf-8", errors="ignore")
+            sil_starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", log)]
+            sil_ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", log)]
+            cur = 0.0
+            for idx, ss in enumerate(sil_starts):
+                se = sil_ends[idx] if idx < len(sil_ends) else orig_dur
+                if ss - cur >= 0.18:
+                    keep_segs.append((max(0.0, cur - 0.04), min(orig_dur, ss + 0.04)))
+                cur = max(cur, se)
+            if orig_dur - cur >= 0.18:
+                keep_segs.append((max(0.0, cur - 0.04), orig_dur))
+
+        keep_segs = [s for s in keep_segs if s[1] - s[0] >= 0.15][:16]
+        total_keep = sum(b - a for a, b in keep_segs)
+
+        if not keep_segs or total_keep >= orig_dur * 0.94 or total_keep < 0.4:
+            if has_audio:
+                cmd = [
+                    ff, "-y", "-i", ip,
+                    "-vf", "scale='min(720,iw)':-2,setpts=PTS/1.07",
+                    "-af", "atempo=1.07",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k",
+                    "-c:a", "aac", "-b:a", "128k", "-threads", "1", "-movflags", "+faststart", op,
+                ]
+            else:
+                cmd = [
+                    ff, "-y", "-i", ip,
+                    "-vf", "scale='min(720,iw)':-2,setpts=PTS/1.07",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k",
+                    "-an", "-threads", "1", "-movflags", "+faststart", op,
+                ]
             cuts = 0
         else:
-            sr = 8000
-            arr = clip.audio.to_soundarray(fps=sr)
-            mono = np.mean(np.abs(arr), axis=1) if arr.ndim > 1 else np.abs(arr)
-            win = int(sr * 0.05)  # 50ms окна
-            n_win = max(1, len(mono) // win)
-            rms = mono[: n_win * win].reshape(n_win, win).mean(axis=1)
-            peak = float(np.max(rms)) if len(rms) else 0.0
-            eff_thresh = max(thresh, peak * 0.09)
-            active = rms >= eff_thresh
+            fparts = []
+            c_in = []
+            for i, (s0, s1) in enumerate(keep_segs):
+                fparts.append(f"[0:v]trim=start={s0:.3f}:end={s1:.3f},setpts=PTS-STARTPTS,scale='min(720,iw)':-2[v{i}]")
+                fparts.append(f"[0:a]atrim=start={s0:.3f}:end={s1:.3f},asetpts=PTS-STARTPTS[a{i}]")
+                c_in.append(f"[v{i}][a{i}]")
+            fcomplex = ";".join(fparts) + f";{''.join(c_in)}concat=n={len(keep_segs)}:v=1:a=1[vout][aout]"
+            cmd = [
+                ff, "-y", "-i", ip,
+                "-filter_complex", fcomplex,
+                "-map", "[vout]", "-map", "[aout]",
+                "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k",
+                "-c:a", "aac", "-b:a", "128k", "-threads", "1", "-movflags", "+faststart", op,
+            ]
+            cuts = max(0, len(keep_segs) - 1)
 
-            # Собираем отрезки речи
-            segments = []
-            in_seg = False
-            st = 0.0
-            for i, flag in enumerate(active):
-                t = i * 0.05
-                if flag and not in_seg:
-                    st = max(0.0, t - 0.08)
-                    in_seg = True
-                elif not flag and in_seg:
-                    en = min(orig_dur, t + 0.08)
-                    if en - st >= 0.15:
-                        segments.append([st, en])
-                    in_seg = False
-            if in_seg:
-                segments.append([st, orig_dur])
-
-            # Склеиваем близкие сегменты (короче min_silence)
-            merged = []
-            for seg in segments:
-                if merged and seg[0] - merged[-1][1] < min_silence:
-                    merged[-1][1] = max(merged[-1][1], seg[1])
-                else:
-                    merged.append(seg)
-
-            if not merged or (len(merged) == 1 and (merged[0][1] - merged[0][0]) >= orig_dur * 0.97):
-                from moviepy.video.fx.all import speedx
-                final = clip.fx(speedx, 1.06)
-                cuts = 0
-            else:
-                for s0, s1 in merged[:60]:
-                    if s1 > s0 + 0.08:
-                        subclips.append(clip.subclip(s0, min(s1, orig_dur)))
-                if not subclips:
-                    from moviepy.video.fx.all import speedx
-                    final = clip.fx(speedx, 1.06)
-                    cuts = 0
-                else:
-                    final = concatenate_videoclips(subclips, method="chain")
-                    cuts = max(0, len(subclips) - 1)
-
-        new_dur = float(final.duration)
-        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=2, logger=None)
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=75)
+        if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
+            raise ValueError("Не удалось обработать видео в JumpCut")
+        _, _, new_dur, _ = _ff_probe(op)
         return op, {
             "orig_sec": round(orig_dur, 1),
             "new_sec": round(new_dur, 1),
@@ -1086,74 +1186,69 @@ def process_video_jumpcut(raw_mp4: bytes, thresh: float = 0.022, min_silence: fl
             "cuts": cuts,
         }
     finally:
-        for c in [final, *subclips, clip]:
-            if c:
-                try: c.close()
-                except Exception: pass
         safe_remove(ip)
-        import gc
         gc.collect()
 
 
 def process_video_adspec(raw_mp4: bytes, target_sec: float = 15.0, normalize_audio: bool = True) -> tuple[str, dict]:
-    """Полирует видео под рекламные кабинеты: нормализует звук, подгоняет под лимит секунд, сжимает <14МБ."""
-    from moviepy.editor import VideoFileClip
-    from moviepy.audio.fx.all import audio_normalize
-    from moviepy.video.fx.all import speedx
+    """Полирует видео под рекламные кабинеты (Meta / TikTok): нормализация громкости, подгонка под лимит секунд, сжатие через Low-RAM FFmpeg."""
+    import gc, subprocess
 
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"mb_ad_in_{tag}.mp4")
     op = temp_path(f"mb_ad_out_{tag}.mp4")
-    clip = out_clip = None
+    ff = _ff_exe()
     try:
         with open(ip, "wb") as f:
             f.write(raw_mp4)
-        clip = VideoFileClip(ip)
-        orig_dur = float(clip.duration)
-        out_clip = clip
+        _, _, orig_dur, has_audio = _ff_probe(ip)
         speed_used = 1.0
+        trim_to = None
 
         if target_sec > 3 and orig_dur > target_sec:
             ratio = orig_dur / target_sec
             if ratio <= 1.25:
                 speed_used = round(ratio, 3)
-                out_clip = out_clip.fx(speedx, speed_used)
             else:
                 speed_used = 1.15
-                out_clip = out_clip.fx(speedx, 1.15).subclip(0, target_sec)
+                trim_to = float(target_sec)
 
-        if normalize_audio and out_clip.audio:
-            out_clip = out_clip.set_audio(out_clip.audio.fx(audio_normalize))
+        vf_parts = ["scale='min(720,iw)':-2"]
+        if speed_used > 1.005:
+            vf_parts.append(f"setpts=PTS/{speed_used:.3f}")
+        af_parts = []
+        if has_audio:
+            if speed_used > 1.005:
+                af_parts.append(f"atempo={min(2.0, speed_used):.3f}")
+            if normalize_audio:
+                af_parts.append("dynaudnorm=f=150:g=15")
 
-        if out_clip.w > 1080:
-            out_clip = out_clip.resize(width=1080)
+        cmd = [ff, "-y", "-i", ip, "-vf", ",".join(vf_parts)]
+        if has_audio:
+            if af_parts:
+                cmd += ["-af", ",".join(af_parts)]
+            cmd += ["-c:a", "aac", "-b:a", "128k"]
+        else:
+            cmd += ["-an"]
+        if trim_to:
+            cmd += ["-t", f"{trim_to:.2f}"]
+        cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k", "-threads", "1", "-movflags", "+faststart", op]
 
-        out_clip.write_videofile(
-            op,
-            codec="libx264",
-            audio_codec="aac",
-            bitrate="2200k",
-            preset="ultrafast",
-            threads=4,
-            logger=None,
-        )
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=75)
+        if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
+            raise ValueError("Не удалось обработать видео в Ad-Spec")
+        _, _, new_dur, _ = _ff_probe(op)
         size_mb = round(os.path.getsize(op) / (1024 * 1024), 2)
         return op, {
             "orig_sec": round(orig_dur, 1),
-            "new_sec": round(float(out_clip.duration), 1),
+            "new_sec": round(new_dur, 1),
             "speed": speed_used,
             "size_mb": size_mb,
-            "audio_normalized": bool(normalize_audio and clip.audio),
+            "audio_normalized": bool(normalize_audio and has_audio),
         }
     finally:
-        for c in (out_clip, clip):
-            if c and c is not clip:
-                try: c.close()
-                except Exception: pass
-        if clip:
-            try: clip.close()
-            except Exception: pass
         safe_remove(ip)
+        gc.collect()
 
 
 # ==============================================================================
@@ -1168,34 +1263,22 @@ def intercept_reels_url(
     sub_style: str = "tiktok",
     gender: str = "male",
 ) -> dict:
+    import gc, subprocess
+
     tag = uuid.uuid4().hex[:8]
     base_out = temp_path(f"mb_int_{tag}")
     aud_path = temp_path(f"mb_int_aud_{tag}.mp3")
-    clip = None
     vid_file = None
     try:
-        ydl_opts = {
-            "format": "bestaudio/best[height<=480]/best",
-            "outtmpl": f"{base_out}.%(ext)s",
-            "max_filesize": 35 * 1024 * 1024,
-            "quiet": True,
-            "no_warnings": True,
-            "nocheckcertificate": True,
-        }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url.strip()])
-        files = glob.glob(f"{base_out}.*")
-        if not files:
-            raise ValueError("Не удалось скачать ролик по ссылке")
-        vid_file = files[0]
-
+        vid_file = smart_download_video(url, base_out, audio_only=True)
         target_audio = vid_file
-        if not vid_file.lower().endswith((".mp3", ".m4a", ".wav", ".ogg", ".webm")):
-            from moviepy.editor import VideoFileClip
-            clip = VideoFileClip(vid_file)
-            if not clip.audio:
-                raise ValueError("В скачанном ролике нет звука")
-            clip.audio.write_audiofile(aud_path, logger=None)
+        if not vid_file.lower().endswith((".mp3", ".m4a", ".wav", ".ogg")):
+            r = subprocess.run(
+                [_ff_exe(), "-y", "-i", vid_file, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-threads", "1", aud_path],
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=35,
+            )
+            if r.returncode != 0 or not os.path.exists(aud_path) or os.path.getsize(aud_path) < 512:
+                raise ValueError("В скачанном ролике нет звуковой дорожки")
             target_audio = aud_path
 
         with open(target_audio, "rb") as af:
@@ -1231,10 +1314,8 @@ def intercept_reels_url(
             "out_mp4": out_mp4,
         }
     finally:
-        if clip:
-            try: clip.close()
-            except Exception: pass
         safe_remove(aud_path, vid_file)
+        gc.collect()
 
 
 # ==============================================================================
@@ -1841,107 +1922,86 @@ def build_hook_splitter_zip(
     hooks: list[str] | None = None,
     hook_duration: float = 3.2,
 ) -> tuple[str, dict]:
-    """Делает 3 сплит-тест видео из 1 исходника: разные яркие 0-3с хук-баннеры + уникальный MD5 каждого MP4 в 1 ZIP."""
-    from moviepy.editor import VideoFileClip
+    """Делает 3 сплит-тест видео из 1 исходника через быстрый Low-RAM FFmpeg overlay + уникальный MD5 каждого MP4 в 1 ZIP."""
+    import gc, subprocess
 
     default_hooks = [
-        "🔥 СТОП! НЕ ЛИСТАЙ — СМОТРИ ЭТО",
-        "⚡ 97% ЛЮДЕЙ ДОПУСКАЮТ ЭТУ ОШИБКУ",
-        "💰 КАК СЭКОНОМИТЬ В 2 РАЗА УЖЕ СЕГОДНЯ",
+        "СТОП! НЕ ЛИСТАЙ — СМОТРИ ЭТО",
+        "97% ЛЮДЕЙ ДОПУСКАЮТ ЭТУ ОШИБКУ",
+        "КАК СЭКОНОМИТЬ В 2 РАЗА УЖЕ СЕГОДНЯ",
     ]
-    clean_hooks = [h.strip() for h in (hooks or []) if h and h.strip()][:3]
+    clean_hooks = [_clean_pil_text(h) or h.strip() for h in (hooks or []) if h and h.strip()][:3]
     while len(clean_hooks) < 3:
         clean_hooks.append(default_hooks[len(clean_hooks)])
 
     palettes = [
-        ((239, 68, 68, 238), (255, 255, 255, 255)),   # Red punch
-        ((250, 204, 21, 242), (15, 23, 42, 255)),     # Yellow impact
-        ((99, 102, 241, 238), (255, 255, 255, 255)),  # Neon indigo
+        ((220, 38, 38, 240), (255, 255, 255, 255)),
+        ((245, 194, 17, 244), (15, 23, 42, 255)),
+        ((22, 22, 24, 242), (255, 255, 255, 255)),
     ]
 
     tag = uuid.uuid4().hex[:8]
     ip = temp_path(f"mb_hsplit_in_{tag}.mp4")
     zp = temp_path(f"mb_hook_splitter_3x1_{tag}.zip")
-    out_files = []
+    temp_files = []
     manifest_rows = []
-    clip = None
+    ff = _ff_exe()
 
     try:
         with open(ip, "wb") as f:
             f.write(raw_mp4)
-        clip = VideoFileClip(ip)
-        w, h = clip.w, clip.h
-        dur = float(clip.duration or 5.0)
+        orig_w, orig_h, dur, _ = _ff_probe(ip)
+        scale = min(1.0, 720.0 / max(1, orig_w))
+        w = max(2, int(round(orig_w * scale)) // 2 * 2)
+        h = max(2, int(round(orig_h * scale)) // 2 * 2)
         h_dur = min(max(1.5, float(hook_duration)), dur)
 
         with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as zf:
             for idx, hook_text in enumerate(clean_hooks, start=1):
                 bg_rgba, txt_rgba = palettes[(idx - 1) % len(palettes)]
-                # Рисуем RGBA-оверлей хука для первых ~3.2 сек
                 ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
                 d = ImageDraw.Draw(ov)
-                font_sz = max(22, int(w * 0.056))
+                font_sz = max(20, int(w * 0.056))
                 fnt = image_gen.load_font(font_sz)
                 lines = image_gen._wrap_text_to_width(d, hook_text.upper(), fnt, int(w * 0.84))[:3]
-                line_h = font_sz + 10
-                box_h = len(lines) * line_h + 36
+                line_h = font_sz + 8
+                box_h = len(lines) * line_h + 32
                 box_w = int(w * 0.90)
                 bx = (w - box_w) // 2
-                by = int(h * 0.13)
-                d.rounded_rectangle(
-                    [bx, by, bx + box_w, by + box_h],
-                    radius=22,
-                    fill=bg_rgba,
-                    outline=(255, 255, 255, 230),
-                    width=3,
-                )
-                ty = by + 18
+                by = int(h * 0.12)
+                d.rounded_rectangle([bx, by, bx + box_w, by + box_h], radius=18, fill=bg_rgba, outline=(255, 255, 255, 220), width=2)
+                ty = by + 16
                 for ln in lines:
                     bb = d.textbbox((0, 0), ln, font=fnt)
                     lw = bb[2] - bb[0]
                     d.text(((w - lw) // 2, ty), ln, font=fnt, fill=txt_rgba)
                     ty += line_h
 
-                ov_np = np.array(ov, dtype=np.float32)
-                alpha = ov_np[:, :, 3:4] / 255.0
-                fg_pre = ov_np[:, :, :3] * alpha
-                inv_alpha = 1.0 - alpha
-                # Невидимый микро-сдвиг яркости (1-3 единицы) для уникального MD5
-                micro_bias = float(idx) * 0.7
-
-                def _make_fl(fg=fg_pre, inv=inv_alpha, bias=micro_bias, limit_t=h_dur):
-                    def _fl(get_frame, t):
-                        fr = get_frame(t).astype(np.float32)
-                        if t <= limit_t:
-                            fr = fr * inv + fg
-                        return np.clip(fr + bias, 0, 255).astype(np.uint8)
-                    return _fl
-
-                v_clip = clip.fl(_make_fl())
+                ov_png = temp_path(f"mb_hsplit_ov{idx}_{tag}.png")
                 vp = temp_path(f"mb_hsplit_v{idx}_{tag}.mp4")
-                out_files.append(vp)
-                try:
-                    v_clip.write_videofile(
-                        vp,
-                        codec="libx264",
-                        audio_codec="aac",
-                        bitrate="2200k",
-                        preset="ultrafast",
-                        threads=4,
-                        logger=None,
-                    )
-                finally:
-                    try:
-                        v_clip.close()
-                    except Exception:
-                        pass
+                temp_files.extend([ov_png, vp])
+                ov.save(ov_png, "PNG")
+
+                eq_b = round(idx * 0.004, 4)
+                fc = f"[0:v]scale={w}:{h},eq=brightness={eq_b}[base];[base][1:v]overlay=0:0:enable='between(t,0,{h_dur:.2f})',format=yuv420p[v]"
+                cmd = [
+                    ff, "-y", "-i", ip, "-i", ov_png,
+                    "-filter_complex", fc,
+                    "-map", "[v]", "-map", "0:a?",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k",
+                    "-c:a", "copy", "-threads", "1", "-movflags", "+faststart", vp,
+                ]
+                res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+                if res.returncode != 0 or not os.path.exists(vp) or os.path.getsize(vp) < 1024:
+                    cmd_fb = [x if x != "copy" else "aac" for x in cmd]
+                    subprocess.run(cmd_fb, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60, check=True)
 
                 md5 = image_gen.compute_file_md5(vp)[:10]
                 arcname = f"hook_{idx}_{md5}.mp4"
                 zf.write(vp, arcname=arcname)
                 manifest_rows.append({"file": arcname, "hook": hook_text, "md5": md5})
 
-            manifest_txt = "MetaBreaker AI v8.0 — Hook Splitter 3x1\n" + "=" * 44 + "\n\n"
+            manifest_txt = "MetaBreaker Studio — Hook Splitter 3x1\n" + "=" * 44 + "\n\n"
             for i, m in enumerate(manifest_rows, 1):
                 manifest_txt += f"#{i} {m['file']} (MD5: {m['md5']})\n   Hook (0-{h_dur:.1f}s): {m['hook']}\n\n"
             zf.writestr("hooks_manifest.txt", manifest_txt.encode("utf-8"))
@@ -1954,14 +2014,10 @@ def build_hook_splitter_zip(
             "size_mb": round(os.path.getsize(zp) / (1024 * 1024), 2),
         }
     finally:
-        if clip:
-            try:
-                clip.close()
-            except Exception:
-                pass
         safe_remove(ip)
-        for p in out_files:
+        for p in temp_files:
             safe_remove(p)
+        gc.collect()
 
 
 # 22. ГЕНЕРАТОР TELEGRAM ADS (10 ОБЪЯВЛЕНИЙ СТРОГО <=160 СИМВОЛОВ + КАНАЛЫ)

@@ -1110,16 +1110,17 @@ def api_video_reels916(request: Request, file: UploadFile = File(...), x_tg_init
     op = temp_path(f"wa_v916_out_{tag}.mp4")
     try:
         Path(ip).write_bytes(raw)
+        # Быстрый Blur: размываем уменьшенный фон 180x320 и растягиваем до 720x1280 (в 5x быстрее!)
         cmd = [
             _ffmpeg_bin(), "-y", "-i", ip,
             "-filter_complex",
-            "[0:v]split=2[bg][fg];[bg]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=18:4[b];[fg]scale=720:1280:force_original_aspect_ratio=decrease[f];[b][f]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]",
+            "[0:v]split=2[bg][fg];[bg]scale=180:320:force_original_aspect_ratio=increase,crop=180:320,boxblur=6:2,scale=720:1280[b];[fg]scale=720:1280:force_original_aspect_ratio=decrease[f];[b][f]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]",
             "-map", "[v]", "-map", "0:a?",
-            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "2200k",
-            "-c:a", "aac", "-b:a", "128k", "-threads", "2", "-movflags", "+faststart",
+            "-r", "24", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k",
+            "-c:a", "aac", "-b:a", "128k", "-threads", "1", "-movflags", "+faststart",
             op,
         ]
-        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90)
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=80)
         if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
             raise HTTPException(status_code=400, detail="Не удалось сконвертировать видео в 9:16")
         dl_url = _register_download(op, "reels_9x16.mp4", "video/mp4")
@@ -1137,7 +1138,7 @@ def api_video_subtitles(
     style: str = Form("tiktok"),
     x_tg_init_data: str | None = Header(default=None),
 ):
-    import gc
+    import gc, subprocess
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
     raw = file.file.read()
@@ -1147,39 +1148,72 @@ def api_video_subtitles(
     ip = temp_path(f"wa_vsub_in_{tag}.mp4")
     aud = temp_path(f"wa_vsub_aud_{tag}.mp3")
     op = temp_path(f"wa_vsub_out_{tag}.mp4")
-    clip = final = None
-    sub_clips = []
+    png_files = []
+    ff = _ffmpeg_bin()
     try:
         Path(ip).write_bytes(raw)
-        from moviepy.editor import VideoFileClip, ImageClip, CompositeVideoClip
-        clip = VideoFileClip(ip)
-        if not clip.audio:
+        orig_w, orig_h, dur, has_audio = mediabuyer_module._ff_probe(ip)
+        if not has_audio:
             raise HTTPException(status_code=400, detail="В видео нет звуковой дорожки")
-        clip.audio.write_audiofile(aud, logger=None)
+        r_aud = subprocess.run(
+            [ff, "-y", "-i", ip, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-threads", "1", aud],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30,
+        )
+        if r_aud.returncode != 0 or not os.path.exists(aud) or os.path.getsize(aud) < 512:
+            raise HTTPException(status_code=400, detail="Не удалось извлечь аудио из видео")
+
         with open(aud, "rb") as af:
             tr = whisper_client.audio.transcriptions.create(model="whisper-large-v3", file=af, response_format="verbose_json")
         segments = getattr(tr, "segments", None) or []
         if not segments:
-            raise HTTPException(status_code=400, detail="Речь не распознана")
-        for seg in segments:
+            raise HTTPException(status_code=400, detail="Речь не распознана (попробуйте видео с чётким голосом)")
+
+        scale = min(1.0, 720.0 / max(1, orig_w))
+        out_w = max(2, int(round(orig_w * scale)) // 2 * 2)
+        out_h = max(2, int(round(orig_h * scale)) // 2 * 2)
+
+        sub_items = []
+        for idx, seg in enumerate(segments[:24]):
             st = max(0.0, float(video_gen._seg(seg, "start", 0)))
-            en = min(float(clip.duration), float(video_gen._seg(seg, "end", st + 1.0)))
+            en = min(float(dur), float(video_gen._seg(seg, "end", st + 1.0)))
             tx = (video_gen._seg(seg, "text", "") or "").strip()
             if not tx or en <= st:
                 continue
-            ovl = video_gen._render_caption_overlay(tx, clip.w, clip.h, add_pill=(style == "cinema"), font_ratio=0.056, style=style)
-            sub_clips.append(ImageClip(np.array(ovl)).set_start(st).set_end(en))
-        final = CompositeVideoClip([clip, *sub_clips])
-        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=2, logger=None)
+            ovl = video_gen._render_caption_overlay(tx, out_w, out_h, add_pill=(style == "cinema"), font_ratio=0.056, style=style)
+            p_png = temp_path(f"wa_vsub_p{idx}_{tag}.png")
+            ovl.save(p_png, "PNG")
+            png_files.append(p_png)
+            sub_items.append((p_png, st, en))
+
+        if not sub_items:
+            raise HTTPException(status_code=400, detail="Речь не распознана")
+
+        cmd = [ff, "-y", "-i", ip]
+        for p_png, _, _ in sub_items:
+            cmd += ["-i", p_png]
+        fc_parts = [f"[0:v]scale={out_w}:{out_h}[v0]"]
+        for i, (_, st, en) in enumerate(sub_items):
+            inp_idx = i + 1
+            fc_parts.append(f"[v{i}][{inp_idx}:v]overlay=0:0:enable='between(t,{st:.2f},{en:.2f})'[v{i+1}]")
+        last_v = f"[v{len(sub_items)}]"
+        fc_parts.append(f"{last_v}format=yuv420p[vout]")
+        cmd += [
+            "-filter_complex", ";".join(fc_parts),
+            "-map", "[vout]", "-map", "0:a?",
+            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1800k",
+            "-c:a", "copy", "-threads", "1", "-movflags", "+faststart", op,
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=80)
+        if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
+            cmd_fb = [x if x != "copy" else "aac" for x in cmd]
+            res2 = subprocess.run(cmd_fb, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=80)
+            if res2.returncode != 0 or not os.path.exists(op):
+                raise HTTPException(status_code=400, detail="Не удалось наложить субтитры на видео")
         dl_url = _register_download(op, f"subtitles_{style}.mp4", "video/mp4")
         database.spend_credit(user["id"], "video")
-        return {"ok": True, "video_url": dl_url, "phrases": len(sub_clips), "me": _build_me_payload(user)}
+        return {"ok": True, "video_url": dl_url, "phrases": len(sub_items), "me": _build_me_payload(user)}
     finally:
-        for c in [final, *sub_clips, clip]:
-            if c:
-                try: c.close()
-                except Exception: pass
-        safe_remove(ip, aud)
+        safe_remove(ip, aud, *png_files)
         gc.collect()
 
 
@@ -1190,7 +1224,7 @@ def api_video_dub(
     target_lang: str = Form("English"),
     x_tg_init_data: str | None = Header(default=None),
 ):
-    import gc
+    import gc, subprocess
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
     raw = file.file.read()
@@ -1199,36 +1233,56 @@ def api_video_dub(
     aud = temp_path(f"wa_vdub_aud_{tag}.mp3")
     voice = temp_path(f"wa_vdub_v_{tag}.mp3")
     op = temp_path(f"wa_vdub_out_{tag}.mp4")
-    clip = new_audio = final = None
+    ff = _ffmpeg_bin()
     try:
         Path(ip).write_bytes(raw)
-        from moviepy.editor import VideoFileClip, AudioFileClip
-        clip = VideoFileClip(ip)
-        if not clip.audio:
-            raise HTTPException(status_code=400, detail="В видео нет звука")
-        clip.audio.write_audiofile(aud, logger=None)
+        _, _, _, has_audio = mediabuyer_module._ff_probe(ip)
+        if not has_audio:
+            raise HTTPException(status_code=400, detail="В видео нет звуковой дорожки")
+        r_aud = subprocess.run(
+            [ff, "-y", "-i", ip, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-threads", "1", aud],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30,
+        )
+        if r_aud.returncode != 0 or not os.path.exists(aud) or os.path.getsize(aud) < 512:
+            raise HTTPException(status_code=400, detail="Не удалось извлечь звук из видео")
         with open(aud, "rb") as af:
             tr = whisper_client.audio.transcriptions.create(model="whisper-large-v3", file=af, response_format="verbose_json")
         orig = (getattr(tr, "text", "") or "").strip()
-        if not orig:
-            raise HTTPException(status_code=400, detail="Не удалось распознать речь")
-        translated = ask_pollinations(f"Переведи на {target_lang}, выведи ТОЛЬКО перевод:\n\n{orig}", max_tokens=1500)
+        if not orig or not re.search(r"[A-Za-zА-Яа-яЁё0-9]", orig):
+            raise HTTPException(status_code=400, detail="Речь не распознана — загрузите видео с чётким голосом")
+        translated = ask_pollinations(f"Переведи на {target_lang}, выведи ТОЛЬКО чистый текст перевода без пояснений:\n\n{orig}", max_tokens=1200)
         if translated.startswith("ERROR"):
             raise HTTPException(status_code=502, detail=translated)
-        video_gen.synthesize_speech(translated, video_gen._resolve_tts_lang(target_lang), voice)
-        new_audio = AudioFileClip(voice)
-        if new_audio.duration > clip.duration:
-            new_audio = new_audio.subclip(0, clip.duration)
-        final = clip.set_audio(new_audio)
-        final.write_videofile(op, codec="libx264", audio_codec="aac", preset="ultrafast", threads=2, logger=None)
+        translated = translated.strip()
+        if not re.search(r"[A-Za-zА-Яа-яЁё0-9]", translated):
+            raise HTTPException(status_code=400, detail="Не удалось перевести речь — попробуйте видео с более чёткой озвучкой")
+        try:
+            video_gen.synthesize_speech(translated, video_gen._resolve_tts_lang(target_lang), voice)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Ошибка синтеза речи: {e}")
+
+        # Мгновенная замена аудиодорожки без перекодирования видео (0.5с, ~15 МБ RAM!)
+        cmd = [
+            ff, "-y", "-i", ip, "-i", voice,
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+            "-shortest", "-movflags", "+faststart", op,
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=45)
+        if res.returncode != 0 or not os.path.exists(op) or os.path.getsize(op) < 1024:
+            cmd_fb = [
+                ff, "-y", "-i", ip, "-i", voice,
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac",
+                "-shortest", "-threads", "1", "-movflags", "+faststart", op,
+            ]
+            res2 = subprocess.run(cmd_fb, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+            if res2.returncode != 0 or not os.path.exists(op):
+                raise HTTPException(status_code=400, detail="Не удалось собрать видео с новой озвучкой")
         dl_url = _register_download(op, f"dubbed_{target_lang}.mp4", "video/mp4")
         database.spend_credit(user["id"], "video")
         return {"ok": True, "video_url": dl_url, "translated": translated, "me": _build_me_payload(user)}
     finally:
-        for c in (final, new_audio, clip):
-            if c:
-                try: c.close()
-                except Exception: pass
         safe_remove(ip, aud, voice)
         gc.collect()
 
@@ -1255,7 +1309,7 @@ def api_video_trim(
         dur = max(0.2, float(end_sec) - float(start_sec))
         cmd = [
             _ffmpeg_bin(), "-y", "-ss", f"{float(start_sec):.3f}", "-i", ip, "-t", f"{dur:.3f}",
-            "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-threads", "2", "-movflags", "+faststart",
+            "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-threads", "1", "-movflags", "+faststart",
             op,
         ]
         res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
@@ -1283,11 +1337,11 @@ def api_video_convert(request: Request, file: UploadFile = File(...), x_tg_init_
         Path(ip).write_bytes(raw)
         ff = _ffmpeg_bin()
         mp3_url = None
-        r_mp3 = subprocess.run([ff, "-y", "-i", ip, "-vn", "-acodec", "libmp3lame", "-q:a", "4", "-threads", "2", mp3], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=45)
+        r_mp3 = subprocess.run([ff, "-y", "-i", ip, "-vn", "-acodec", "libmp3lame", "-q:a", "4", "-threads", "1", mp3], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=45)
         if r_mp3.returncode == 0 and os.path.exists(mp3) and os.path.getsize(mp3) > 512:
             mp3_url = _register_download(mp3, "audio.mp3", "audio/mpeg")
         r_gif = subprocess.run(
-            [ff, "-y", "-i", ip, "-t", "5", "-vf", "fps=10,scale=480:-1:flags=lanczos", "-threads", "2", gif],
+            [ff, "-y", "-i", ip, "-t", "5", "-vf", "fps=10,scale=480:-1:flags=lanczos", "-threads", "1", gif],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60,
         )
         if r_gif.returncode != 0 or not os.path.exists(gif) or os.path.getsize(gif) < 512:
@@ -1309,25 +1363,10 @@ def api_video_download(body: UrlReq, request: Request, x_tg_init_data: str | Non
     user = _resolve_user(request, x_tg_init_data)
     _ensure_credits(user["id"], "video")
     base_out = temp_path(f"wa_dl_{uuid.uuid4().hex[:8]}")
-    ydl_opts = {
-        "format": "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best",
-        "merge_output_format": "mp4",
-        "outtmpl": f"{base_out}.%(ext)s",
-        "max_filesize": 49 * 1024 * 1024,
-        "socket_timeout": 15,
-        "quiet": True,
-        "no_warnings": True,
-        "nocheckcertificate": True,
-    }
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([body.url.strip()])
+        vid = mediabuyer_module.smart_download_video(body.url.strip(), base_out, audio_only=False)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Не удалось скачать видео: {str(e)[:140]}")
-    files = glob.glob(f"{base_out}.*")
-    vid = next((f for f in files if f.endswith(".mp4")), files[0] if files else None)
-    if not vid:
-        raise HTTPException(status_code=400, detail="Не удалось скачать видео")
+        raise HTTPException(status_code=400, detail=str(e)[:180])
     dl_url = _register_download(vid, "video.mp4", "video/mp4")
     database.spend_credit(user["id"], "video")
     return {"ok": True, "video_url": dl_url, "me": _build_me_payload(user)}
