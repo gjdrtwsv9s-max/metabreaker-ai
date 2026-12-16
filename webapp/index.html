@@ -820,7 +820,7 @@
     <!-- 4 СТУДИИ (2×2 ТАКТИЛЬНЫЕ ПЛИТКИ) -->
     <div class="dash-sec-head">
       <span class="dash-sec-title">Рабочие студии</span>
-      <span class="dash-sec-meta">45 инструментов</span>
+      <span class="dash-sec-meta">46 инструментов</span>
     </div>
     <div class="studio-grid">
       <button class="studio-tile" onclick="openStudio('creative')">
@@ -859,7 +859,7 @@
       <button class="studio-tile" onclick="openStudio('tools')">
         <div class="st-top">
           <div class="st-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>
-          <span class="st-count">10</span>
+          <span class="st-count">11</span>
         </div>
         <div>
           <div class="st-name">Тулзы</div>
@@ -1541,11 +1541,12 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
         <div class="tpb-k">Тулзы • инструмент</div>
         <div id="cur-tool-tools" class="tpb-v">Выбрать инструмент</div>
       </div>
-      <div class="tpb-r">Все (10) ▾</div>
+      <div class="tpb-r">Все (11) ▾</div>
     </div>
     <div class="subtabs">
       <div class="subtab active" data-sub="tools-keitaro" onclick="openSub('tools','keitaro');loadKeitaroConfig()">Keitaro</div>
       <div class="subtab" data-sub="tools-cpachats" onclick="openSub('tools','cpachats')">CPA-Чаты</div>
+      <div class="subtab" data-sub="tools-currency" onclick="openSub('tools','currency');runCurrency()">Валюты</div>
       <div class="subtab" data-sub="tools-dommon" onclick="openSub('tools','dommon');loadDomMonitors()">Монитор 24/7</div>
       <div class="subtab" data-sub="tools-naming" onclick="openSub('tools','naming')">Нейминг/UTM</div>
       <div class="subtab" data-sub="tools-speed" onclick="openSub('tools','speed')">Speed/WebP</div>
@@ -1627,6 +1628,20 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
 
     <!-- KEITARO PRO ИНТЕГРАЦИЯ (ADMIN API v1 + S2S POSTBACK) -->
     <!-- v10.0: МУЛЬТИ-ВАЛЮТНЫЙ КОНВЕРТЕР ВЫПЛАТ АРБИТРАЖНИКА -->
+    <div id="sub-tools-currency" class="glass" style="display:none">
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Конвертер Выплат Арбитражника (Live Курсы)</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Считает чистую выплату после комиссии платёжки/агентки сразу в 10 валютах ГЕО!</div>
+      <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr;gap:6px;margin-bottom:9px;">
+        <input id="fx-amt" type="number" class="input" style="margin:0" value="1000" oninput="runCurrency()" placeholder="Сумма">
+        <select id="fx-cur" class="select" style="margin:0" onchange="runCurrency()">
+          <option value="USD">🇺🇸 USD</option><option value="EUR">🇪🇺 EUR</option><option value="RUB">🇷🇺 RUB</option>
+          <option value="UAH">🇺🇦 UAH</option><option value="PLN">🇵🇱 PLN</option><option value="BRL">🇧🇷 BRL</option>
+          <option value="MXN">🇲🇽 MXN</option><option value="TRY">🇹🇷 TRY</option><option value="GBP">🇬🇧 GBP</option>
+        </select>
+        <input id="fx-fee" type="number" step="0.5" class="input" style="margin:0" value="3" oninput="runCurrency()" placeholder="Ком. %">
+      </div>
+      <div id="fx-conv-res"></div>
+    </div>
 
     <!-- v9.0: МОНИТОР ДОМЕНОВ И ЛЕНДИНГОВ 24/7 (БЕЗ KEITARO) -->
     <div id="sub-tools-dommon" class="glass" style="display:none">
@@ -4111,6 +4126,7 @@ const TOOL_INDEX = [
   ['Монитор Доменов и SSL 24/7', 'tools', 'dommon', 'монитор домен ssl сайт проверка 24/7'],
   ['Нейминг кампаний + PRO UTM / SubID', 'tools', 'naming', 'нейминг utm subid кампания'],
   ['Калькулятор ROI / ROAS / CPL', 'tools', 'roi', 'roi roas cpl калькулятор профит'],
+  ['Конвертер валют и выплат (Live курсы)', 'tools', 'currency', 'валюта курс доллар евро рубль конвертер выплаты'],
   ['Прокси PRO, Сокращатель, Ключи и Spintax', 'tools', 'more', 'прокси сокращатель ключи анти-бан spintax'],
   ['Тарифы PRO, Партнёрка 25% и Команда', 'pro', '', 'тарифы оплата ton usdt stars партнерка команда pro'],
 ];
