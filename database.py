@@ -1081,12 +1081,12 @@ def list_projects(user_id: int, limit: int = 25) -> list[dict]:
 # --- QUEST HUB & ЛИДЕРБОРД ---
 
 QUEST_DEFINITIONS = [
-    {"id": "ops_3", "title": "🚀 Первые 3 запуска", "desc": "Сделай 3 любые генерации в Студии", "target": 3, "metric": "ops", "reward_type": "credits", "reward_val": 5, "reward_label": "+5 кредитов"},
-    {"id": "ops_15", "title": "⚡ Машина трафика", "desc": "Выполни 15 операций в MetaBreaker", "target": 15, "metric": "ops", "reward_type": "credits", "reward_val": 12, "reward_label": "+12 кредитов"},
-    {"id": "tracker_1", "title": "📈 Контроль профита", "desc": "Добавь первую связку в Профит-Трекер", "target": 1, "metric": "campaigns", "reward_type": "credits", "reward_val": 5, "reward_label": "+5 кредитов"},
-    {"id": "ref_1", "title": "🤝 Приведи коллегу", "desc": "Пригласи 1 друга по реферальной ссылке", "target": 1, "metric": "refs", "reward_type": "credits", "reward_val": 10, "reward_label": "+10 кредитов"},
-    {"id": "ref_3", "title": "👑 Амбассадор баеров", "desc": "Пригласи 3 друзей — забери PRO!", "target": 3, "metric": "refs", "reward_type": "pro", "reward_val": 3, "reward_label": "💎 3 дня PRO"},
-    {"id": "streak_3", "title": "🔥 Серия 3 дня", "desc": "Крути Колесо Фортуны 3 дня подряд", "target": 3, "metric": "streak", "reward_type": "pro", "reward_val": 1, "reward_label": "💎 1 день PRO"},
+    {"id": "ops_3", "title": "Первые 3 запуска", "desc": "Сделай 3 любые генерации в Студии", "target": 3, "metric": "ops", "reward_type": "credits", "reward_val": 5, "reward_label": "+5 кредитов"},
+    {"id": "ops_15", "title": "Машина трафика", "desc": "Выполни 15 операций в MetaBreaker", "target": 15, "metric": "ops", "reward_type": "credits", "reward_val": 12, "reward_label": "+12 кредитов"},
+    {"id": "ops_50", "title": "Масштаб связок", "desc": "Выполни 50 операций в MetaBreaker", "target": 50, "metric": "ops", "reward_type": "credits", "reward_val": 20, "reward_label": "+20 кредитов"},
+    {"id": "ref_1", "title": "Приведи коллегу", "desc": "Пригласи 1 друга по реферальной ссылке", "target": 1, "metric": "refs", "reward_type": "credits", "reward_val": 10, "reward_label": "+10 кредитов"},
+    {"id": "ref_3", "title": "Амбассадор баеров", "desc": "Пригласи 3 друзей — забери PRO", "target": 3, "metric": "refs", "reward_type": "pro", "reward_val": 3, "reward_label": "3 дня PRO"},
+    {"id": "streak_3", "title": "Серия 3 дня", "desc": "Крути рулетку 3 дня подряд", "target": 3, "metric": "streak", "reward_type": "pro", "reward_val": 1, "reward_label": "1 день PRO"},
 ]
 
 

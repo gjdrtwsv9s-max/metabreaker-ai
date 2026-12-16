@@ -197,30 +197,30 @@ def get_creative_kb():
 
 
 def get_ai_kb():
-    """Компактное меню ИИ (4 ряда)."""
+    """Компактное меню ИИ (4 ряда — только сильные инструменты без дублей)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(types.KeyboardButton("💬 Чат с ИИ"), types.KeyboardButton("🎨 Генерация фото"))
-    markup.row(types.KeyboardButton("📝 Генератор текста"), types.KeyboardButton("🎬 Сценарий Reels/TikTok"))
-    markup.row(types.KeyboardButton("🎙️ Озвучка"), types.KeyboardButton("🎧 Транскрибация (Речь → Текст)"))
+    markup.row(types.KeyboardButton("🧠 5 Углов Оффера"), types.KeyboardButton("🎬 UGC-ТЗ для актёров"))
+    markup.row(types.KeyboardButton("🎙️ Озвучка ×5 ГЕО"), types.KeyboardButton("🎧 Транскрибация (Речь → Текст)"))
     markup.row(types.KeyboardButton("🛡️ Policy Shield"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 
 def get_video_kb():
-    """Компактное меню Видео (4 ряда)."""
+    """Компактное меню Видео (4 ряда — без обрезки и GIF)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(types.KeyboardButton("🎬 iPhone Live Видео"), types.KeyboardButton("🚀 AI Reels 9:16"))
     markup.row(types.KeyboardButton("🔤 Авто-Субтитры"), types.KeyboardButton("🗣️ Дубляж видео"))
-    markup.row(types.KeyboardButton("📥 Скачать видео"), types.KeyboardButton("✂️ Обрезка"))
-    markup.row(types.KeyboardButton("🎞️ Конвертер (MP3/GIF)"), types.KeyboardButton("⬅️ Назад"))
+    markup.row(types.KeyboardButton("📥 Скачать видео"), types.KeyboardButton("✂️ Авто-JumpCut"))
+    markup.row(types.KeyboardButton("🎙️ Озвучка"), types.KeyboardButton("⬅️ Назад"))
     return markup
 
 
 def get_tools_kb():
-    """Компактное меню Инструментов (4 ряда)."""
+    """Компактное меню Инструментов (4 ряда — без QR и старого White Page 1.0)."""
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(types.KeyboardButton("💬 Парсер CPA-Чатов"), types.KeyboardButton("🛡️ Чекер домена"))
-    markup.row(types.KeyboardButton("📄 White Page (ZIP)"), types.KeyboardButton("📱 QR-код"))
+    markup.row(types.KeyboardButton("🌐 WhitePage 2.0"), types.KeyboardButton("🌐 Преленд 2.0 (ZIP)"))
     markup.row(types.KeyboardButton("🔗 Сократить ссылку"), types.KeyboardButton("⚙️ PRO-комбайны"))
     markup.row(types.KeyboardButton("👥 Рефералка"), types.KeyboardButton("⬅️ Назад"))
     return markup
