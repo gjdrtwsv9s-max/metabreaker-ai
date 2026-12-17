@@ -295,8 +295,52 @@ def init_db():
                 last_status TEXT DEFAULT 'pending',
                 last_code INTEGER DEFAULT 0,
                 ssl_days INTEGER DEFAULT -1,
+                kt_json TEXT DEFAULT '',
                 last_checked TEXT DEFAULT '',
                 created_at TEXT
+            )"""
+        )
+        try:
+            cursor.execute("ALTER TABLE domain_monitors ADD COLUMN kt_json TEXT DEFAULT ''")
+        except Exception:
+            pass
+
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS server_monitors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                host TEXT NOT NULL,
+                port INTEGER NOT NULL,
+                label TEXT DEFAULT '',
+                last_status TEXT DEFAULT 'pending',
+                ping_ms INTEGER DEFAULT 0,
+                last_checked TEXT DEFAULT '',
+                created_at TEXT
+            )"""
+        )
+
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT DEFAULT ''
+            )"""
+        )
+
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS manual_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                username TEXT DEFAULT '',
+                plan_key TEXT NOT NULL,
+                plan_title TEXT DEFAULT '',
+                network TEXT DEFAULT 'TRC20',
+                amount_usdt REAL DEFAULT 0,
+                exact_amount TEXT DEFAULT '',
+                wallet TEXT DEFAULT '',
+                txid TEXT DEFAULT '',
+                status TEXT DEFAULT 'pending',
+                created_at TEXT,
+                reviewed_at TEXT DEFAULT ''
             )"""
         )
 
@@ -1541,16 +1585,26 @@ def add_domain_monitor(user_id: int, url: str) -> tuple[bool, str]:
 
 
 def list_domain_monitors(user_id: int) -> list[dict]:
+    import json as _json
     with db_lock:
         cursor.execute(
-            "SELECT id, url, last_status, last_code, ssl_days, last_checked, created_at FROM domain_monitors WHERE user_id = ? ORDER BY id DESC",
+            "SELECT id, url, last_status, last_code, ssl_days, last_checked, created_at, COALESCE(kt_json, '') FROM domain_monitors WHERE user_id = ? ORDER BY id DESC",
             (user_id,),
         )
         rows = cursor.fetchall()
-    return [
-        {"id": r[0], "url": r[1], "status": r[2], "code": r[3], "ssl_days": r[4], "checked": r[5], "created_at": r[6]}
-        for r in rows
-    ]
+    out = []
+    for r in rows:
+        kt = {}
+        if r[7]:
+            try:
+                kt = _json.loads(r[7])
+            except Exception:
+                kt = {}
+        out.append({
+            "id": r[0], "url": r[1], "status": r[2], "code": r[3],
+            "ssl_days": r[4], "checked": r[5], "created_at": r[6], "kt": kt,
+        })
+    return out
 
 
 def delete_domain_monitor(user_id: int, mid: int) -> bool:
@@ -1574,13 +1628,198 @@ def list_all_domain_monitors(limit: int = 200) -> list[dict]:
     ]
 
 
-def update_domain_monitor_state(mid: int, status: str, code: int, ssl_days: int) -> None:
+def update_domain_monitor_state(mid: int, status: str, code: int, ssl_days: int, kt_info: dict | None = None) -> None:
+    import json as _json
+    kt_s = _json.dumps(kt_info, ensure_ascii=False) if isinstance(kt_info, dict) else None
     with db_lock:
+        if kt_s is not None:
+            cursor.execute(
+                "UPDATE domain_monitors SET last_status = ?, last_code = ?, ssl_days = ?, kt_json = ?, last_checked = ? WHERE id = ?",
+                (status[:32], int(code), int(ssl_days), kt_s, datetime.now().strftime("%Y-%m-%d %H:%M"), int(mid)),
+            )
+        else:
+            cursor.execute(
+                "UPDATE domain_monitors SET last_status = ?, last_code = ?, ssl_days = ?, last_checked = ? WHERE id = ?",
+                (status[:32], int(code), int(ssl_days), datetime.now().strftime("%Y-%m-%d %H:%M"), int(mid)),
+            )
+        conn.commit()
+
+
+# --- МОНИТОР СЕРВЕРОВ ПО IP И ПОРТАМ 24/7 ---
+
+def add_server_monitor(user_id: int, host: str, port: int, label: str = "") -> tuple[bool, str]:
+    clean_host = (host or "").strip().lower().replace("http://", "").replace("https://", "").split("/")[0]
+    if ":" in clean_host and clean_host.count(":") == 1:
+        parts = clean_host.split(":", 1)
+        clean_host = parts[0].strip()
+        if not port and parts[1].strip().isdigit():
+            port = int(parts[1].strip())
+    if not clean_host:
+        return False, "Укажи IP или хост сервера"
+    try:
+        p = int(port)
+    except Exception:
+        return False, "Некорректный порт"
+    if p < 1 or p > 65535:
+        return False, "Порт должен быть от 1 до 65535"
+    with db_lock:
+        cursor.execute("SELECT COUNT(*) FROM server_monitors WHERE user_id = ?", (user_id,))
+        if cursor.fetchone()[0] >= 15:
+            return False, "Максимум 15 портов/серверов в мониторинге"
         cursor.execute(
-            "UPDATE domain_monitors SET last_status = ?, last_code = ?, ssl_days = ?, last_checked = ? WHERE id = ?",
-            (status[:32], int(code), int(ssl_days), datetime.now().strftime("%Y-%m-%d %H:%M"), int(mid)),
+            "SELECT 1 FROM server_monitors WHERE user_id = ? AND LOWER(host) = LOWER(?) AND port = ?",
+            (user_id, clean_host, p),
+        )
+        if cursor.fetchone():
+            return False, f"Сервер {clean_host}:{p} уже отслеживается"
+        cursor.execute(
+            "INSERT INTO server_monitors (user_id, host, port, label, last_status, ping_ms, last_checked, created_at) VALUES (?, ?, ?, ?, 'pending', 0, '', ?)",
+            (user_id, clean_host[:120], p, (label or "")[:60], datetime.now().strftime("%Y-%m-%d %H:%M")),
         )
         conn.commit()
+    return True, f"Сервер {clean_host}:{p} добавлен в мониторинг 24/7"
+
+
+def list_server_monitors(user_id: int) -> list[dict]:
+    with db_lock:
+        cursor.execute(
+            "SELECT id, host, port, label, last_status, ping_ms, last_checked, created_at FROM server_monitors WHERE user_id = ? ORDER BY id DESC",
+            (user_id,),
+        )
+        rows = cursor.fetchall()
+    return [
+        {"id": r[0], "host": r[1], "port": r[2], "label": r[3], "status": r[4], "ping_ms": r[5], "checked": r[6], "created_at": r[7]}
+        for r in rows
+    ]
+
+
+def delete_server_monitor(user_id: int, sid: int) -> bool:
+    with db_lock:
+        cursor.execute("DELETE FROM server_monitors WHERE id = ? AND user_id = ?", (int(sid), user_id))
+        ok = cursor.rowcount > 0
+        conn.commit()
+        return ok
+
+
+def list_all_server_monitors(limit: int = 300) -> list[dict]:
+    with db_lock:
+        cursor.execute(
+            "SELECT id, user_id, host, port, label, last_status, ping_ms FROM server_monitors ORDER BY id ASC LIMIT ?",
+            (limit,),
+        )
+        rows = cursor.fetchall()
+    return [
+        {"id": r[0], "user_id": r[1], "host": r[2], "port": r[3], "label": r[4], "last_status": r[5], "ping_ms": r[6]}
+        for r in rows
+    ]
+
+
+def update_server_monitor_state(sid: int, status: str, ping_ms: int) -> None:
+    with db_lock:
+        cursor.execute(
+            "UPDATE server_monitors SET last_status = ?, ping_ms = ?, last_checked = ? WHERE id = ?",
+            (status[:24], int(ping_ms), datetime.now().strftime("%Y-%m-%d %H:%M"), int(sid)),
+        )
+        conn.commit()
+
+
+# --- НАСТРОЙКИ (КОШЕЛЬКИ USDT) И ЗАЯВКИ ПРЯМОЙ ОПЛАТЫ USDT ---
+
+def get_setting(key: str, default: str = "") -> str:
+    with db_lock:
+        cursor.execute("SELECT value FROM app_settings WHERE key = ?", (key,))
+        row = cursor.fetchone()
+    if row and row[0]:
+        return str(row[0])
+    return default
+
+
+def set_setting(key: str, value: str) -> None:
+    with db_lock:
+        cursor.execute(
+            "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key.strip()[:64], (value or "").strip()[:256]),
+        )
+        conn.commit()
+
+
+def create_manual_payment(
+    user_id: int,
+    username: str,
+    plan_key: str,
+    plan_title: str,
+    network: str,
+    amount_usdt: float,
+    exact_amount: str,
+    wallet: str,
+    txid: str,
+) -> int:
+    with db_lock:
+        cursor.execute(
+            """INSERT INTO manual_payments
+               (user_id, username, plan_key, plan_title, network, amount_usdt, exact_amount, wallet, txid, status, created_at, reviewed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, '')""",
+            (
+                int(user_id), (username or "")[:64], plan_key[:40], plan_title[:80],
+                network[:20], float(amount_usdt), exact_amount[:32], wallet[:120],
+                txid[:180], datetime.now().strftime("%Y-%m-%d %H:%M"),
+            ),
+        )
+        pid = cursor.lastrowid
+        conn.commit()
+    return int(pid)
+
+
+def get_manual_payment(pid: int) -> dict | None:
+    with db_lock:
+        cursor.execute(
+            """SELECT id, user_id, username, plan_key, plan_title, network, amount_usdt, exact_amount, wallet, txid, status, created_at, reviewed_at
+               FROM manual_payments WHERE id = ?""",
+            (int(pid),),
+        )
+        r = cursor.fetchone()
+    if not r:
+        return None
+    return {
+        "id": r[0], "user_id": r[1], "username": r[2], "plan_key": r[3],
+        "plan_title": r[4], "network": r[5], "amount_usdt": r[6], "exact_amount": r[7],
+        "wallet": r[8], "txid": r[9], "status": r[10], "created_at": r[11], "reviewed_at": r[12],
+    }
+
+
+def list_manual_payments(user_id: int | None = None, status: str | None = None, limit: int = 30) -> list[dict]:
+    q = "SELECT id, user_id, username, plan_key, plan_title, network, amount_usdt, exact_amount, wallet, txid, status, created_at, reviewed_at FROM manual_payments WHERE 1=1"
+    args = []
+    if user_id is not None:
+        q += " AND user_id = ?"
+        args.append(int(user_id))
+    if status:
+        q += " AND status = ?"
+        args.append(status)
+    q += " ORDER BY id DESC LIMIT ?"
+    args.append(int(limit))
+    with db_lock:
+        cursor.execute(q, tuple(args))
+        rows = cursor.fetchall()
+    return [
+        {
+            "id": r[0], "user_id": r[1], "username": r[2], "plan_key": r[3],
+            "plan_title": r[4], "network": r[5], "amount_usdt": r[6], "exact_amount": r[7],
+            "wallet": r[8], "txid": r[9], "status": r[10], "created_at": r[11], "reviewed_at": r[12],
+        }
+        for r in rows
+    ]
+
+
+def review_manual_payment(pid: int, new_status: str) -> bool:
+    with db_lock:
+        cursor.execute(
+            "UPDATE manual_payments SET status = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'",
+            (new_status[:24], datetime.now().strftime("%Y-%m-%d %H:%M"), int(pid)),
+        )
+        ok = cursor.rowcount > 0
+        conn.commit()
+        return ok
 
 
 # --- ПАРТНЁРСКАЯ ПРОГРАММА 2.0 (РЕВШАРА 25% В STARS) ---

@@ -122,6 +122,7 @@ def get_shop_kb(lang: str = "ru"):
             types.InlineKeyboardButton("⭐ +25 Credits Pack — 75 Stars", callback_data="stars_pack_25"),
             types.InlineKeyboardButton("⭐ +100 Credits Pack — 250 Stars", callback_data="stars_pack_100"),
             types.InlineKeyboardButton("⭐ Pro Unlimited (30d) — 750 Stars", callback_data="stars_pro_30"),
+            types.InlineKeyboardButton("💵 Direct USDT (TRC20 / TON / BEP20)", callback_data="manual_usdt_menu"),
             types.InlineKeyboardButton("💵 Pro Unlimited (30d) — 14.99 USDT (CryptoBot)", callback_data="buy_pro"),
             types.InlineKeyboardButton("💎 Pro Unlimited (30d) — TON (CryptoBot)", callback_data="buy_pro_ton"),
         )
@@ -131,6 +132,7 @@ def get_shop_kb(lang: str = "ru"):
             types.InlineKeyboardButton("⭐ Пакет +25 кредитов — 75 Stars", callback_data="stars_pack_25"),
             types.InlineKeyboardButton("⭐ Пакет +100 кредитов — 250 Stars", callback_data="stars_pack_100"),
             types.InlineKeyboardButton("⭐ Подписка Pro (30 дней) — 750 Stars", callback_data="stars_pro_30"),
+            types.InlineKeyboardButton("💳 Оплатить USDT напрямую (TRC20 / TON / BEP20)", callback_data="manual_usdt_menu"),
             types.InlineKeyboardButton("💵 Подписка Pro (30 дней) — 14.99 USDT (CryptoBot)", callback_data="buy_pro"),
             types.InlineKeyboardButton("💎 Подписка Pro (30 дней) — TON (CryptoBot)", callback_data="buy_pro_ton"),
         )

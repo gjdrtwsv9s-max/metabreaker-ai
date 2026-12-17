@@ -8,6 +8,7 @@ import os
 import re
 import socket
 import ssl
+import threading
 import time
 import urllib.parse
 import uuid
@@ -94,53 +95,78 @@ def build_native_ugc_creative(
     k = (kind or "notes").strip().lower()
 
     if k == "notes":
-        w, h = 1080, 1350
-        canvas = Image.new("RGB", (w, h), (252, 250, 245))
+        import ios_mockups as _im
+        w, h = 786, 1704
+        canvas = Image.new("RGB", (w, h), (255, 255, 255))
         d = ImageDraw.Draw(canvas)
-        # Верхняя статус-панель iOS + кнопка "< Заметки"
-        f_top = image_gen.load_font(34)
-        f_date = image_gen.load_font(28)
-        f_h1 = image_gen.load_font(56)
-        f_item = image_gen.load_font(42)
-        d.text((54, 48), "12:41", font=f_top, fill=(28, 28, 30))
-        d.text((w - 190, 48), "5G  100%", font=f_top, fill=(28, 28, 30))
-        d.text((48, 122), "< Заметки", font=image_gen.load_font(38), fill=(217, 152, 20))
-        d.text((w - 190, 124), "Готово", font=image_gen.load_font(38), fill=(217, 152, 20))
-        date_str = datetime.now().strftime("%d.%m.%Y в %H:%M")
-        dbb = d.textbbox((0, 0), date_str, font=f_date)
-        d.text(((w - (dbb[2] - dbb[0])) // 2, 198), date_str, font=f_date, fill=(142, 142, 147))
+        yellow = (224, 162, 18)
+        f_nav = _im.sf_font(30, "regular")
+        f_nav_b = _im.sf_font(30, "medium")
+        f_date = _im.sf_font(22, "regular")
+        f_h1 = _im.sf_font(48, "bold")
+        f_item = _im.sf_font(31, "regular")
+
+        # Шапка Apple Notes iOS 18: шеврон < Заметки, иконки Поделиться и (•••)
+        d.line([(46, 134), (28, 152), (46, 170)], fill=yellow, width=4)
+        d.text((56, 152), "Заметки", font=f_nav, fill=yellow, anchor="lm")
+        # Кнопка (•••) в кружке
+        d.ellipse([w - 178, 130, w - 134, 174], outline=yellow, width=2)
+        for dx in (-9, 0, 9):
+            d.ellipse([w - 156 + dx - 2, 150, w - 156 + dx + 2, 154], fill=yellow)
+        d.text((w - 36, 152), "Готово", font=f_nav_b, fill=yellow, anchor="rm")
+
+        date_str = datetime.now().strftime("%d.%m.%Y, %H:%M")
+        d.text((w // 2, 224), date_str, font=f_date, fill=(142, 142, 147), anchor="mm")
 
         # Заголовок заметки
-        h_lines = image_gen._wrap_text_to_width(d, (title or "Важная заметка").strip(), f_h1, w - 120)[:2]
-        y = 265
+        h_lines = _im.wrap_lines(d, (title or "Мой план действий").strip(), f_h1, w - 88, max_lines=3)
+        y = 264
         for ln in h_lines:
-            d.text((64, y), ln, font=f_h1, fill=(20, 20, 22))
-            y += 72
-        y += 28
+            d.text((44, y), ln, font=f_h1, fill=(28, 28, 30))
+            y += 58
+        y += 22
 
-        # Пункты-чекбоксы в стиле Apple Notes
-        items = [ln.strip().lstrip("-•*✅ ") for ln in (body or "").splitlines() if ln.strip()][:8]
+        # Пункты-чекбоксы Apple Notes iOS 18
+        items = [ln.strip().lstrip("-•*✅ ") for ln in (body or "").splitlines() if ln.strip()][:10]
         if not items:
             items = ["Проверить связку сегодня", "Отключить убыточные адсеты", "Запустить свежие хуки"]
         for idx, item in enumerate(items):
+            if y > h - 220:
+                break
             checked = idx < max(1, len(items) - 1)
-            cx, cy = 84, y + 26
+            cx, cy = 62, y + 20
             if checked:
-                d.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=(235, 168, 28))
-                d.line([(cx - 10, cy + 1), (cx - 2, cy + 10), (cx + 12, cy - 9)], fill=(255, 255, 255), width=5)
+                d.ellipse([cx - 17, cy - 17, cx + 17, cy + 17], fill=yellow)
+                d.line([(cx - 8, cy + 1), (cx - 2, cy + 7), (cx + 9, cy - 7)], fill=(255, 255, 255), width=4)
             else:
-                d.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], outline=(185, 185, 190), width=4)
-            wrapped = image_gen._wrap_text_to_width(d, item, f_item, w - 200)[:2]
+                d.ellipse([cx - 17, cy - 17, cx + 17, cy + 17], outline=(199, 199, 204), width=3)
+            wrapped = _im.wrap_lines(d, item, f_item, w - 148, max_lines=2)
             for wl in wrapped:
-                d.text((132, y), wl, font=f_item, fill=(44, 44, 46))
-                y += 56
-            y += 24
-            d.line([(132, y - 12), (w - 64, y - 12)], fill=(235, 232, 224), width=2)
+                d.text((98, y), wl, font=f_item, fill=(28, 28, 30) if not checked else (120, 120, 126))
+                y += 42
+            y += 22
 
-        # Нижняя панель Apple Notes
-        d.rectangle([0, h - 106, w, h], fill=(246, 243, 236))
-        d.line([(0, h - 106), (w, h - 106)], fill=(228, 224, 214), width=2)
-        d.text((64, h - 72), "👇 Подробнее по ссылке под постом", font=image_gen.load_font(32), fill=(217, 152, 20))
+        # Нижняя панель Apple Notes iOS 18 с векторными иконками
+        tb_y = h - 134
+        d.rectangle([0, tb_y, w, h], fill=(249, 249, 251))
+        d.line([(0, tb_y), (w, tb_y)], fill=(229, 229, 234), width=1)
+        # 4 иконки: чек-лист, скрепка, карандаш, новая заметка
+        for idx, ix in enumerate((92, 290, 496, 694)):
+            iy = tb_y + 48
+            if idx == 0:
+                d.ellipse([ix - 15, iy - 15, ix + 15, iy + 15], outline=yellow, width=3)
+                d.line([(ix - 6, iy), (ix - 1, iy + 5), (ix + 7, iy - 5)], fill=yellow, width=3)
+            elif idx == 1:
+                d.rounded_rectangle([ix - 16, iy - 12, ix + 16, iy + 12], radius=5, outline=yellow, width=3)
+                d.ellipse([ix - 6, iy - 6, ix + 6, iy + 6], outline=yellow, width=2)
+            elif idx == 2:
+                d.line([(ix - 12, iy + 12), (ix + 12, iy - 12)], fill=yellow, width=4)
+                d.ellipse([ix - 14, iy + 10, ix - 8, iy + 16], fill=yellow)
+            else:
+                d.rounded_rectangle([ix - 14, iy - 14, ix + 14, iy + 14], radius=5, outline=yellow, width=3)
+                d.line([(ix + 2, iy - 2), (ix + 16, iy - 16)], fill=yellow, width=3)
+
+        _im.draw_ios_chrome(canvas, theme="light")
 
     elif k == "before_after":
         w, h = 1080, 1080
@@ -346,10 +372,16 @@ def build_multigeo_voiceover_zip(script_text: str, geos: list[str], gender: str 
             tr = tr.strip().strip('"«»')
 
         mp3_path = temp_path(f"mv_{geo_code}_{tag}.mp3")
-        _synth_edge_tts_sync(tr, voice, mp3_path)
+        try:
+            import video_gen as _vg
+            eng = _vg.synthesize_speech(tr, geo_code.lower(), mp3_path, gender=gender, style="promo")
+            voice_used = f"GPT-4o Human ({'Ash' if gender == 'male' else 'Coral'})" if eng == "ai_human" else voice
+        except Exception:
+            _synth_edge_tts_sync(tr, voice, mp3_path)
+            voice_used = voice
         est_sec = max(3.5, len(tr.split()) / 2.3)
         srt_text = _build_simple_srt(tr, est_sec)
-        return {"geo": geo_code, "lang": lang_name, "voice": voice, "text": tr, "mp3": mp3_path, "srt": srt_text}
+        return {"geo": geo_code, "lang": lang_name, "voice": voice_used, "text": tr, "mp3": mp3_path, "srt": srt_text}
 
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, len(clean_geos))) as ex:
@@ -589,6 +621,126 @@ def build_fanpage_pack_zip(niche: str, geo: str = "RU") -> tuple[str, dict]:
 # 6. МОНИТОР ДОМЕНОВ И ЛЕНДИНГОВ 24/7 (HTTP + TTFB + SSL СРОК ДЕЙСТВИЯ)
 # ==============================================================================
 
+_METAMASK_CACHE = {"ts": 0.0, "bl": set(), "wl": set()}
+_METAMASK_LOCK = threading.Lock()
+
+
+def _get_metamask_lists() -> tuple[set[str], set[str]]:
+    now = time.time()
+    if _METAMASK_CACHE["bl"] and (now - _METAMASK_CACHE["ts"] < 3600.0):
+        return _METAMASK_CACHE["bl"], _METAMASK_CACHE["wl"]
+    with _METAMASK_LOCK:
+        now = time.time()
+        if _METAMASK_CACHE["bl"] and (now - _METAMASK_CACHE["ts"] < 3600.0):
+            return _METAMASK_CACHE["bl"], _METAMASK_CACHE["wl"]
+        try:
+            r = requests.get(
+                "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json",
+                headers={"User-Agent": "MetaBreaker-KTGuard/11.0"},
+                timeout=12,
+            )
+            if r.status_code == 200:
+                j = r.json()
+                bl = {str(x).strip().lower() for x in (j.get("blacklist") or []) if x}
+                wl = {str(x).strip().lower() for x in (j.get("whitelist") or []) if x}
+                if bl:
+                    _METAMASK_CACHE["bl"] = bl
+                    _METAMASK_CACHE["wl"] = wl
+                    _METAMASK_CACHE["ts"] = now
+        except Exception:
+            pass
+    return _METAMASK_CACHE["bl"], _METAMASK_CACHE["wl"]
+
+
+def check_domain_kt(url_or_host: str) -> dict:
+    """Полная проверка домена на КТ (Красная Табличка): Google Safe Browsing + MetaMask Phishing + Cloudflare Security DNS."""
+    raw = (url_or_host or "").strip()
+    if not raw.startswith(("http://", "https://")):
+        raw = "https://" + raw
+    host = (urllib.parse.urlparse(raw).hostname or "").strip().lower().rstrip(".")
+    if host.startswith("www."):
+        bare_host = host[4:]
+    else:
+        bare_host = host
+
+    res = {
+        "host": host,
+        "google": "unknown",
+        "metamask": "unknown",
+        "cloudflare": "unknown",
+        "has_kt": False,
+        "flagged_by": [],
+    }
+    if not host:
+        return res
+
+    # 1. Google Safe Browsing (Google Transparency Report API v3)
+    try:
+        r = requests.get(
+            "https://transparencyreport.google.com/transparencyreport/api/v3/safebrowsing/status",
+            params={"site": host},
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0"},
+            timeout=7,
+        )
+        if r.status_code == 200:
+            body = r.text.lstrip()
+            if body.startswith(")]}'"):
+                body = body.split("\n", 1)[1] if "\n" in body else body[4:]
+            arr = json.loads(body)
+            row = arr[0] if (isinstance(arr, list) and arr and isinstance(arr[0], list)) else []
+            # row = ["sb.ssr", status_code, malware, phishing, unwanted, harmful, ..., domain, ...]
+            # status_code 2 или 3 или любой True флаг в [2:6] => КТ от Google!
+            st_code = int(row[1]) if len(row) > 1 and isinstance(row[1], (int, float)) else 0
+            flags = [bool(x) for x in row[2:6]] if len(row) >= 6 else []
+            if st_code in (2, 3) or any(flags):
+                res["google"] = "kt"
+                res["flagged_by"].append("Google Safe Browsing")
+            else:
+                res["google"] = "ok"
+    except Exception:
+        res["google"] = "unknown"
+
+    # 2. MetaMask Official Phishing Detect (eth-phishing-detect)
+    try:
+        bl, wl = _get_metamask_lists()
+        if bl:
+            parts = bare_host.split(".")
+            candidates = {".".join(parts[i:]) for i in range(max(1, len(parts) - 1))}
+            candidates.add(host)
+            candidates.add(bare_host)
+            if candidates & wl:
+                res["metamask"] = "ok"
+            elif candidates & bl:
+                res["metamask"] = "kt"
+                res["flagged_by"].append("MetaMask Phishing")
+            else:
+                res["metamask"] = "ok"
+    except Exception:
+        res["metamask"] = "unknown"
+
+    # 3. Cloudflare Security DNS (1.1.1.2 Malware & Phishing Blocklist via DoH)
+    try:
+        r = requests.get(
+            "https://security.cloudflare-dns.com/dns-query",
+            params={"name": host, "type": "A"},
+            headers={"Accept": "application/dns-json", "User-Agent": "MetaBreaker-KTGuard/11.0"},
+            timeout=6,
+        )
+        if r.status_code == 200:
+            j = r.json()
+            answers = [str(a.get("data") or "").strip() for a in (j.get("Answer") or [])]
+            if any(ip in ("0.0.0.0", "::", "146.112.61.104", "146.112.61.107") for ip in answers):
+                res["cloudflare"] = "kt"
+                res["flagged_by"].append("Cloudflare Security")
+            else:
+                res["cloudflare"] = "ok"
+    except Exception:
+        res["cloudflare"] = "unknown"
+
+    res["has_kt"] = bool(res["flagged_by"])
+    return res
+
+
 def check_single_domain_health(url: str) -> dict:
     clean_url = _assert_public_url(url)
     host = urllib.parse.urlparse(clean_url).hostname or ""
@@ -599,7 +751,7 @@ def check_single_domain_health(url: str) -> dict:
     redirects = 0
     final_url = clean_url
     try:
-        r = requests.get(clean_url, timeout=8, allow_redirects=True, headers={"User-Agent": "MetaBreaker-DomainGuard/9.0"})
+        r = requests.get(clean_url, timeout=8, allow_redirects=True, headers={"User-Agent": "MetaBreaker-DomainGuard/11.0"})
         code = r.status_code
         redirects = len(r.history)
         final_url = r.url
@@ -629,23 +781,60 @@ def check_single_domain_health(url: str) -> dict:
         except Exception:
             ssl_days = -1
 
+    # Полная проверка на КТ (Google + MetaMask + Cloudflare)
+    kt = check_domain_kt(clean_url)
+
     status = "ok"
-    if not ok:
+    if kt.get("has_kt"):
+        status = "kt_flagged"
+    elif not ok:
         status = "down"
     elif 0 <= ssl_days <= 7:
         status = "ssl_expiring"
 
     return {
         "url": clean_url,
-        "ok": ok,
+        "ok": ok and not kt.get("has_kt"),
         "status": status,
         "code": code,
         "ttfb_ms": ttfb_ms,
         "redirects": redirects,
         "final_url": final_url,
         "ssl_days": ssl_days,
+        "kt": kt,
         "error": err,
     }
+
+
+def check_server_port(host: str, port: int, timeout: float = 4.0) -> dict:
+    """Проверяет доступность TCP-порта на удалённом сервере по IP/хосту + измеряет пинг в мс."""
+    clean_host = (host or "").strip().lower().replace("http://", "").replace("https://", "").split("/")[0]
+    if not clean_host:
+        raise ValueError("Укажи IP или хост сервера")
+    p = int(port)
+    if p < 1 or p > 65535:
+        raise ValueError("Порт должен быть в диапазоне 1–65535")
+
+    # Защита от сканирования внутренних приватных адресов сервера
+    try:
+        ip_str = socket.gethostbyname(clean_host)
+        ip_obj = ipaddress.ip_address(ip_str)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved or ip_obj.is_multicast:
+            raise ValueError("Локальные/приватные IP-адреса запрещены для мониторинга")
+    except ValueError:
+        raise
+    except Exception:
+        ip_str = clean_host
+
+    t0 = time.time()
+    try:
+        with socket.create_connection((ip_str, p), timeout=timeout):
+            ping_ms = max(1, int((time.time() - t0) * 1000))
+        return {"host": clean_host, "port": p, "ok": True, "status": "up", "ping_ms": ping_ms, "error": ""}
+    except socket.timeout:
+        return {"host": clean_host, "port": p, "ok": False, "status": "down", "ping_ms": 0, "error": f"Таймаут (>{int(timeout)}с)"}
+    except Exception as e:
+        return {"host": clean_host, "port": p, "ok": False, "status": "down", "ping_ms": 0, "error": str(e)[:80]}
 
 
 # ==============================================================================

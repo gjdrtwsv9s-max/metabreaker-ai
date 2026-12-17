@@ -236,50 +236,40 @@ def draw_ios_chrome(
     left_text: str | None = None,
     battery: int | None = None,
 ) -> None:
-    """Рисует аутентичный iOS 18 Status Bar + Dynamic Island + Home Indicator на 786×1704."""
+    """Рисует 100% аутентичный iOS 18 Status Bar + Home Indicator (как на реальном скриншоте iPhone 16 Pro)."""
     d = ImageDraw.Draw(canvas)
-    batt = max(12, min(100, int(battery))) if battery is not None else random.randint(72, 95)
+    batt = max(18, min(99, int(battery))) if battery is not None else random.randint(62, 91)
     fg = (255, 255, 255) if theme == "dark" else (12, 12, 16)
-    out_c = (130, 134, 144) if theme == "dark" else (150, 154, 162)
+    inv = (14, 14, 18) if theme == "dark" else (255, 255, 255)
+    out_c = (165, 168, 176) if theme == "dark" else (142, 145, 154)
 
-    # Левый текст (время или оператор)
+    # Левый текст (время в стиле SF Pro Semibold)
     lt = left_text or datetime.now().strftime("%H:%M")
-    d.text((54, 34), lt, fill=fg, font=sf_font(31, "medium"))
+    d.text((66, 36), lt, fill=fg, font=sf_font(31, "bold"))
 
-    # Dynamic Island (244x70, по центру)
-    di_w, di_h = 244, 70
-    di_x, di_y = (MW - di_w) // 2, 22
-    d.rounded_rectangle([di_x, di_y, di_x + di_w, di_y + di_h], radius=35, fill=(0, 0, 0), outline=(42, 44, 52) if theme == "dark" else (0, 0, 0), width=1)
-    # Блик фронтальной камеры
-    lx, ly = di_x + di_w - 34, di_y + di_h // 2
-    d.ellipse([lx - 11, ly - 11, lx + 11, ly + 11], fill=(18, 28, 56))
-    d.ellipse([lx - 5, ly - 5, lx + 4, ly + 4], fill=(54, 84, 158))
-
-    # 4 полоски сотовой связи
-    bx0 = 594
+    # 4 полоски сотовой связи (оригинальная геометрия iOS 18)
+    bx0 = 588
     for idx, bh in enumerate((9, 14, 19, 24)):
-        x = bx0 + idx * 9
+        x = bx0 + idx * 10
         d.rounded_rectangle([x, 60 - bh, x + 6, 60], radius=2, fill=fg)
 
-    # Wi-Fi дуги
-    wx, wy = 652, 57
-    d.ellipse([wx - 3, wy - 4, wx + 3, wy + 2], fill=fg)
-    for rad in (10, 17):
-        d.arc([wx - rad, wy - rad - 1, wx + rad, wy + rad - 1], 220, 320, fill=fg, width=3)
+    # Wi-Fi (3 дуги + точка, iOS 18)
+    wx, wy = 648, 58
+    d.ellipse([wx - 3, wy - 5, wx + 3, wy + 1], fill=fg)
+    for rad in (9, 15, 21):
+        d.arc([wx - rad, wy - rad - 1, wx + rad, wy + rad - 1], 222, 318, fill=fg, width=3)
 
-    # Горизонтальная батарея iOS 18 с процентом внутри
-    px, py, pw, ph = 682, 36, 54, 25
-    d.rounded_rectangle([px, py, px + pw, py + ph], radius=7, outline=out_c, width=2)
+    # Горизонтальная батарея iOS 18 с процентом внутри (белая на тёмной теме, чёрная на светлой — без фейковой зелёной)
+    px, py, pw, ph = 682, 36, 54, 26
+    d.rounded_rectangle([px, py, px + pw, py + ph], radius=8, outline=out_c, width=2)
     d.rounded_rectangle([px + pw + 2, py + 8, px + pw + 5, py + ph - 8], radius=2, fill=out_c)
-    fill_w = max(10, int((pw - 4) * (batt / 100.0)))
-    batt_col = (48, 209, 88) if batt >= 75 else fg
-    d.rounded_rectangle([px + 2, py + 2, px + 2 + fill_w, py + ph - 2], radius=5, fill=batt_col)
-    txt_c = (255, 255, 255) if batt >= 75 else ((0, 0, 0) if theme == "dark" else (255, 255, 255))
-    d.text((px + pw // 2, py + ph // 2), str(batt), fill=txt_c, font=sf_font(17, "bold"), anchor="mm")
+    fill_w = max(12, int((pw - 4) * (batt / 100.0)))
+    d.rounded_rectangle([px + 2, py + 2, px + 2 + fill_w, py + ph - 2], radius=6, fill=fg)
+    d.text((px + pw // 2, py + ph // 2), str(batt), fill=inv, font=sf_font(17, "bold"), anchor="mm")
 
-    # Home Indicator
+    # Home Indicator (точная пропорция iPhone 16 Pro)
     hi_col = (242, 244, 248) if theme == "dark" else (18, 18, 22)
-    d.rounded_rectangle([(MW - 276) // 2, MH - 26, (MW + 276) // 2, MH - 16], radius=5, fill=hi_col)
+    d.rounded_rectangle([(MW - 278) // 2, MH - 24, (MW + 278) // 2, MH - 14], radius=5, fill=hi_col)
 
 
 def _format_num_space(val: str) -> str:
@@ -392,20 +382,22 @@ def render_push_pillow(app_name: str, push_text: str, msg_id: int, custom_bg_byt
         canvas.alpha_composite(card, (x0, y_cur))
         y_cur += ch + 18
 
-    # Нижние кнопки Фонарик и Камера
-    for bx, is_cam in ((138, False), (MW - 138, True)):
-        by = MH - 146
-        d.ellipse([bx - 50, by - 50, bx + 50, by + 50], fill=(24, 26, 32, 148), outline=(255, 255, 255, 55), width=2)
+    # Нижние кнопки Фонарик и Камера (матовые стеклянные круги iOS 18 без грубой обводки)
+    for bx, is_cam in ((128, False), (MW - 128, True)):
+        by = MH - 142
+        d.ellipse([bx - 50, by - 50, bx + 50, by + 50], fill=(32, 34, 42, 165))
         if not is_cam:
-            d.rounded_rectangle([bx - 9, by - 18, bx + 9, by + 20], radius=4, fill=(255, 255, 255, 238))
-            d.rectangle([bx - 13, by - 23, bx + 13, by - 12], fill=(255, 255, 255, 238))
+            d.rounded_rectangle([bx - 7, by - 12, bx + 7, by + 20], radius=3, fill=(255, 255, 255, 238))
+            d.polygon([(bx - 12, by - 22), (bx + 12, by - 22), (bx + 7, by - 11), (bx - 7, by - 11)], fill=(255, 255, 255, 238))
+            d.ellipse([bx - 2, by - 2, bx + 2, by + 4], fill=(32, 34, 42, 235))
         else:
-            d.rounded_rectangle([bx - 21, by - 14, bx + 21, by + 17], radius=7, fill=(255, 255, 255, 238))
-            d.rectangle([bx - 10, by - 20, bx + 10, by - 13], fill=(255, 255, 255, 238))
-            d.ellipse([bx - 8, by - 6, bx + 8, by + 10], fill=(24, 26, 32, 245))
+            d.rounded_rectangle([bx - 21, by - 13, bx + 21, by + 16], radius=7, fill=(255, 255, 255, 238))
+            d.polygon([(bx - 10, by - 13), (bx - 6, by - 20), (bx + 6, by - 20), (bx + 10, by - 13)], fill=(255, 255, 255, 238))
+            d.ellipse([bx - 8, by - 5, bx + 8, by + 11], fill=(32, 34, 42, 245))
+            d.ellipse([bx - 4, by - 1, bx + 4, by + 7], fill=(255, 255, 255, 220))
 
     rgb = canvas.convert("RGB")
-    draw_ios_chrome(rgb, theme="dark", left_text="MegaFon")
+    draw_ios_chrome(rgb, theme="dark", left_text=random.choice(["MTS", "Megafon", "Tele2", "Beeline"]))
     out = temp_path(f"push_{msg_id}.jpg")
     rgb.save(out, "JPEG", quality=93, subsampling=0)
     return out
@@ -785,15 +777,31 @@ def render_chat_pillow(name: str, messages: list[str], msg_id: int) -> str:
             d.line([(cx + 7, cy), (cx + 11, cy + 5), (cx + 19, cy - 6)], fill=chk_c, width=2)
         y += bh + 16
 
-    # Нижняя панель ввода
+    # Нижняя панель ввода (точная копия Telegram / iMessage iOS 18)
     cb_y = MH - 146
     d.rectangle([0, cb_y, MW, MH], fill=nav_bg)
     d.line([(0, cb_y), (MW, cb_y)], fill=sep, width=1)
-    d.rounded_rectangle([92, cb_y + 20, MW - 92, cb_y + 84], radius=32, fill=(255, 255, 255) if theme == "light" else bg, outline=sep, width=2)
-    d.text((122, cb_y + 52), "Сообщение", fill=(142, 146, 156), font=sf_font(28, "regular"), anchor="lm")
-    d.ellipse([30, cb_y + 34, 68, cb_y + 72], outline=(142, 146, 156), width=3)
-    d.rounded_rectangle([MW - 58, cb_y + 30, MW - 36, cb_y + 62], radius=11, outline=(142, 146, 156), width=3)
-    d.line([(MW - 47, cb_y + 62), (MW - 47, cb_y + 74)], fill=(142, 146, 156), width=3)
+    ic_col = (142, 146, 156)
+    # Иконка скрепки слева (вместо пустого круга)
+    d.arc([34, cb_y + 30, 60, cb_y + 58], 180, 360, fill=ic_col, width=3)
+    d.line([(34, cb_y + 44), (34, cb_y + 66)], fill=ic_col, width=3)
+    d.arc([34, cb_y + 52, 54, cb_y + 74], 0, 180, fill=ic_col, width=3)
+    d.line([(54, cb_y + 63), (54, cb_y + 42)], fill=ic_col, width=3)
+    d.line([(60, cb_y + 44), (60, cb_y + 68)], fill=ic_col, width=3)
+    # Поле ввода сообщения + иконка стикера/смайла справа внутри поля
+    d.rounded_rectangle([88, cb_y + 20, MW - 88, cb_y + 84], radius=32, fill=(255, 255, 255) if theme == "light" else bg, outline=sep, width=2)
+    d.text((118, cb_y + 52), "Сообщение", fill=ic_col, font=sf_font(28, "regular"), anchor="lm")
+    sx, sy = MW - 122, cb_y + 52
+    d.ellipse([sx - 16, sy - 16, sx + 16, sy + 16], outline=ic_col, width=2)
+    d.ellipse([sx - 7, sy - 6, sx - 3, sy - 2], fill=ic_col)
+    d.ellipse([sx + 3, sy - 6, sx + 7, sy - 2], fill=ic_col)
+    d.arc([sx - 8, sy - 4, sx + 8, sy + 9], 20, 160, fill=ic_col, width=2)
+    # Реалистичный микрофон iOS справа
+    mx, my = MW - 46, cb_y + 46
+    d.rounded_rectangle([mx - 9, my - 18, mx + 9, my + 8], radius=9, outline=ic_col, width=3)
+    d.arc([mx - 16, my - 8, mx + 16, my + 16], 0, 180, fill=ic_col, width=3)
+    d.line([(mx, my + 16), (mx, my + 26)], fill=ic_col, width=3)
+    d.line([(mx - 9, my + 26), (mx + 9, my + 26)], fill=ic_col, width=3)
 
     draw_ios_chrome(img, theme=theme)
     out = temp_path(f"chat_{msg_id}.jpg")

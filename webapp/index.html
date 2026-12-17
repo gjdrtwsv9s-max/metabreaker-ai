@@ -785,6 +785,34 @@
 
   <!-- ==================== 1. ГЛАВНАЯ (STUDIO DASHBOARD) ==================== -->
   <section id="page-home" class="page active">
+    <!-- КАРТОЧКА ПОДПИСКИ И СТАТИСТИКИ (ВСЕГДА ВИДНА НА ГЛАВНОМ ЭКРАНЕ) -->
+    <div id="home-sub-card" class="glass" style="padding:14px 16px;margin-bottom:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <div style="min-width:0;">
+          <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);">Твоя подписка</div>
+          <div style="display:flex;align-items:center;gap:7px;margin-top:2px;flex-wrap:wrap;">
+            <span id="home-plan-title" style="font-size:15px;font-weight:800;color:var(--ink);letter-spacing:-0.02em;">FREE · Базовый</span>
+            <span id="home-plan-exp" style="font-size:11.5px;color:var(--muted);font-family:var(--mono);"></span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-dark btn-sm" style="width:auto;padding:7px 12px;font-size:12px;flex-shrink:0;" onclick="switchTab('pro')">Тарифы →</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+        <div style="background:#F7F6F2;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Операций</div>
+          <div id="home-stat-ops" style="font-size:15px;font-weight:800;color:var(--ink);font-family:var(--mono);margin-top:2px;">0</div>
+        </div>
+        <div style="background:#F7F6F2;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Рефералов</div>
+          <div id="home-stat-refs" style="font-size:15px;font-weight:800;color:var(--ink);font-family:var(--mono);margin-top:2px;">0</div>
+        </div>
+        <div style="background:#F7F6F2;border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Лимиты</div>
+          <div id="home-stat-cred" style="font-size:13px;font-weight:800;color:var(--ink);font-family:var(--mono);margin-top:3px;">—</div>
+        </div>
+      </div>
+    </div>
+
     <!-- ТЁМНАЯ HERO-КАРТОЧКА С ЖИВЫМ ПРЕВЬЮ IPHONE-ПУШЕЙ -->
     <div class="hero-device">
       <div class="hd-top">
@@ -1127,13 +1155,29 @@
 
     <!-- Озвучка TTS + Транскрибация STT -->
     <div id="sub-ai-voice" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Нейро-Озвучка (TTS)</div>
-      <select id="tts-gender" class="select">
-        <option value="male">👨 Мужской голос</option>
-        <option value="female">👩 Женский голос</option>
-      </select>
-      <textarea id="tts-text" class="textarea" placeholder="Текст для озвучки (RU / EN, до 1500 символов)..."></textarea>
-      <button id="btn-tts" class="btn btn-emerald" onclick="runTts()">Озвучить текст</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div style="font-size:15px;font-weight:800;">Живая ИИ-Озвучка (GPT-4o Human)</div>
+        <span class="badge badge-pro" style="font-size:10px;">HUMAN AI</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:9px;">Естественные человеческие голоса с живой интонацией и дыханием (RU / EN / др. языки) — без эффекта робота.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <select id="tts-voice" class="select" style="margin:0">
+          <option value="ash">👨 Артём — Живой (Ash)</option>
+          <option value="onyx">👨 Макс — Диктор (Onyx)</option>
+          <option value="verse">👨 Денис — UGC (Verse)</option>
+          <option value="coral">👩 Алиса — Тёплый (Coral)</option>
+          <option value="nova">👩 София — Реклама (Nova)</option>
+          <option value="sage">👩 Елена — Эксперт (Sage)</option>
+        </select>
+        <select id="tts-style" class="select" style="margin:0">
+          <option value="natural">🎙️ Живой разговорный</option>
+          <option value="promo">📣 Рекламный / Продающий</option>
+          <option value="energy">⚡ Энергичный Reels/TT</option>
+          <option value="calm">🧘 Спокойный эксперт</option>
+        </select>
+      </div>
+      <textarea id="tts-text" class="textarea" placeholder="Введи текст для живой человеческой озвучки (RU / EN, до 1500 символов)..."></textarea>
+      <button id="btn-tts" class="btn btn-emerald" onclick="runTts()">Озвучить живым голосом</button>
       <div id="tts-res"></div>
 
       <div style="height:16px"></div>
@@ -1278,15 +1322,15 @@
 
     <div id="sub-creative-mock" class="glass">
       <div style="font-size:15px;font-weight:800;margin-bottom:6px;">Генератор макетов (iPhone iOS 18)</div>
-      <select id="mock-kind" class="select" onchange="updateMockHint()">
+      <select id="mock-kind" class="select" onchange="renderMockFields()">
         <option value="push">📱 Пуш-уведомление (iPhone Lock Screen)</option>
-        <option value="chat">💬 Переписка (Telegram / wa: / imsg:)</option>
-        <option value="review">📝 Отзыв (Trustpilot / AppStore / WB / Ozon)</option>
-        <option value="crypto">💳 Крипто-Чек (sent / received / aml)</option>
-        <option value="wallet">👛 Крипто-Кошелёк (iPhone Screen)</option>
-        <option value="payment">🧾 Платёж (Stripe / PayPal / Сбер / Т-Банк / Kaspi)</option>
+        <option value="chat">💬 Переписка (Telegram / WhatsApp / iMessage)</option>
+        <option value="review">📝 Отзыв (App Store / Trustpilot / WB / Ozon)</option>
+        <option value="crypto">💳 Крипто-Чек (Отправлено / Получено / AML)</option>
+        <option value="wallet">👛 Крипто-Кошелёк (Экран iPhone)</option>
+        <option value="payment">🧾 Чек оплаты (Т-Банк / Сбер / Stripe / PayPal / Kaspi)</option>
       </select>
-      <input id="mock-data" class="input" placeholder="Т-Банк | Пополнение +45 000 ₽ от Иван К.">
+      <div id="mock-fields"></div>
       <button id="btn-mock" class="btn btn-glow" onclick="runMockup()">Сгенерировать iPhone-макет</button>
       <div id="mock-res"></div>
     </div>
@@ -1402,23 +1446,20 @@
         <span class="badge badge-pro" style="font-size:10px;">9:16 • ЗВУК iOS</span>
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-        Генерирует живой анимированный скринкаст iPhone 16 Pro в HD MP4 (Reels / TikTok / Shorts / FB Ads) со звуками iOS, живым Dynamic Island и уникальным MD5!
+        Генерирует живой анимированный скринкаст iPhone 16 Pro в HD MP4 со звуками iOS и уникальным MD5.
       </div>
-      <select id="iv-mode" class="select" onchange="updateIphoneLiveHint()">
+      <select id="iv-mode" class="select" onchange="renderIvFields()">
         <option value="push_rain">💸 Поток живых Пушей (Lock Screen + звук iOS)</option>
         <option value="live_chat">💬 Живая переписка Telegram (эффект «печатает...»)</option>
-        <option value="balance_surge">📈 Живой рост баланса + анимация Dynamic Island</option>
+        <option value="balance_surge">📈 Живой рост баланса + уведомление</option>
       </select>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-        <button type="button" class="chip" onclick="applyIphonePreset('push_rain')">Пуши: Банки + Крипта</button>
+        <button type="button" class="chip" onclick="applyIphonePreset('push_rain')">Банки + Крипта</button>
         <button type="button" class="chip" onclick="applyIphonePreset('live_chat')">Чат: Выплата USDT</button>
         <button type="button" class="chip" onclick="applyIphonePreset('balance_sber')">Сбер +45 000 ₽</button>
         <button type="button" class="chip" onclick="applyIphonePreset('balance_crypto')">Crypto +$2,500</button>
       </div>
-      <textarea id="iv-data" class="textarea" rows="4" placeholder="Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽&#10;СберБанк | Зачисление +28 500 ₽ • СБП&#10;Binance | Deposit Confirmed: +1 250.00 USDT&#10;Telegram | Артём: Выплата пришла, льём дальше!">Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽
-СберБанк | Зачисление +28 500 ₽ • СБП
-Binance | Deposit Confirmed: +1 250.00 USDT
-Telegram | Артём: Выплата пришла, льём дальше!</textarea>
+      <div id="iv-fields"></div>
       <button id="btn-iv" class="btn btn-glow" onclick="runIphoneLiveVideo()">Смонтировать iPhone Live MP4</button>
       <div id="iv-res"></div>
     </div>
@@ -1447,11 +1488,13 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       <div id="vbar-res"></div>
     </div>
 
-    <!-- ПЕРЕХВАТЧИК REELS / TIKTOK ПО URL -->
+    <!-- ПЕРЕХВАТЧИК REELS / TIKTOK / SHORTS ПО URL ИЛИ ФАЙЛУ -->
     <div id="sub-video-intercept" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Перехватчик Reels / TikTok по ссылке</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Вставь ссылку на залётный ролик конкурента — Whisper снимет текст, ИИ разберёт хук, перепишет под твой оффер и может сразу смонтировать новый AI Reels!</div>
-      <input id="int-url" class="input" placeholder="https://www.tiktok.com/... или Reels / Shorts URL">
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Перехватчик Reels / TikTok / Shorts</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Вставь ссылку (TikTok / YouTube Shorts / Reels) или загрузи MP4-файл — бот снимет речь/субтитры, разберёт хук и перепишет сценарий под твой оффер!</div>
+      <input id="int-url" class="input" placeholder="https://www.youtube.com/shorts/... или TikTok / Reels URL">
+      <div style="font-size:11px;color:var(--muted);margin:-2px 0 6px;">Или выбери MP4-файл напрямую (если ролик закрытый):</div>
+      <input type="file" id="int-file" accept="video/*" class="input">
       <input id="int-offer" class="input" placeholder="Твой оффер / тема (опц., чтобы адаптировать сценарий)">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px;">
         <select id="int-lang" class="select" style="margin:0"><option value="ru">🇷🇺 RU</option><option value="en">🇺🇸 EN</option></select>
@@ -1643,16 +1686,42 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
       <div id="fx-conv-res"></div>
     </div>
 
-    <!-- v9.0: МОНИТОР ДОМЕНОВ И ЛЕНДИНГОВ 24/7 (БЕЗ KEITARO) -->
+    <!-- v11.0: МОНИТОР ДОМЕНОВ (HTTP + SSL + КТ GOOGLE/METAMASK/CF) И СЕРВЕРОВ IP:ПОРТ 24/7 -->
     <div id="sub-tools-dommon" class="glass" style="display:none">
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Монитор Доменов и Лендингов 24/7</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Добавь до 10 своих доменов/лендов — бот каждые 30 мин проверяет HTTP и SSL-срок (алерт за 7 дней до истечения!) и мгновенно бьёт тревогу в Telegram!</div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <input id="dm-url" class="input" style="margin:0" placeholder="https://my-landing.site">
-        <button class="btn btn-emerald btn-sm" onclick="addDomMonitor()">➕</button>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Монитор 24/7: Домены, КТ и Серверы</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Контроль HTTP, SSL, полной КТ (Google Safe Browsing + MetaMask + Cloudflare) и TCP-портов серверов по IP с алертами в Telegram.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+        <button type="button" id="mon-tab-dom" class="btn btn-glow btn-sm" onclick="switchMonMode('dom')">Домены и КТ</button>
+        <button type="button" id="mon-tab-srv" class="btn btn-dark btn-sm" onclick="switchMonMode('srv')">Серверы IP:Порт</button>
       </div>
-      <button id="btn-dm-chk" class="btn btn-glow btn-sm" style="width:100%;margin-bottom:8px;" onclick="checkDomMonitorsNow()">Проверить все домены сейчас</button>
-      <div id="dm-list" style="font-size:12px;color:var(--muted);">Загрузка списка доменов...</div>
+
+      <!-- ПАНЕЛЬ 1: ДОМЕНЫ + КТ -->
+      <div id="mon-pane-dom">
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="dm-url" class="input" style="margin:0" placeholder="https://my-landing.site">
+          <button class="btn btn-emerald btn-sm" style="width:auto;padding:0 14px;" onclick="addDomMonitor()">+</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+          <button id="btn-dm-chk" class="btn btn-glow btn-sm" onclick="checkDomMonitorsNow()">Проверить все (КТ+SSL)</button>
+          <button id="btn-kt-now" class="btn btn-dark btn-sm" onclick="runQuickKtCheck()">Быстрый чек КТ</button>
+        </div>
+        <div id="kt-quick-res" style="margin-bottom:8px;"></div>
+        <div id="dm-list" style="font-size:12px;color:var(--muted);">Загрузка списка доменов...</div>
+      </div>
+
+      <!-- ПАНЕЛЬ 2: СЕРВЕРЫ IP:ПОРТ -->
+      <div id="mon-pane-srv" style="display:none;">
+        <div style="display:grid;grid-template-columns:1.5fr 0.75fr;gap:6px;margin-bottom:6px;">
+          <input id="srv-host" class="input" style="margin:0" placeholder="IP или хост (напр. 185.12.34.56)">
+          <input id="srv-port" type="number" class="input" style="margin:0" value="443" placeholder="Порт">
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="srv-label" class="input" style="margin:0" placeholder="Название (опц., напр. Keitaro NL / SSH)">
+          <button class="btn btn-emerald btn-sm" style="width:auto;padding:0 14px;" onclick="addServerMonitor()">+</button>
+        </div>
+        <button id="btn-srv-chk" class="btn btn-glow btn-sm" style="width:100%;margin-bottom:8px;" onclick="checkServerMonitorsNow()">Проверить все порты сейчас</button>
+        <div id="srv-list" style="font-size:12px;color:var(--muted);">Загрузка серверов...</div>
+      </div>
     </div>
 
     <!-- v9.0: ТЕПЛОВАЯ МАТРИЦА БЕЗУБЫТОЧНОСТИ (АПРУВ x CPC) -->
@@ -1927,6 +1996,39 @@ Telegram | Артём: Выплата пришла, льём дальше!</text
             <div class="blr-sub">250 Stars · экономия 17%</div>
           </div>
           <button class="blr-btn" onclick="buyStars('stars_pack_100')">Выбрать</button>
+        </div>
+      </div>
+
+      <!-- ПРЯМАЯ ОПЛАТА USDT НА КОШЕЛЁК (TRC20 / TON / BEP20) С РУЧНЫМ ПОДТВЕРЖДЕНИЕМ -->
+      <div class="sec-mini-label">Оплата USDT напрямую (без CryptoBot и Stars)</div>
+      <div class="glass" id="manual-usdt-box" style="padding:16px;">
+        <div style="font-size:14px;font-weight:800;color:var(--ink);margin-bottom:4px;">Прямой перевод USDT на кошелёк</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.45;">Переведи точную сумму с любого кошелька/биржи и вставь TXID — админ подтвердит заявку и активирует доступ за 2–10 минут.</div>
+        <div style="display:grid;grid-template-columns:1.35fr 0.85fr;gap:6px;margin-bottom:8px;">
+          <select id="musdt-plan" class="select" style="margin:0" onchange="renderManualUsdtDetails()">
+            <option value="pro_30">PRO 30 дней — $14.99</option>
+            <option value="pro_life">PRO Навсегда — $59.00</option>
+            <option value="pack_30">+30 кредитов — $2.99</option>
+            <option value="pack_100">+100 кредитов — $6.99</option>
+            <option value="cpa_parser_30">Парсер CPA 30д — $6.99</option>
+            <option value="cpa_parser_life">Парсер CPA Навсегда — $19.99</option>
+          </select>
+          <select id="musdt-net" class="select" style="margin:0" onchange="renderManualUsdtDetails()">
+            <option value="TRC20">TRC20</option>
+            <option value="TON">TON</option>
+            <option value="BEP20">BEP20</option>
+          </select>
+        </div>
+        <div id="musdt-details" style="background:#F7F6F2;border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:9px;font-size:12px;color:var(--ink);">Загрузка реквизитов...</div>
+        <input id="musdt-txid" class="input" placeholder="Вставь TXID (хеш транзакции) или время/комментарий перевода">
+        <button id="btn-musdt-send" class="btn btn-glow" onclick="submitManualUsdt()">Я оплатил — отправить заявку</button>
+        <div id="musdt-reqs" style="margin-top:10px;"></div>
+        <div id="musdt-admin-wallets" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+          <div style="font-size:11.5px;font-weight:800;color:var(--ink);margin-bottom:6px;">Админ: кошельки для приёма USDT</div>
+          <input id="adm-w-trc20" class="input" style="font-size:12px;" placeholder="USDT TRC20 адрес (T...)">
+          <input id="adm-w-ton" class="input" style="font-size:12px;" placeholder="USDT TON адрес (UQ...)">
+          <input id="adm-w-bep20" class="input" style="font-size:12px;" placeholder="USDT BEP20 адрес (0x...)">
+          <button class="btn btn-dark btn-sm" style="width:100%" onclick="saveAdminWallets()">Сохранить кошельки</button>
         </div>
       </div>
 
@@ -2267,6 +2369,33 @@ function renderMe(me) {
   else if (me.is_pro) { b.className = 'badge badge-pro'; b.textContent = (String(me.pro_until || '').toLowerCase() === 'lifetime') ? 'PRO ∞' : 'PRO'; }
   else { b.className = 'badge badge-free'; b.textContent = 'FREE'; }
 
+  // Обновляем карточку подписки и статистики на главном экране
+  const hpTitle = document.getElementById('home-plan-title');
+  const hpExp = document.getElementById('home-plan-exp');
+  const hOps = document.getElementById('home-stat-ops');
+  const hRefs = document.getElementById('home-stat-refs');
+  const hCred = document.getElementById('home-stat-cred');
+  if (hpTitle) {
+    if (me.is_admin) {
+      hpTitle.textContent = 'ADMIN · Безлимит';
+      if (hpExp) hpExp.textContent = '∞';
+    } else if (me.is_pro) {
+      const isLife = String(me.pro_until || '').toLowerCase() === 'lifetime';
+      hpTitle.textContent = isLife ? 'MetaBreaker PRO ∞' : 'MetaBreaker PRO';
+      if (hpExp) hpExp.textContent = isLife ? 'Навсегда' : (me.pro_until ? `до ${me.pro_until}` : 'Активна');
+    } else {
+      hpTitle.textContent = 'FREE · Базовый';
+      if (hpExp) hpExp.textContent = 'Дневные лимиты';
+    }
+  }
+  if (hOps) hOps.textContent = String(me.ops_count || 0);
+  if (hRefs) hRefs.textContent = String(me.referrals_count || 0);
+  if (hCred) {
+    hCred.textContent = (me.is_admin || me.is_pro)
+      ? '∞ Безлимит'
+      : `${me.credits.creative}/${me.credits.ai}/${me.credits.video}/${me.credits.tools}`;
+  }
+
   document.getElementById('c-creative').textContent = me.credits.creative;
   document.getElementById('c-ai').textContent = me.credits.ai;
   document.getElementById('c-video').textContent = me.credits.video;
@@ -2320,6 +2449,7 @@ function switchTab(tab) {
   }
   if (tab === 'pro' && !_tabLoaded.pro) {
     _tabLoaded.pro = true;
+    loadManualUsdtInfo();
     loadPartner();
     loadTeam();
     loadQuests();
@@ -2515,11 +2645,17 @@ async function generateAdText() {
 
 async function runTts() {
   const text = document.getElementById('tts-text').value.trim(); if (!text) return toast('Введи текст');
-  const btn = document.getElementById('btn-tts'); btn.disabled=true; btn.textContent='Озвучиваю...';
+  const vEl = document.getElementById('tts-voice');
+  const sEl = document.getElementById('tts-style');
+  const voicePreset = vEl ? vEl.value : 'ash';
+  const style = sEl ? sEl.value : 'natural';
+  const gender = ['coral', 'nova', 'sage'].includes(voicePreset) ? 'female' : 'male';
+  const btn = document.getElementById('btn-tts'); btn.disabled=true; btn.textContent='Синтезирую живой голос...';
   try {
-    const d = await apiPost('/api/ai/tts', { text, gender: document.getElementById('tts-gender').value });
-    document.getElementById('tts-res').innerHTML = `<audio controls style="width:100%;margin-top:10px" src="${d.audio_data_url}"></audio><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-dark btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.audio_data_url}" download="voiceover.mp3">Скачать MP3</a>${tgSendBtnHtml({audio_data_url: d.audio_data_url, caption: '🎙️ Озвучка готова!'}, 'В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`;
-  } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='Озвучить текст'; }
+    const d = await apiPost('/api/ai/tts', { text, gender, voice_preset: voicePreset, style });
+    const engBadge = d.engine === 'ai_human' ? 'GPT-4o Human AI' : (d.engine === 'edge_hd' ? 'Neural HD' : 'Standard');
+    document.getElementById('tts-res').innerHTML = `<div style="font-size:11.5px;color:var(--muted);margin-top:8px;">Движок: <b style="color:var(--ink)">${engBadge}</b></div><audio controls style="width:100%;margin-top:6px" src="${d.audio_data_url}"></audio><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-dark btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.audio_data_url}" download="voiceover.mp3">Скачать MP3</a>${tgSendBtnHtml({audio_data_url: d.audio_data_url, caption: '🎙️ Живая ИИ-озвучка готова!'}, 'В чат ТГ').replace('style="width:100%;margin-top:8px;"', 'style="flex:1"')}</div>`;
+  } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='Озвучить живым голосом'; }
 }
 
 async function runTranscribe() {
@@ -2589,26 +2725,117 @@ async function runPresell() {
   } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='Собрать presell.html'; }
 }
 
-function updateMockHint() {
+function renderMockFields() {
+  const box = document.getElementById('mock-fields');
+  if (!box) return;
   const k = document.getElementById('mock-kind').value;
-  const h = {
-    push: 'Т-Банк | Пополнение +45 000 ₽ ;; Telegram | Выплата пришла!',
-    chat: 'Алекс | Привет, пришла выплата? | Да, только что закинули 1 250 USDT!',
-    review: 'appstore | Анна К. | 5 | Всё работает моментально, рекомендую!',
-    crypto: 'sent | 1250 | USDT | TYVWTQK9y7QATbiDyXdB5oRk3Wq8pLm2Nz',
-    wallet: '1 | 14820 | TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE | 89',
-    payment: 'sber | 45000 | Иван Петров',
-  };
-  document.getElementById('mock-data').placeholder = h[k] || '';
+  if (k === 'push') {
+    box.innerHTML = `
+      <input id="mf-app" class="input" value="Т-Банк" placeholder="Приложение (Т-Банк, СберБанк, Binance, Telegram)">
+      <input id="mf-msg" class="input" value="Пополнение +45 000 ₽. Баланс: 184 920 ₽" placeholder="Текст уведомления">
+      <input id="mf-app2" class="input" placeholder="2-е уведомление: Приложение (опционально)">
+      <input id="mf-msg2" class="input" placeholder="2-е уведомление: Текст (опционально)">`;
+  } else if (k === 'chat') {
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <select id="mf-cstyle" class="select" style="margin:0"><option value="tg">Telegram iOS</option><option value="wa">WhatsApp iOS</option><option value="imsg">iMessage iOS</option></select>
+        <input id="mf-cname" class="input" style="margin:0" value="Артём" placeholder="Имя контакта">
+      </div>
+      <textarea id="mf-clines" class="textarea" rows="4" placeholder="Каждое сообщение с новой строки (можно писать «я:» или «он:» в начале)">Привет, выплата уже ушла?
+я: Да, только что скинул 1 250 USDT!
+он: Огонь, уже на кошельке!</textarea>`;
+  } else if (k === 'review') {
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr 0.7fr;gap:6px;margin-bottom:8px;">
+        <select id="mf-rplat" class="select" style="margin:0"><option value="appstore">App Store</option><option value="trustpilot">Trustpilot</option><option value="wb">Wildberries</option><option value="ozon">Ozon</option><option value="avito">Avito</option></select>
+        <input id="mf-rname" class="input" style="margin:0" value="Анна К." placeholder="Имя автора">
+        <select id="mf-rrate" class="select" style="margin:0"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option></select>
+      </div>
+      <textarea id="mf-rtxt" class="textarea" rows="3" placeholder="Текст отзыва">Всё пришло моментально, качество огонь, однозначно рекомендую!</textarea>`;
+  } else if (k === 'crypto') {
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr 0.8fr;gap:6px;margin-bottom:8px;">
+        <select id="mf-kst" class="select" style="margin:0"><option value="sent">Отправлено</option><option value="received">Получено</option><option value="aml">AML проверка</option><option value="insufficient">Нет комиссии</option></select>
+        <input id="mf-kamt" class="input" style="margin:0" value="1250" placeholder="Сумма">
+        <input id="mf-kcoin" class="input" style="margin:0" value="USDT" placeholder="Монета">
+      </div>
+      <input id="mf-kaddr" class="input" value="TYVWTQK9y7QATbiDyXdB5oRk3Wq8pLm2Nz" placeholder="Адрес кошелька">
+      <input id="mf-ktx" class="input" placeholder="TxID (опционально — сгенерируется сам)">`;
+  } else if (k === 'wallet') {
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr 0.7fr;gap:6px;margin-bottom:8px;">
+        <select id="mf-wscr" class="select" style="margin:0"><option value="1">Trust Wallet</option><option value="2">Tonkeeper</option><option value="3">Binance Web3</option></select>
+        <input id="mf-wbal" class="input" style="margin:0" value="14820" placeholder="Баланс USDT">
+        <input id="mf-wbat" type="number" class="input" style="margin:0" value="89" placeholder="Заряд %">
+      </div>
+      <input id="mf-waddr" class="input" value="TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE" placeholder="Адрес кошелька">`;
+  } else {
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <select id="mf-pplat" class="select" style="margin:0"><option value="tbank">Т-Банк</option><option value="sber">СберБанк</option><option value="kaspi">Kaspi</option><option value="stripe">Stripe</option><option value="paypal">PayPal</option></select>
+        <input id="mf-pamt" class="input" style="margin:0" value="45 000 ₽" placeholder="Сумма">
+      </div>
+      <input id="mf-pname" class="input" value="Иван Петров" placeholder="Получатель / Клиент">`;
+  }
+}
+function updateMockHint() { renderMockFields(); }
+function _buildMockPayload() {
+  const k = document.getElementById('mock-kind').value;
+  if (k === 'push') {
+    const a1 = (document.getElementById('mf-app')?.value || '').trim();
+    const m1 = (document.getElementById('mf-msg')?.value || '').trim();
+    const a2 = (document.getElementById('mf-app2')?.value || '').trim();
+    const m2 = (document.getElementById('mf-msg2')?.value || '').trim();
+    if (!a1 || !m1) return '';
+    return (a2 && m2) ? `${a1} | ${m1} ;; ${a2} | ${m2}` : `${a1} | ${m1}`;
+  }
+  if (k === 'chat') {
+    const st = document.getElementById('mf-cstyle')?.value || 'tg';
+    const nm = (document.getElementById('mf-cname')?.value || '').trim();
+    const pref = st === 'wa' ? 'wa:' : (st === 'imsg' ? 'imsg:' : '');
+    const lines = (document.getElementById('mf-clines')?.value || '').split('\n').map(x => x.trim()).filter(Boolean);
+    if (!nm || !lines.length) return '';
+    return [pref + nm, ...lines].join(' | ');
+  }
+  if (k === 'review') {
+    const pl = document.getElementById('mf-rplat')?.value || 'appstore';
+    const nm = (document.getElementById('mf-rname')?.value || '').trim();
+    const rt = document.getElementById('mf-rrate')?.value || '5';
+    const tx = (document.getElementById('mf-rtxt')?.value || '').trim();
+    if (!nm || !tx) return '';
+    return `${pl} | ${nm} | ${rt} | ${tx}`;
+  }
+  if (k === 'crypto') {
+    const st = document.getElementById('mf-kst')?.value || 'sent';
+    const amt = (document.getElementById('mf-kamt')?.value || '').trim();
+    const coin = (document.getElementById('mf-kcoin')?.value || 'USDT').trim();
+    const addr = (document.getElementById('mf-kaddr')?.value || '').trim();
+    const tx = (document.getElementById('mf-ktx')?.value || '').trim();
+    if (!amt || !addr) return '';
+    return tx ? `${st} | ${amt} | ${coin} | ${addr} | ${tx}` : `${st} | ${amt} | ${coin} | ${addr}`;
+  }
+  if (k === 'wallet') {
+    const scr = document.getElementById('mf-wscr')?.value || '1';
+    const bal = (document.getElementById('mf-wbal')?.value || '').trim();
+    const addr = (document.getElementById('mf-waddr')?.value || '').trim();
+    const bat = (document.getElementById('mf-wbat')?.value || '89').trim();
+    if (!bal) return '';
+    return `${scr} | ${bal} | ${addr} | ${bat}`;
+  }
+  const pl = document.getElementById('mf-pplat')?.value || 'tbank';
+  const amt = (document.getElementById('mf-pamt')?.value || '').trim();
+  const nm = (document.getElementById('mf-pname')?.value || '').trim();
+  if (!amt || !nm) return '';
+  return `${pl} | ${amt} | ${nm}`;
 }
 async function runMockup() {
-  const data = document.getElementById('mock-data').value.trim(); if (!data) return toast('Заполни данные');
-  const btn = document.getElementById('btn-mock'); btn.disabled=true; btn.textContent='Рендер...';
+  const data = _buildMockPayload(); if (!data) return toast('Заполни поля макета');
+  const btn = document.getElementById('btn-mock'); btn.disabled=true; btn.textContent='Рендер iOS 18...';
   try {
     const d = await apiPost('/api/creative/mockup', { kind: document.getElementById('mock-kind').value, data });
     if (d.me) renderMe(d.me);
-    document.getElementById('mock-res').innerHTML = `<div class="result-box"><img class="result-img" src="${d.image_data_url}"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url || d.image_data_url}" download="mockup.jpg">Скачать</a>${d.download_url ? `<button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','📱 Макет готов!')">В чат ТГ</button>` : ''}</div></div>`;
-  } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='Сгенерировать макет'; }
+    document.getElementById('mock-res').innerHTML = `<div class="result-box"><img class="result-img" src="${d.image_data_url}"><div style="display:flex;gap:6px;margin-top:8px;"><a class="btn btn-emerald btn-sm" style="flex:1;text-align:center;text-decoration:none" href="${d.download_url || d.image_data_url}" download="mockup.jpg">Скачать</a>${d.download_url ? `<button class="btn btn-glow btn-sm" style="flex:1" onclick="sendToBot('${d.download_url}','📱 Макет iOS 18 готов!')">В чат ТГ</button>` : ''}</div></div>`;
+  } catch(e){ toast(e.message); } finally { btn.disabled=false; btn.textContent='Сгенерировать iPhone-макет'; }
 }
 
 /* ВИДЕО-СТУДИЯ */
@@ -3013,11 +3240,24 @@ async function runGeoComments() {
 
 /* ВИДЕО v6.0 */
 async function runReelsIntercept() {
-  const url = document.getElementById('int-url').value.trim(); if (!url) return toast('Вставь ссылку на ролик');
+  const url = document.getElementById('int-url').value.trim();
+  const fileEl = document.getElementById('int-file');
+  const fileObj = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+  if (!url && !fileObj) return toast('Вставь ссылку или выбери MP4-файл');
   const build = document.getElementById('int-build').value === 'true';
-  const btn = document.getElementById('btn-int'); btn.disabled = true; btn.textContent = build ? '⏳ Перехватываю и монтирую Reels...' : '⏳ Скачиваю и разбираю ролик...';
+  const btn = document.getElementById('btn-int'); btn.disabled = true; btn.textContent = build ? '⏳ Перехватываю и монтирую Reels...' : '⏳ Снимаю текст и разбираю ролик...';
   try {
-    const d = await apiPost('/api/mb/reels-intercept', { url, offer: document.getElementById('int-offer').value.trim(), lang: document.getElementById('int-lang').value, build_video: build });
+    let d;
+    if (fileObj) {
+      const fd = new FormData();
+      fd.append('file', fileObj);
+      fd.append('offer', document.getElementById('int-offer').value.trim());
+      fd.append('lang', document.getElementById('int-lang').value);
+      fd.append('build_video', build ? 'true' : 'false');
+      d = await apiUpload('/api/mb/reels-intercept-file', fd);
+    } else {
+      d = await apiPost('/api/mb/reels-intercept', { url, offer: document.getElementById('int-offer').value.trim(), lang: document.getElementById('int-lang').value, build_video: build });
+    }
     launchConfetti();
     let vHtml = d.video_url ? `<video src="${d.video_url}" controls playsinline style="width:100%;border-radius:12px;margin:10px 0"></video><a class="btn btn-emerald btn-sm" style="display:block;text-align:center;text-decoration:none" href="${d.video_url}" download>Скачать новый AI Reels MP4</a>${tgSendBtnHtml({ download_url: d.video_url, caption: '🔄 Новый AI Reels (Перехват)' })}` : '';
     document.getElementById('int-res').innerHTML = `<div class="result-box"><b>🔍 Разбор хука:</b> ${escapeHtml(d.hook_analysis)}<br><br><b>📝 Новый сценарий:</b><br>${escapeHtml(d.rewritten_script)}${vHtml}${tgSendBtnHtml({ text: d.rewritten_script, caption: '🔄 Переписанный сценарий Reels' }, 'Прислать сценарий в чат')}</div>`;
@@ -3897,18 +4137,47 @@ async function runFanPagePack() {
   finally { btn.disabled = false; btn.textContent = 'Сгенерировать Fan Page Пак (ZIP)'; }
 }
 
+function switchMonMode(mode) {
+  const isSrv = mode === 'srv';
+  const pDom = document.getElementById('mon-pane-dom');
+  const pSrv = document.getElementById('mon-pane-srv');
+  const tDom = document.getElementById('mon-tab-dom');
+  const tSrv = document.getElementById('mon-tab-srv');
+  if (pDom) pDom.style.display = isSrv ? 'none' : 'block';
+  if (pSrv) pSrv.style.display = isSrv ? 'block' : 'none';
+  if (tDom) tDom.className = isSrv ? 'btn btn-dark btn-sm' : 'btn btn-glow btn-sm';
+  if (tSrv) tSrv.className = isSrv ? 'btn btn-glow btn-sm' : 'btn btn-dark btn-sm';
+  if (isSrv) loadServerMonitors();
+  else loadDomMonitors();
+}
+
+function _ktPill(lbl, st) {
+  const bg = st === 'kt' ? '#FEE2E2' : (st === 'ok' ? '#ECFDF3' : '#EFECE4');
+  const fg = st === 'kt' ? '#B91C1C' : (st === 'ok' ? '#15803D' : '#6E6C64');
+  const txt = st === 'kt' ? `${lbl}: КТ!` : (st === 'ok' ? `${lbl}: OK` : `${lbl}: —`);
+  return `<span style="display:inline-block;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:700;background:${bg};color:${fg};margin-right:4px;">${txt}</span>`;
+}
+
 async function loadDomMonitors() {
   const el = document.getElementById('dm-list'); if (!el) return;
   try {
     const r = await smartFetch('/api/v9/monitors', { headers: authHeaders(false) }, 2);
     const d = await r.json();
     const ms = d.monitors || [];
-    if (!ms.length) { el.innerHTML = 'Пока нет доменов — добавь URL выше для круглосуточного контроля!'; return; }
+    if (!ms.length) { el.innerHTML = 'Пока нет доменов — добавь URL выше для круглосуточного контроля HTTP, SSL и КТ!'; return; }
     el.innerHTML = ms.map(m => {
-      const ico = m.status === 'ok' ? '🟢' : (m.status === 'ssl_expiring' ? '🟡' : (m.status === 'down' ? '🔴' : '⏳'));
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px;background:#F7F6F2;border-radius:10px;margin-bottom:5px;">
-        <div><div style="font-weight:800;color:#fff">${ico} ${escapeHtml(m.url)}</div><div style="font-size:10.5px;color:var(--muted)">HTTP ${m.code || '—'} · SSL ${m.ssl_days >= 0 ? m.ssl_days + 'д' : '—'} · ${m.checked || 'ожидает'}</div></div>
-        <button class="btn btn-dark btn-sm" onclick="delDomMonitor(${m.id})">🗑️</button>
+      const ico = m.status === 'ok' ? '🟢' : (m.status === 'kt_flagged' ? '🚨' : (m.status === 'ssl_expiring' ? '🟡' : (m.status === 'down' ? '🔴' : '⏳')));
+      const kt = m.kt || {};
+      const ktRow = (kt.google || kt.metamask || kt.cloudflare)
+        ? `<div style="margin-top:4px;">${_ktPill('Google', kt.google)}${_ktPill('MetaMask', kt.metamask)}${_ktPill('CF', kt.cloudflare)}</div>`
+        : '';
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;background:#F7F6F2;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;">
+        <div style="min-width:0;">
+          <div style="font-weight:800;color:var(--ink);font-size:12.5px;word-break:break-all;">${ico} ${escapeHtml(m.url)}</div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">HTTP ${m.code || '—'} · SSL ${m.ssl_days >= 0 ? m.ssl_days + 'д' : '—'} · ${m.checked || 'ожидает'}</div>
+          ${ktRow}
+        </div>
+        <button class="btn btn-dark btn-sm" style="width:auto;padding:6px 10px;flex-shrink:0;" onclick="delDomMonitor(${m.id})">🗑️</button>
       </div>`;
     }).join('');
   } catch(e) { el.textContent = 'Ошибка загрузки мониторов'; }
@@ -3921,9 +4190,156 @@ async function delDomMonitor(id) {
   try { await smartFetch('/api/v9/monitors/' + id, { method: 'DELETE', headers: authHeaders(false) }, 2); loadDomMonitors(); } catch(e) {}
 }
 async function checkDomMonitorsNow() {
-  const btn = document.getElementById('btn-dm-chk'); btn.disabled = true; btn.textContent = '⏳ Проверяю домены и SSL...';
+  const btn = document.getElementById('btn-dm-chk'); btn.disabled = true; btn.textContent = '⏳ Проверяю КТ, SSL и HTTP...';
   try { const d = await apiPost('/api/v9/monitors/check-now', {}); toast(`✅ Проверено: ${d.checked} | Тревог: ${d.alerts}`); loadDomMonitors(); } catch(e) { toast(e.message); }
-  finally { btn.disabled = false; btn.textContent = 'Проверить все домены сейчас'; }
+  finally { btn.disabled = false; btn.textContent = 'Проверить все (КТ+SSL)'; }
+}
+async function runQuickKtCheck() {
+  const dom = document.getElementById('dm-url').value.trim(); if (!dom) return toast('Введи домен выше для чека КТ');
+  const btn = document.getElementById('btn-kt-now'); btn.disabled = true; btn.textContent = '⏳ Чек КТ...';
+  try {
+    const d = await apiPost('/api/v9/kt-check', { domain: dom });
+    const k = d.kt || {};
+    const statusLine = k.has_kt
+      ? `<b style="color:#B91C1C">🚨 ОБНАРУЖЕНА КТ (${escapeHtml((k.flagged_by || []).join(', '))})</b>`
+      : `<b style="color:#15803D">✅ Чисто — КТ не обнаружена</b>`;
+    document.getElementById('kt-quick-res').innerHTML = `<div style="padding:9px 11px;background:#F7F6F2;border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--ink);">
+      <div style="font-weight:800;margin-bottom:4px;">${escapeHtml(k.host || dom)}</div>
+      <div style="margin-bottom:5px;">${statusLine}</div>
+      <div>${_ktPill('Google', k.google)}${_ktPill('MetaMask', k.metamask)}${_ktPill('Cloudflare', k.cloudflare)}</div>
+    </div>`;
+  } catch(e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = 'Быстрый чек КТ'; }
+}
+
+async function loadServerMonitors() {
+  const el = document.getElementById('srv-list'); if (!el) return;
+  try {
+    const r = await smartFetch('/api/v9/servers', { headers: authHeaders(false) }, 2);
+    const d = await r.json();
+    const list = d.servers || [];
+    if (!list.length) { el.innerHTML = 'Пока нет серверов — добавь IP и порт выше (например 185.12.34.56 и порт 443 или 22).'; return; }
+    el.innerHTML = list.map(s => {
+      const ico = s.status === 'up' ? '🟢' : (s.status === 'down' ? '🔴' : '⏳');
+      const stTxt = s.status === 'up' ? `UP · ${s.ping_ms} мс` : (s.status === 'down' ? 'DOWN (недоступен)' : 'ожидает');
+      const stCol = s.status === 'up' ? '#15803D' : (s.status === 'down' ? '#B91C1C' : 'var(--muted)');
+      const lbl = s.label ? ` <span style="font-weight:600;color:var(--muted);">(${escapeHtml(s.label)})</span>` : '';
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;background:#F7F6F2;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;">
+        <div style="min-width:0;">
+          <div style="font-weight:800;color:var(--ink);font-size:12.5px;font-family:var(--mono);">${ico} ${escapeHtml(s.host)}:${s.port}${lbl}</div>
+          <div style="font-size:10.5px;color:${stCol};font-weight:700;margin-top:2px;">${stTxt} · <span style="color:var(--muted);font-weight:500;">${s.checked || '—'}</span></div>
+        </div>
+        <button class="btn btn-dark btn-sm" style="width:auto;padding:6px 10px;flex-shrink:0;" onclick="delServerMonitor(${s.id})">🗑️</button>
+      </div>`;
+    }).join('');
+  } catch(e) { el.textContent = 'Ошибка загрузки серверов'; }
+}
+async function addServerMonitor() {
+  const host = document.getElementById('srv-host').value.trim();
+  const port = parseInt(document.getElementById('srv-port').value, 10) || 443;
+  const label = document.getElementById('srv-label').value.trim();
+  if (!host) return toast('Укажи IP или хост сервера');
+  try {
+    const d = await apiPost('/api/v9/servers', { host, port, label });
+    document.getElementById('srv-host').value = '';
+    document.getElementById('srv-label').value = '';
+    toast(d.message || 'Сервер добавлен');
+    loadServerMonitors();
+  } catch(e) { toast(e.message); }
+}
+async function delServerMonitor(id) {
+  try { await smartFetch('/api/v9/servers/' + id, { method: 'DELETE', headers: authHeaders(false) }, 2); loadServerMonitors(); } catch(e) {}
+}
+async function checkServerMonitorsNow() {
+  const btn = document.getElementById('btn-srv-chk'); btn.disabled = true; btn.textContent = '⏳ Пингую порты...';
+  try { const d = await apiPost('/api/v9/servers/check-now', {}); toast(`✅ Проверено: ${d.checked} | Упало: ${d.alerts}`); loadServerMonitors(); } catch(e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Проверить все порты сейчас'; }
+}
+
+let _MANUAL_USDT_INFO = null;
+async function loadManualUsdtInfo() {
+  try {
+    const d = await apiGet('/api/pay/manual-usdt/info');
+    _MANUAL_USDT_INFO = d;
+    renderManualUsdtDetails();
+    renderManualUsdtRequests(d.requests || []);
+    const admBox = document.getElementById('musdt-admin-wallets');
+    if (admBox && d.is_admin) {
+      admBox.style.display = 'block';
+      document.getElementById('adm-w-trc20').value = (d.wallets && d.wallets.TRC20) || '';
+      document.getElementById('adm-w-ton').value = (d.wallets && d.wallets.TON) || '';
+      document.getElementById('adm-w-bep20').value = (d.wallets && d.wallets.BEP20) || '';
+    }
+  } catch(e) {
+    const det = document.getElementById('musdt-details');
+    if (det) det.textContent = 'Не удалось загрузить реквизиты USDT';
+  }
+}
+function renderManualUsdtDetails() {
+  const det = document.getElementById('musdt-details');
+  if (!det || !_MANUAL_USDT_INFO) return;
+  const planKey = document.getElementById('musdt-plan')?.value || 'pro_30';
+  const net = document.getElementById('musdt-net')?.value || 'TRC20';
+  const plan = (_MANUAL_USDT_INFO.plans || {})[planKey] || { title: 'PRO 30д', exact_amount: '14.9942', usd: 14.99 };
+  const wallet = (_MANUAL_USDT_INFO.wallets || {})[net] || '';
+  if (wallet) {
+    det.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span style="color:var(--muted);">Точная сумма:</span>
+        <b style="font-family:var(--mono);font-size:13.5px;color:var(--ink);">${escapeHtml(plan.exact_amount)} USDT</b>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:3px;">Кошелёк USDT (${escapeHtml(net)}):</div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <code style="flex:1;font-size:11px;background:#FFFFFF;border:1px solid var(--border);border-radius:8px;padding:7px 8px;word-break:break-all;color:var(--ink);">${escapeHtml(wallet)}</code>
+        <button type="button" class="btn btn-dark btn-sm" style="width:auto;padding:7px 10px;flex-shrink:0;" onclick="navigator.clipboard.writeText('${escapeHtml(wallet)}').then(()=>toast('Адрес скопирован!'))">Копировать</button>
+      </div>`;
+  } else {
+    det.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span style="color:var(--muted);">Сумма к оплате:</span>
+        <b style="font-family:var(--mono);color:var(--ink);">${escapeHtml(plan.exact_amount)} USDT (${escapeHtml(net)})</b>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);">Адрес для сети ${escapeHtml(net)} ещё не указан админом — выбери другую сеть или напиши админу, а после перевода отправь TXID ниже.</div>`;
+  }
+}
+function renderManualUsdtRequests(reqs) {
+  const el = document.getElementById('musdt-reqs');
+  if (!el) return;
+  if (!reqs || !reqs.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px;">Твои заявки USDT</div>` +
+    reqs.slice(0, 4).map(r => {
+      const stMap = { pending: ['На проверке', '#B45309', '#FEF3C7'], approved: ['Одобрено', '#15803D', '#ECFDF3'], rejected: ['Отклонено', '#B91C1C', '#FEE2E2'] };
+      const [lbl, fg, bg] = stMap[r.status] || ['—', '#525049', '#EFECE4'];
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;background:#F7F6F2;border:1px solid var(--border);border-radius:9px;margin-bottom:4px;font-size:11.5px;">
+        <div style="min-width:0;"><b style="color:var(--ink);">#${r.id} · ${escapeHtml(r.plan_title)}</b><div style="color:var(--muted);font-size:10.5px;">${escapeHtml(r.exact_amount)} USDT (${escapeHtml(r.network)})</div></div>
+        <span style="padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;color:${fg};background:${bg};flex-shrink:0;">${lbl}</span>
+      </div>`;
+    }).join('');
+}
+async function submitManualUsdt() {
+  const plan = document.getElementById('musdt-plan')?.value || 'pro_30';
+  const network = document.getElementById('musdt-net')?.value || 'TRC20';
+  const txid = (document.getElementById('musdt-txid')?.value || '').trim();
+  if (txid.length < 4) return toast('Укажи TXID (хеш транзакции)');
+  const planObj = (_MANUAL_USDT_INFO && _MANUAL_USDT_INFO.plans && _MANUAL_USDT_INFO.plans[plan]) || {};
+  const btn = document.getElementById('btn-musdt-send'); btn.disabled = true; btn.textContent = 'Отправляю заявку...';
+  try {
+    const d = await apiPost('/api/pay/manual-usdt/submit', { plan, network, txid, exact_amount: planObj.exact_amount || '' });
+    document.getElementById('musdt-txid').value = '';
+    toast(d.message || 'Заявка отправлена админу!');
+    renderManualUsdtRequests(d.requests || []);
+  } catch(e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = 'Я оплатил — отправить заявку'; }
+}
+async function saveAdminWallets() {
+  try {
+    const d = await apiPost('/api/admin/wallets', {
+      trc20: document.getElementById('adm-w-trc20').value.trim(),
+      ton: document.getElementById('adm-w-ton').value.trim(),
+      bep20: document.getElementById('adm-w-bep20').value.trim(),
+    });
+    if (_MANUAL_USDT_INFO) _MANUAL_USDT_INFO.wallets = d.wallets;
+    renderManualUsdtDetails();
+    toast('Кошельки USDT сохранены!');
+  } catch(e) { toast(e.message); }
 }
 
 async function runBreakEven() {
@@ -4123,7 +4539,7 @@ const TOOL_INDEX = [
   ['Скачиватель лендингов конкурентов (ZIP)', 'tools', 'lp', 'скачать лендинг конкурент zip'],
   ['Speed & Pixel аудитор + WebP-сжиматель ZIP', 'tools', 'speed', 'speed webp сжиматель пиксель скорость'],
   ['Чекер домена PRO (DNS/SSL/WHOIS)', 'tools', 'dom', 'домен чекер dns ssl whois'],
-  ['Монитор Доменов и SSL 24/7', 'tools', 'dommon', 'монитор домен ssl сайт проверка 24/7'],
+  ['Монитор 24/7: Домены, КТ (Google/MetaMask/CF) и Серверы IP:Порт', 'tools', 'dommon', 'монитор домен ssl кт красная табличка google metamask cloudflare сервер ip порт 24/7'],
   ['Нейминг кампаний + PRO UTM / SubID', 'tools', 'naming', 'нейминг utm subid кампания'],
   ['Калькулятор ROI / ROAS / CPL', 'tools', 'roi', 'roi roas cpl калькулятор профит'],
   ['Конвертер валют и выплат (Live курсы)', 'tools', 'currency', 'валюта курс доллар евро рубль конвертер выплаты'],
@@ -4295,39 +4711,96 @@ async function runCpaChatsParser() {
 }
 
 /* EXCLUSIVE: IPHONE LIVE VIDEO MP4 (iOS 18 SCREEN RECORDING) */
-function updateIphoneLiveHint() {
+let _ivPushes = [
+  ['Т-Банк', 'Пополнение +45 000 ₽. Баланс: 184 920 ₽'],
+  ['СберБанк', 'Зачисление +28 500 ₽ • СБП'],
+  ['Binance', 'Deposit Confirmed: +1 250.00 USDT'],
+  ['Telegram', 'Артём: Выплата пришла, льём дальше!'],
+];
+function renderIvFields() {
+  const box = document.getElementById('iv-fields');
+  if (!box) return;
   const m = document.getElementById('iv-mode').value;
-  const el = document.getElementById('iv-data');
-  const hints = {
-    push_rain: 'По 1 пушу на строку (Приложение | Текст):\nТ-Банк | Пополнение +45 000 ₽\nСберБанк | Зачисление +28 500 ₽\nBinance | +1 250 USDT',
-    live_chat: 'Формат: Имя | Сообщение 1 | Сообщение 2 | ...\nАртём | Привет, выплата ушла? | Да, отправил 1 250 USDT! | Огонь, уже пришло!',
-    balance_surge: 'Формат: стиль (sber/tbank/crypto/stripe/kaspi) | было | пришло | отправитель\nsber | 14500 | 45000 | Выплата CPA-партнёрки',
-  };
-  el.placeholder = hints[m] || '';
+  if (m === 'push_rain') {
+    const rows = _ivPushes.map((p, i) => `
+      <div style="display:grid;grid-template-columns:0.85fr 1.55fr auto;gap:5px;margin-bottom:6px;">
+        <input class="input" style="margin:0;padding:8px 9px;font-size:12px;" value="${escapeHtml(p[0])}" placeholder="Приложение" oninput="_ivPushes[${i}][0]=this.value">
+        <input class="input" style="margin:0;padding:8px 9px;font-size:12px;" value="${escapeHtml(p[1])}" placeholder="Текст пуша" oninput="_ivPushes[${i}][1]=this.value">
+        <button type="button" class="btn btn-dark btn-sm" style="width:auto;padding:0 9px;" onclick="_ivPushes.splice(${i},1);renderIvFields()">×</button>
+      </div>`).join('');
+    box.innerHTML = rows + (_ivPushes.length < 6 ? `<button type="button" class="btn btn-dark btn-sm" style="width:100%;margin-bottom:8px;" onclick="_ivPushes.push(['Telegram','Новое уведомление']);renderIvFields()">+ Добавить пуш</button>` : '');
+  } else if (m === 'live_chat') {
+    box.innerHTML = `
+      <input id="iv-chat-name" class="input" value="Артём" placeholder="Имя контакта">
+      <textarea id="iv-chat-lines" class="textarea" rows="4" placeholder="Каждое сообщение с новой строки">Привет! Выплата по офферу уже ушла?
+Да, только что отправил 1 250 USDT на TRC20!
+Огонь, уже на кошельке! Масштабируемся завтра?
+Конечно, заливаем ×3 с самого утра!</textarea>`;
+  } else {
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
+        <select id="iv-b-style" class="select" style="margin:0"><option value="sber">СберБанк</option><option value="tbank">Т-Банк</option><option value="crypto">Crypto USDT</option><option value="stripe">Stripe</option><option value="kaspi">Kaspi</option></select>
+        <input id="iv-b-from" type="number" class="input" style="margin:0" value="14500" placeholder="Было">
+        <input id="iv-b-add" type="number" class="input" style="margin:0" value="45000" placeholder="Пришло">
+      </div>
+      <input id="iv-b-src" class="input" value="Выплата CPA-партнёрки" placeholder="Отправитель / Комментарий">`;
+  }
 }
+function updateIphoneLiveHint() { renderIvFields(); }
 function applyIphonePreset(key) {
   haptic();
   const sel = document.getElementById('iv-mode');
-  const el = document.getElementById('iv-data');
   if (key === 'push_rain') {
     sel.value = 'push_rain';
-    el.value = 'Т-Банк | Пополнение +45 000 ₽. Баланс: 184 920 ₽\nСберБанк | Зачисление +28 500 ₽ • СБП\nBinance | Deposit Confirmed: +1 250.00 USDT\nTelegram | Артём: Выплата пришла, льём дальше!';
+    _ivPushes = [
+      ['Т-Банк', 'Пополнение +45 000 ₽. Баланс: 184 920 ₽'],
+      ['СберБанк', 'Зачисление +28 500 ₽ • СБП'],
+      ['Binance', 'Deposit Confirmed: +1 250.00 USDT'],
+      ['Telegram', 'Артём: Выплата пришла, льём дальше!'],
+    ];
+    renderIvFields();
   } else if (key === 'live_chat') {
     sel.value = 'live_chat';
-    el.value = 'Артём | Привет! Выплата по офферу уже ушла? | Да, только что отправил 1 250 USDT на TRC20! | Огонь, уже на кошельке! Масштабируемся завтра? | Конечно, заливаем ×3 с самого утра!';
+    renderIvFields();
+    document.getElementById('iv-chat-name').value = 'Артём';
+    document.getElementById('iv-chat-lines').value = 'Привет! Выплата по офферу уже ушла?\nДа, только что отправил 1 250 USDT на TRC20!\nОгонь, уже на кошельке! Масштабируемся завтра?\nКонечно, заливаем ×3 с самого утра!';
   } else if (key === 'balance_sber') {
     sel.value = 'balance_surge';
-    el.value = 'sber | 14500 | 45000 | Выплата CPA-партнёрки';
+    renderIvFields();
+    document.getElementById('iv-b-style').value = 'sber';
+    document.getElementById('iv-b-from').value = '14500';
+    document.getElementById('iv-b-add').value = '45000';
+    document.getElementById('iv-b-src').value = 'Выплата CPA-партнёрки';
   } else if (key === 'balance_crypto') {
     sel.value = 'balance_surge';
-    el.value = 'crypto | 1240 | 2500 | USDT TRC20 Payout';
+    renderIvFields();
+    document.getElementById('iv-b-style').value = 'crypto';
+    document.getElementById('iv-b-from').value = '1240';
+    document.getElementById('iv-b-add').value = '2500';
+    document.getElementById('iv-b-src').value = 'USDT TRC20 Payout';
   }
-  updateIphoneLiveHint();
   toast('✅ Пресет подставлен — жми «Смонтировать»!');
+}
+function _buildIvPayload() {
+  const m = document.getElementById('iv-mode').value;
+  if (m === 'push_rain') {
+    return _ivPushes.filter(p => (p[0] || '').trim() && (p[1] || '').trim()).map(p => `${p[0].trim()} | ${p[1].trim()}`).join('\n');
+  }
+  if (m === 'live_chat') {
+    const nm = (document.getElementById('iv-chat-name')?.value || 'Артём').trim();
+    const lines = (document.getElementById('iv-chat-lines')?.value || '').split('\n').map(x => x.trim()).filter(Boolean);
+    return [nm, ...lines].join(' | ');
+  }
+  const st = document.getElementById('iv-b-style')?.value || 'sber';
+  const fr = (document.getElementById('iv-b-from')?.value || '14500').trim();
+  const ad = (document.getElementById('iv-b-add')?.value || '45000').trim();
+  const sr = (document.getElementById('iv-b-src')?.value || 'Выплата CPA').trim();
+  return `${st} | ${fr} | ${ad} | ${sr}`;
 }
 async function runIphoneLiveVideo() {
   const mode = document.getElementById('iv-mode').value;
-  const data = document.getElementById('iv-data').value.trim();
+  const data = _buildIvPayload();
+  if (!data) return toast('Заполни поля видео');
   const btn = document.getElementById('btn-iv');
   btn.disabled = true;
   btn.textContent = 'Рендерю iOS 18 MP4 + звук (5–15с)...';
@@ -4739,8 +5212,10 @@ function switchProTab(key) {
   document.querySelectorAll('.pro-pane').forEach(p => p.classList.toggle('active', p.id === 'pro-pane-' + key));
 }
 
-// Запускаем инициализацию GEO Picker и синхронизацию шапки
+// Запускаем инициализацию GEO Picker, форм макетов и синхронизацию шапки
 initGeoPickers();
+renderMockFields();
+renderIvFields();
 _syncTopAndDock('home');
 
 loadMe();

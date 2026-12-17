@@ -235,7 +235,7 @@ def run_pro_nudge_cycle() -> int:
 
 
 def run_domain_monitor_cycle(force_user_id: int | None = None) -> dict:
-    """Монитор Доменов и Лендингов 24/7 (HTTP + SSL-срок) — работает даже БЕЗ Keitaro!"""
+    """Монитор Доменов и Лендингов 24/7 (HTTP + SSL + КТ Google/MetaMask/Cloudflare)!"""
     today_str = datetime.now().strftime("%Y-%m-%d")
     if force_user_id is not None:
         items = [{"id": x["id"], "user_id": force_user_id, "url": x["url"]} for x in database.list_domain_monitors(force_user_id)]
@@ -252,26 +252,83 @@ def run_domain_monitor_cycle(force_user_id: int | None = None) -> dict:
         try:
             h = empire_module.check_single_domain_health(url)
         except Exception as e:
-            h = {"url": url, "ok": False, "status": "down", "code": 0, "ttfb_ms": 0, "ssl_days": -1, "error": str(e)}
+            h = {"url": url, "ok": False, "status": "down", "code": 0, "ttfb_ms": 0, "ssl_days": -1, "kt": {}, "error": str(e)}
 
-        database.update_domain_monitor_state(it["id"], h["status"], h["code"], h["ssl_days"])
+        database.update_domain_monitor_state(it["id"], h["status"], h["code"], h["ssl_days"], kt_info=h.get("kt"))
         results.append(h)
 
-        if h["status"] in ("down", "ssl_expiring"):
+        if h["status"] in ("kt_flagged", "down", "ssl_expiring"):
             dkey = (uid, f"dm:{it['id']}:{h['status']}", today_str)
             if force_user_id is None and dkey in _SENT_ALERTS:
                 continue
             _SENT_ALERTS.add(dkey)
             alerts += 1
-            reason = f"❌ Сайт недоступен ({h['error'] or 'HTTP ' + str(h['code'])})" if h["status"] == "down" else f"⚠️ SSL истекает через {h['ssl_days']} дн.!"
+            kt = h.get("kt") or {}
+            if h["status"] == "kt_flagged":
+                who = ", ".join(kt.get("flagged_by") or ["КТ"])
+                reason = f"🚨 <b>ОБНАРУЖЕНА КТ (Красная Табличка)!</b>\nИсточники: <b>{_esc(who)}</b>"
+            elif h["status"] == "down":
+                reason = f"❌ Сайт недоступен ({h['error'] or 'HTTP ' + str(h['code'])})"
+            else:
+                reason = f"⚠️ SSL истекает через {h['ssl_days']} дн.!"
             try:
                 bot.send_message(
                     uid,
                     f"🔔 <b>МОНИТОР ДОМЕНОВ 24/7 — ТРЕВОГА!</b>\n\n"
                     f"🌐 URL: <code>{_esc(url)}</code>\n"
                     f"{reason}\n"
-                    f"⏱️ Ответ: {h['ttfb_ms']} мс | SSL: {h['ssl_days']} дн.\n\n"
-                    f"<i>Проверь хостинг/DNS, чтобы трафик не сливался впустую!</i>",
+                    f"⏱️ Ответ: {h['ttfb_ms']} мс | SSL: {h['ssl_days']} дн.\n"
+                    f"🛡️ КТ: Google={kt.get('google','?')} | MetaMask={kt.get('metamask','?')} | CF={kt.get('cloudflare','?')}\n\n"
+                    f"<i>Срочно проверь домен/хостинг, чтобы трафик не сливался впустую!</i>",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
+
+    return {"checked": checked, "alerts": alerts, "results": results}
+
+
+def run_server_monitor_cycle(force_user_id: int | None = None) -> dict:
+    """Монитор серверов по IP и TCP-портам 24/7 с пингом и мгновенным алертом в Telegram."""
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    if force_user_id is not None:
+        items = database.list_server_monitors(force_user_id)
+        for x in items:
+            x["user_id"] = force_user_id
+    else:
+        items = database.list_all_server_monitors(limit=300)
+
+    checked = 0
+    alerts = 0
+    results = []
+    for it in items:
+        checked += 1
+        uid = int(it["user_id"])
+        host = it["host"]
+        port = int(it["port"])
+        label = it.get("label") or ""
+        try:
+            r = empire_module.check_server_port(host, port, timeout=4.0)
+        except Exception as e:
+            r = {"host": host, "port": port, "ok": False, "status": "down", "ping_ms": 0, "error": str(e)}
+
+        database.update_server_monitor_state(it["id"], r["status"], r["ping_ms"])
+        results.append(r)
+
+        if r["status"] == "down":
+            dkey = (uid, f"srv:{it['id']}:down", today_str)
+            if force_user_id is None and dkey in _SENT_ALERTS:
+                continue
+            _SENT_ALERTS.add(dkey)
+            alerts += 1
+            lbl_s = f" ({_esc(label)})" if label else ""
+            try:
+                bot.send_message(
+                    uid,
+                    f"🚨 <b>МОНИТОР СЕРВЕРОВ 24/7 — ПОРТ УПАЛ!</b>\n\n"
+                    f"🖥️ Сервер: <code>{_esc(host)}:{port}</code>{lbl_s}\n"
+                    f"❌ Статус: <b>НЕДОСТУПЕН</b> ({_esc(r.get('error') or 'no response')})\n\n"
+                    f"<i>Проверь VPS / firewall / службу на порту {port}.</i>",
                     parse_mode="HTML",
                 )
             except Exception:
@@ -283,7 +340,7 @@ def run_domain_monitor_cycle(force_user_id: int | None = None) -> dict:
 def _autopilot_worker():
     global _LAST_NUDGE_TS, _LAST_DOM_TS
     time.sleep(45.0)
-    logger.info("🤖 Autopilot Loop v9.0 запущен (Keitaro Auto-Guard 15m + Domain Monitor 30m + PRO Auto-Nudge 60m)")
+    logger.info("🤖 Autopilot Loop v11.0 запущен (Keitaro Guard 15m + Domain/KT & Server IP:Port 30m + PRO Nudge 60m)")
     while True:
         try:
             run_keitaro_guard_cycle()
@@ -295,8 +352,9 @@ def _autopilot_worker():
             if now_ts - _LAST_DOM_TS >= 1800.0:
                 _LAST_DOM_TS = now_ts
                 run_domain_monitor_cycle()
+                run_server_monitor_cycle()
         except Exception as e:
-            logger.warning("Autopilot Domain Monitor loop error: %s", e)
+            logger.warning("Autopilot Domain/Server Monitor loop error: %s", e)
 
         try:
             now_ts = time.time()

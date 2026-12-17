@@ -440,37 +440,49 @@ def send_start_menu(user_id: int, chat_id: int, first_name: str | None, username
         except Exception:
             pass
 
+    pro_until = get_pro_until(user_id)
+    cursor.execute("SELECT COALESCE(ops_count, 0), COALESCE(referrals_count, 0) FROM users WHERE user_id = ?", (user_id,))
+    _st_row = cursor.fetchone() or (0, 0)
+    _ops_cnt, _ref_cnt = int(_st_row[0] or 0), int(_st_row[1] or 0)
+    if admin_flag:
+        sub_line = "👑 Админ (безлимит)" if lang == "ru" else "👑 Admin (Unlimited)"
+    elif pro_flag:
+        exp_lbl = "∞ Навсегда" if (not pro_until or str(pro_until).strip().lower() == "lifetime") else f"до {pro_until}"
+        sub_line = f"💎 PRO ({exp_lbl})"
+    else:
+        sub_line = "FREE (базовый)" if lang == "ru" else "FREE (Basic)"
+
     if lang == "en":
-        limit_text = "Unlimited (Admin)" if admin_flag else ("Unlimited (Pro)" if pro_flag else f"🎨 {c_cr} | 🤖 {c_ai} | 📥 {c_vid} | 🛠 {c_tul}")
+        limit_text = "Unlimited (Admin)" if admin_flag else ("Unlimited (Pro)" if pro_flag else f"🎨 {c_cr} · 🤖 {c_ai} · 📥 {c_vid} · 🛠 {c_tul}")
         text = (
             f"👋 Hello, <b>{html_lib.escape(first_name or 'User')}</b>!\n\n"
-            f"⚡ <b>MetaBreaker AI v10.0 — TITANIUM NEURAL GLASS</b>\n"
-            f"🧠 Fast free AI: <b>GPT-OSS-120B + Qwen 3.8 + FLUX</b>.\n"
-            f"💎 Redesigned VisionOS Mini App (5 live themes + Smart Search across 80+ tools): One-Click Selling Landing, AI Headline Booster 10×, CapCut Transparent Overlays ×5, Live FX Payout Converter, Reels/TikTok SEO + Native UGC, Multi-GEO Voice, WhitePage 2.0 &amp; Auto-Guard.\n"
-            f"🎁 <b>Your limits:</b> {limit_text}\n\n"
-            f"👇 Select a section or launch Mini App Studio:"
+            f"⚡ <b>MetaBreaker AI — Studio OS</b> (46 tools for media buyers)\n"
+            f"💎 <b>Subscription:</b> {sub_line}\n"
+            f"📊 <b>Stats:</b> {_ops_cnt} ops · {_ref_cnt} referrals\n"
+            f"🎁 <b>Limits:</b> {limit_text}\n\n"
+            f"👇 Select a section or open Studio Mini App:"
         )
     else:
-        limit_text = "Безлимит (Админ)" if admin_flag else ("Безлимит (Pro)" if pro_flag else f"🎨 {c_cr} | 🤖 {c_ai} | 📥 {c_vid} | 🛠 {c_tul}")
+        limit_text = "Безлимит (Админ)" if admin_flag else ("Безлимит (Pro)" if pro_flag else f"🎨 {c_cr} · 🤖 {c_ai} · 📥 {c_vid} · 🛠 {c_tul}")
         text = (
             f"👋 Привет, <b>{html_lib.escape(first_name or 'друг')}</b>!\n\n"
-            f"⚡ <b>MetaBreaker AI v10.0 — TITANIUM NEURAL GLASS</b>\n"
-            f"🧠 Быстрые бесплатные нейронки: <b>GPT-OSS-120B + Qwen 3.8 + FLUX</b>!\n"
-            f"💎 Новый Mini App в стиле VisionOS (5 живых тем + Умный поиск по 80+ тулзам): 1-Клик Продающий Лендинг, 10× Усилитель Заголовков, CapCut PNG-Плашки ×5, Валютный Конвертер выплат, Reels/TikTok SEO + Натив UGC, Озвучка ×5 ГЕО и Авто-Сторож.\n"
+            f"⚡ <b>MetaBreaker AI — Studio OS</b> (46 боевых инструментов)\n"
+            f"💎 <b>Подписка:</b> {sub_line}\n"
+            f"📊 <b>Статистика:</b> {_ops_cnt} оп. · {_ref_cnt} реф.\n"
             f"🎁 <b>Лимиты:</b> {limit_text}\n\n"
-            f"👇 Выбери раздел или жми <b>⚡ Студия Mini App</b>:"
+            f"👇 Выбери раздел или жми <b>⚡ Открыть Студию</b>:"
         )
 
     bot.send_message(chat_id, text, reply_markup=get_main_kb(user_id, lang, webapp_url), parse_mode="HTML")
 
     if webapp_url:
         app_kb = types.InlineKeyboardMarkup()
-        btn_lbl = "✨ Open MetaBreaker v10.0 (Mini App)" if lang == "en" else "✨ Открыть MetaBreaker v10.0 (Mini App)"
+        btn_lbl = "⚡ Open Studio OS (Mini App)" if lang == "en" else "⚡ Открыть Studio OS (Mini App)"
         app_kb.add(types.InlineKeyboardButton(btn_lbl, web_app=types.WebAppInfo(url=webapp_url)))
         promo_txt = (
-            "💎 <b>Launch TITANIUM NEURAL GLASS v10.0 right inside Telegram!</b>"
+            "💎 <b>Launch MetaBreaker Studio OS right inside Telegram:</b>"
             if lang == "en"
-            else "💎 <b>Новая Студия v10.0 (TITANIUM NEURAL GLASS) — 5 тем, умный поиск и 80+ тулзов внутри Telegram:</b>"
+            else "💎 <b>Запусти MetaBreaker Studio OS прямо в Telegram (46 инструментов):</b>"
         )
         bot.send_message(chat_id, promo_txt, reply_markup=app_kb, parse_mode="HTML")
 
@@ -1880,16 +1892,31 @@ def handle_text(message):
         "✨ Улучшить фото (HD)": ("waiting_for_hd_photo", "✨ Отправь фото — улучшу резкость, свет, контраст и шумоподавление (OpenCV HD)!"),
         "✍️ Свой текст": ("waiting_for_file_for_text", "✍️ Отправь фото или видео, на которое нужно наложить текст."),
         "🌍 Локализатор": ("waiting_for_loc_photo", "🌍 Отправь фото с текстом для перевода."),
-        "📱 Пуш": ("waiting_for_push_data", "📱 Формат: <code>Приложение | Текст уведомления</code>"),
-        "💬 Переписка": ("waiting_for_chat_data", "💬 Формат: <code>Имя | Сообщение 1 | Сообщение 2 | ...</code>"),
-        "💳 Крипто-Чек": ("waiting_for_crypto_check", "💳 Формат: <code>Тип (sent/insufficient/aml) | Сумма | Монета | Адрес | TxID</code>"),
+        "📱 Пуш": (
+            "waiting_for_push_data",
+            "📱 <b>Пуш iPhone (iOS 18)</b>\nОтправь 2 строками (с новой строки):\n<code>Т-Банк\nПополнение +45 000 ₽</code>\n\n<i>💡 Для удобства можешь открыть Mini App — там отдельные поля.</i>",
+        ),
+        "💬 Переписка": (
+            "waiting_for_chat_data",
+            "💬 <b>Переписка iPhone</b>\nОтправь каждую реплику с новой строки:\n<code>Артём\nПривет, выплата ушла?\nДа, скинул 1 250 USDT!\nОгонь, пришло!</code>",
+        ),
+        "💳 Крипто-Чек": (
+            "waiting_for_crypto_check",
+            "💳 <b>Крипто-Чек iOS</b>\nОтправь по строкам (тип, сумма, монета, адрес, TxID):\n<code>sent\n1250\nUSDT\nTXyz...881a</code>",
+        ),
         "💳 Скрин Кошелька": ("waiting_wallet_screen", "💳 Выбери экран (<code>1</code>, <code>2</code>, <code>3</code> или <code>all</code>):"),
         "🧽 Убрать вотермарк": ("waiting_for_wm_photo", "🧽 Отправь фото (умное удаление вотермарка в правом нижнем углу через OpenCV Inpainting)."),
         "💧 Свой вотермарк": ("waiting_for_custom_wm_photo", "💧 Отправь фото, на которое добавим твой вотермарк."),
-        "📝 Генератор отзывов": ("waiting_for_review_data", "📝 Формат: <code>Платформа (trustpilot/appstore) | Имя | Оценка (1-5) | Текст</code>"),
+        "📝 Генератор отзывов": (
+            "waiting_for_review_data",
+            "📝 <b>Отзыв (App Store / Trustpilot)</b>\nОтправь по строкам:\n<code>appstore\nАлексей\n5\nОтличный сервис, всё пришло быстро!</code>",
+        ),
         "🌐 HTML Преленд": ("waiting_for_presell_topic", "🌐 Опиши оффер для прелендинга (например: онлайн-курс, фитнес, крипто):"),
         "🛡️ Anti-AI Шум": ("waiting_for_noise_photo", "🛡️ Отправь фото для наложения Anti-AI шума."),
-        "💳 Платежи (Stripe/PayPal)": ("waiting_for_payment_data", "💳 Формат: <code>Платформа (stripe/paypal) | Сумма | Имя</code>"),
+        "💳 Платежи (Stripe/PayPal)": (
+            "waiting_for_payment_data",
+            "💳 <b>Чек оплаты (Сбер / Т-Банк / Stripe / PayPal)</b>\nОтправь по строкам:\n<code>tbank\n45 000 ₽\nИван К.</code>",
+        ),
         "📝 Генератор текста": ("waiting_for_ai_text", "📝 Введи тему оффера — напишу 3 сильных рекламных текста."),
         "🎬 Сценарий Reels/TikTok": ("waiting_for_reels_script", "🎬 Введи тему ролика или оффер — напишу вирусный сценарий для Reels/TikTok/Shorts с хуком 0–3 сек, визуалом, CTA и хэштегами!"),
         "🎧 Транскрибация (Речь → Текст)": ("waiting_for_transcribe", "🎧 Отправь голосовое, аудио (MP3/OGG/WAV) или видео (до 20 МБ) — расшифрую в текст + выдам файл .SRT!"),
@@ -3263,11 +3290,17 @@ def handle_text(message):
             return
         out = None
         try:
-            if "|" not in text:
+            if "|" in text:
+                app_name, push_text = [x.strip() for x in text.split("|", 1)]
+            elif "\n" in text:
+                lines = [x.strip() for x in text.splitlines() if x.strip()]
+                if len(lines) < 2:
+                    raise ValueError("Укажи 2 строки: Приложение и Текст")
+                app_name, push_text = lines[0], " ".join(lines[1:])
+            else:
                 bot.reply_to(
                     message,
-                    "❌ Формат: <code>Имя приложения | Текст пуша</code>\n"
-                    "💡 Для 2–3 пушей подряд раздели текст через <code>;;</code>",
+                    "❌ Отправь 2 строками:\n<code>Т-Банк\nПополнение +45 000 ₽</code>",
                     parse_mode="HTML",
                 )
                 return
@@ -3275,7 +3308,6 @@ def handle_text(message):
                 bot.send_chat_action(message.chat.id, "upload_photo")
             except Exception:
                 pass
-            app_name, push_text = [x.strip() for x in text.split("|", 1)]
             out = image_gen.generate_push(app_name, push_text, message.message_id)
             with open(out, "rb") as photo_f:
                 bot.send_photo(message.chat.id, photo_f, caption="✅ Пуш (iPhone iOS 18) готов!")
@@ -3291,12 +3323,11 @@ def handle_text(message):
             return
         out = None
         try:
-            parts = [x.strip() for x in text.split("|") if x.strip()]
+            parts = [x.strip() for x in (text.split("|") if "|" in text else text.splitlines()) if x.strip()]
             if len(parts) < 2:
                 bot.reply_to(
                     message,
-                    "❌ Формат: <code>Имя | Сообщение 1 | Сообщение 2</code>\n"
-                    "💡 Префиксы имени: <code>wa:Имя</code> (WhatsApp), <code>imsg:Имя</code> (iMessage). Сообщения: <code>я:</code> / <code>он:</code>",
+                    "❌ Отправь с новой строки:\n<code>Артём\nПривет, выплата ушла?\nДа, скинул 1 250 USDT!</code>",
                     parse_mode="HTML",
                 )
                 return
@@ -3404,8 +3435,9 @@ def handle_text(message):
             lang_code = "ru" if re.search(r"[а-яА-ЯёЁ]", clean_text) else "en"
             engine = video_gen.synthesize_speech(clean_text, lang_code, audio_file, gender=gender)
             safe_delete(message.chat.id, status.message_id)
-            voice_lbl = "👨 Мужской" if gender == "male" else "👩 Женский"
-            cap = f"🎙️ Озвучка готова ({voice_lbl} • {'Neural' if engine == 'edge' else 'Standard'})"
+            voice_lbl = "👨 Живой мужской" if gender == "male" else "👩 Живой женский"
+            eng_lbl = "GPT-4o Human AI" if engine == "ai_human" else ("Neural HD" if engine in ("edge", "edge_hd") else "Standard")
+            cap = f"🎙️ Озвучка готова ({voice_lbl} • {eng_lbl})"
             with open(audio_file, "rb") as audio_f:
                 bot.send_audio(message.chat.id, audio_f, caption=cap)
             user_states.pop(user_id, None)
@@ -3414,6 +3446,56 @@ def handle_text(message):
             safe_edit_text(message.chat.id, status.message_id, f"❌ Ошибка озвучки: {e}")
         finally:
             safe_remove(audio_file)
+
+    elif state and state.startswith("waiting_musdt_tx:"):
+        _, plan_key, net, exact = state.split(":", 3)
+        txid = text.strip()
+        if len(txid) < 4:
+            bot.reply_to(message, "❌ Пришли TXID (хеш транзакции) или комментарий перевода.")
+            return
+        plans_map = {
+            "pro_30": (14.99, "MetaBreaker PRO (30 дней)"),
+            "pro_life": (59.00, "MetaBreaker PRO (Навсегда)"),
+            "pack_30": (2.99, "Пакет +30 кредитов"),
+            "pack_100": (6.99, "Пакет +100 кредитов"),
+            "cpa_parser_30": (6.99, "Парсер CPA-Чатов (30 дней + EXE)"),
+            "cpa_parser_life": (19.99, "Парсер CPA-Чатов (Навсегда + EXE)"),
+        }
+        usd, title = plans_map.get(plan_key, (14.99, "MetaBreaker PRO (30 дней)"))
+        w_key = f"usdt_{net.lower()}"
+        wallet = database.get_setting(w_key, os.getenv(f"USDT_WALLET_{net}", "")) or "По договорённости"
+        uname = message.from_user.username or message.from_user.first_name or str(user_id)
+        pid = database.create_manual_payment(user_id, uname, plan_key, title, net, usd, exact, wallet, txid)
+        user_states.pop(user_id, None)
+        bot.reply_to(
+            message,
+            f"✅ <b>Заявка #{pid} отправлена на проверку!</b>\n\n"
+            f"📦 Тариф: <b>{html_lib.escape(title)}</b>\n"
+            f"🌐 Сеть: <b>USDT ({net})</b> · Сумма: <code>{html_lib.escape(exact)} USDT</code>\n"
+            f"🔑 TXID: <code>{html_lib.escape(txid[:80])}</code>\n\n"
+            f"Админ проверит поступление в течение 2–10 минут, и доступ активируется автоматически!",
+            parse_mode="HTML",
+        )
+        try:
+            mk = types.InlineKeyboardMarkup(row_width=2)
+            mk.add(
+                types.InlineKeyboardButton("✅ Подтвердить и выдать", callback_data=f"mpay_ok:{pid}"),
+                types.InlineKeyboardButton("❌ Отклонить", callback_data=f"mpay_no:{pid}"),
+            )
+            u_tag = f"@{message.from_user.username}" if message.from_user.username else uname
+            bot.send_message(
+                ADMIN_ID,
+                f"💳 <b>НОВАЯ ЗАЯВКА НА ОПЛАТУ USDT (#{pid})</b>\n\n"
+                f"👤 Юзер: <b>{html_lib.escape(u_tag)}</b> (ID: <code>{user_id}</code>)\n"
+                f"📦 Тариф: <b>{html_lib.escape(title)}</b>\n"
+                f"🌐 Сеть: <b>USDT ({net})</b>\n"
+                f"💵 Сумма: <code>{html_lib.escape(exact)} USDT</code>\n"
+                f"🔑 TXID / Хэш:\n<code>{html_lib.escape(txid)}</code>",
+                parse_mode="HTML",
+                reply_markup=mk,
+            )
+        except Exception:
+            pass
 
     elif state == "waiting_for_trim_times":
         if not check_credits(user_id, "video", message):
@@ -4842,6 +4924,212 @@ def handle_iphone_live_video_callbacks(call):
     }
     user_states[user_id] = f"waiting_ivid_{mode}"
     bot.send_message(call.message.chat.id, prompts.get(mode, prompts["push_rain"]), parse_mode="HTML")
+
+
+# --- ПРЯМАЯ ОПЛАТА USDT (TRC20 / TON / BEP20) С РУЧНЫМ АПРУВОМ АДМИНА ---
+
+_MANUAL_USDT_PLANS_BOT = {
+    "pro_30": (14.99, "MetaBreaker PRO (30 дней)", "pro", 30, 750),
+    "pro_life": (59.00, "MetaBreaker PRO (Навсегда)", "pro", 0, 2950),
+    "pack_30": (2.99, "Пакет +30 кредитов", "credits", 30, 150),
+    "pack_100": (6.99, "Пакет +100 кредитов", "credits", 100, 350),
+    "cpa_parser_30": (6.99, "Парсер CPA-Чатов (30 дней + EXE)", "cpa_parser", 30, 350),
+    "cpa_parser_life": (19.99, "Парсер CPA-Чатов (Навсегда + EXE)", "cpa_parser", 0, 990),
+}
+
+
+@bot.message_handler(commands=["setwallet", "wallets"])
+def cmd_set_wallet(message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 3:
+        w_trc = database.get_setting("usdt_trc20", os.getenv("USDT_WALLET_TRC20", "")) or "не задан"
+        w_ton = database.get_setting("usdt_ton", os.getenv("USDT_WALLET_TON", "")) or "не задан"
+        w_bep = database.get_setting("usdt_bep20", os.getenv("USDT_WALLET_BEP20", "")) or "не задан"
+        bot.reply_to(
+            message,
+            f"💳 <b>Кошельки для прямой оплаты USDT:</b>\n\n"
+            f"• TRC20: <code>{html_lib.escape(w_trc)}</code>\n"
+            f"• TON: <code>{html_lib.escape(w_ton)}</code>\n"
+            f"• BEP20: <code>{html_lib.escape(w_bep)}</code>\n\n"
+            f"Чтобы задать или изменить:\n"
+            f"<code>/setwallet trc20 T...</code>\n"
+            f"<code>/setwallet ton UQ...</code>\n"
+            f"<code>/setwallet bep20 0x...</code>",
+            parse_mode="HTML",
+        )
+        return
+    net = parts[1].strip().lower()
+    addr = parts[2].strip()
+    if net not in ("trc20", "ton", "bep20"):
+        bot.reply_to(message, "❌ Сеть должна быть: <code>trc20</code>, <code>ton</code> или <code>bep20</code>", parse_mode="HTML")
+        return
+    database.set_setting(f"usdt_{net}", addr)
+    bot.reply_to(message, f"✅ Кошелёк <b>USDT ({net.upper()})</b> сохранён:\n<code>{html_lib.escape(addr)}</code>", parse_mode="HTML")
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "manual_usdt_menu" or (c.data and c.data.startswith(("musdt_plan:", "musdt_net:", "musdt_tx:"))))
+def handle_manual_usdt_flow(call):
+    safe_answer_callback(call.id)
+    uid = call.from_user.id
+    data = call.data or ""
+    if data == "manual_usdt_menu":
+        mk = types.InlineKeyboardMarkup(row_width=1)
+        for k, (usd, title, _, _, _) in _MANUAL_USDT_PLANS_BOT.items():
+            mk.add(types.InlineKeyboardButton(f"{title} — ${usd:.2f} USDT", callback_data=f"musdt_plan:{k}"))
+        bot.send_message(
+            call.message.chat.id,
+            "💳 <b>Прямая оплата USDT (без CryptoBot и Stars)</b>\n\n"
+            "Переводишь USDT напрямую на кошелёк (TRC20 / TON / BEP20), скидываешь TXID — админ проверяет за 2–10 мин и включает доступ.\n\n"
+            "Выбери нужный тариф:",
+            parse_mode="HTML",
+            reply_markup=mk,
+        )
+        return
+
+    if data.startswith("musdt_plan:"):
+        pk = data.split(":", 1)[1]
+        if pk not in _MANUAL_USDT_PLANS_BOT:
+            return
+        usd, title, _, _, _ = _MANUAL_USDT_PLANS_BOT[pk]
+        mk = types.InlineKeyboardMarkup(row_width=3)
+        mk.add(
+            types.InlineKeyboardButton("TRC20", callback_data=f"musdt_net:{pk}:TRC20"),
+            types.InlineKeyboardButton("TON", callback_data=f"musdt_net:{pk}:TON"),
+            types.InlineKeyboardButton("BEP20", callback_data=f"musdt_net:{pk}:BEP20"),
+        )
+        bot.send_message(
+            call.message.chat.id,
+            f"📦 Тариф: <b>{html_lib.escape(title)}</b> (${usd:.2f})\n\nВыбери удобную сеть для перевода USDT:",
+            parse_mode="HTML",
+            reply_markup=mk,
+        )
+        return
+
+    if data.startswith("musdt_net:"):
+        _, pk, net = data.split(":", 2)
+        if pk not in _MANUAL_USDT_PLANS_BOT:
+            return
+        usd, title, _, _, _ = _MANUAL_USDT_PLANS_BOT[pk]
+        tail = (uid % 89) + 11
+        exact = f"{usd:.2f}{tail:02d}"
+        wallet = database.get_setting(f"usdt_{net.lower()}", os.getenv(f"USDT_WALLET_{net}", ""))
+        mk = types.InlineKeyboardMarkup(row_width=1)
+        mk.add(types.InlineKeyboardButton("✅ Я оплатил — отправить TXID", callback_data=f"musdt_tx:{pk}:{net}:{exact}"))
+        if wallet:
+            w_block = f"📬 Кошелёк <b>USDT ({net})</b>:\n<code>{html_lib.escape(wallet)}</code>\n\n"
+        else:
+            w_block = "📬 Кошелёк уточни у админа или нажми «Я оплатил» после перевода по согласованным реквизитам.\n\n"
+        bot.send_message(
+            call.message.chat.id,
+            f"💳 <b>Оплата {html_lib.escape(title)}</b>\n\n"
+            f"🌐 Сеть: <b>USDT ({net})</b>\n"
+            f"💵 Точная сумма: <code>{exact} USDT</code>\n"
+            f"{w_block}"
+            f"<i>Уникальные цифры в конце суммы помогают мгновенно найти твой перевод. После отправки нажми кнопку ниже и пришли TXID (хеш).</i>",
+            parse_mode="HTML",
+            reply_markup=mk,
+        )
+        return
+
+    if data.startswith("musdt_tx:"):
+        _, pk, net, exact = data.split(":", 3)
+        user_states[uid] = f"waiting_musdt_tx:{pk}:{net}:{exact}"
+        bot.send_message(
+            call.message.chat.id,
+            "🔑 Отправь <b>TXID (хеш транзакции)</b> ответным сообщением (или скрин/комментарий с временем перевода):",
+            parse_mode="HTML",
+        )
+
+
+@bot.callback_query_handler(func=lambda c: c.data and c.data.startswith(("mpay_ok:", "mpay_no:")))
+def handle_manual_payment_admin_review(call):
+    if not is_admin(call.from_user.id):
+        safe_answer_callback(call.id, "⛔ Только для администратора.", show_alert=True)
+        return
+    action, raw_pid = call.data.split(":", 1)
+    pid = int(raw_pid)
+    rec = database.get_manual_payment(pid)
+    if not rec:
+        safe_answer_callback(call.id, "Заявка не найдена", show_alert=True)
+        return
+    if rec["status"] != "pending":
+        safe_answer_callback(call.id, f"Уже обработано ({rec['status']})", show_alert=True)
+        return
+
+    uid = int(rec["user_id"])
+    pk = rec["plan_key"]
+    _, title, kind, val, rev_base = _MANUAL_USDT_PLANS_BOT.get(pk, (rec["amount_usdt"], rec["plan_title"], "pro", 30, 750))
+
+    if action == "mpay_ok":
+        database.review_manual_payment(pid, "approved")
+        if kind == "pro":
+            if val == 0:
+                database.grant_pro_forever(uid)
+                u_msg = "💎 <b>MetaBreaker PRO (НАВСЕГДА) активирован!</b>"
+            else:
+                exp = database.grant_pro(uid, days=val)
+                u_msg = f"💎 <b>MetaBreaker PRO активирован до {exp}!</b>"
+        elif kind == "credits":
+            database.add_extra_credits(uid, val)
+            u_msg = f"⚡ <b>Начислено +{val} кредитов</b> во все разделы!"
+        elif kind == "cpa_parser":
+            exp = database.grant_cpa_parser_access(uid, days=val)
+            u_msg = f"💬 <b>VIP Парсер CPA-Чатов активирован ({exp})!</b>"
+        else:
+            exp = database.grant_pro(uid, days=30)
+            u_msg = f"💎 <b>MetaBreaker PRO активирован до {exp}!</b>"
+
+        try:
+            ref_id, bonus_stars = database.credit_partner_revshare(uid, rev_base, pct=25)
+            if ref_id and bonus_stars > 0:
+                bot.send_message(
+                    ref_id,
+                    f"🤝 <b>Партнёрка — начислена ревшара 25% (USDT)!</b>\nНачислено: <b>+{bonus_stars} Stars</b>.",
+                    parse_mode="HTML",
+                )
+        except Exception:
+            pass
+
+        try:
+            bot.send_message(
+                uid,
+                f"✅ <b>Оплата по заявке #{pid} подтверждена!</b>\n\n{u_msg}\n\nСпасибо за покупку — переоткрой Mini App, статус уже обновился!",
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+        safe_answer_callback(call.id, f"✅ Заявка #{pid} одобрена и выдана!")
+        try:
+            bot.edit_message_text(
+                call.message.text + f"\n\n✅ <b>ОДОБРЕНО И ВЫДАНО</b> ({datetime.now().strftime('%H:%M')})",
+                call.message.chat.id,
+                call.message.message_id,
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+    else:
+        database.review_manual_payment(pid, "rejected")
+        try:
+            bot.send_message(
+                uid,
+                f"❌ <b>Заявка #{pid} отклонена</b> (перевод не найден).\nЕсли это ошибка — напиши в поддержку и приложи скрин транзакции.",
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+        safe_answer_callback(call.id, f"❌ Заявка #{pid} отклонена")
+        try:
+            bot.edit_message_text(
+                call.message.text + f"\n\n❌ <b>ОТКЛОНЕНО</b> ({datetime.now().strftime('%H:%M')})",
+                call.message.chat.id,
+                call.message.message_id,
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
 
 
 # --- АВТО-ПЕРЕСЫЛКА ПОСТОВ ИЗ КАНАЛА В БОТ ---

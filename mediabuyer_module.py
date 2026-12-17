@@ -881,29 +881,41 @@ def generate_battle_presell_zip(
     }});
     </script>"""
 
+    brand_init = (offer.strip()[0].upper() if offer.strip() else "M")
+    top_header = f"""
+    <header class="site-nav">
+      <div class="nav-in">
+        <div class="nav-brand"><span class="nav-mark">{brand_init}</span><span>{_clean(offer, 'Official')[:26]}</span></div>
+        <span class="nav-pill">● {ui['verified'].split('•')[0].strip()}</span>
+      </div>
+    </header>"""
+
     if template == "quiz":
-        body_html = f"""
-        <div class="card">
-          <div class="meta-bar"><span class="badge">{badge}</span><span class="step-ind" id="stepInd">{ui['step']} 1 {ui['of']} 3</span></div>
-          <div class="progress"><div class="progress-fill" id="pFill" style="width:33%"></div></div>
-          <h1>{h1}</h1><p class="sub">{sub}</p>
-          <div id="step1" class="qbox"><h3>01. {q1}</h3>
-            <button onclick="nextQ(2)"><span>{ui['a1']}</span><span class="arr">→</span></button>
-            <button onclick="nextQ(2)"><span>{ui['a2']}</span><span class="arr">→</span></button>
+        body_html = f"""{top_header}
+        <main class="shell">
+          <div class="card">
+            <div class="meta-bar"><span class="badge">{badge}</span><span class="step-ind" id="stepInd">{ui['step']} 1 {ui['of']} 3</span></div>
+            <div class="progress"><div class="progress-fill" id="pFill" style="width:33%"></div></div>
+            <h1>{h1}</h1><p class="sub">{sub}</p>
+            <div id="step1" class="qbox"><h3>01 · {q1}</h3>
+              <button onclick="nextQ(2)"><span class="opt-ic">01</span><span class="opt-tx">{ui['a1']}</span><span class="arr">→</span></button>
+              <button onclick="nextQ(2)"><span class="opt-ic">02</span><span class="opt-tx">{ui['a2']}</span><span class="arr">→</span></button>
+            </div>
+            <div id="step2" class="qbox" style="display:none"><h3>02 · {q2}</h3>
+              <button onclick="nextQ(3)"><span class="opt-ic">01</span><span class="opt-tx">{ui['a3']}</span><span class="arr">→</span></button>
+              <button onclick="nextQ(3)"><span class="opt-ic">02</span><span class="opt-tx">{ui['a4']}</span><span class="arr">→</span></button>
+            </div>
+            <div id="step3" class="qbox" style="display:none"><h3>03 · {q3}</h3>
+              <button onclick="nextQ(4)"><span class="opt-ic">✓</span><span class="opt-tx">{ui['a5']}</span><span class="arr">→</span></button>
+            </div>
+            <div id="step4" style="display:none;text-align:center;padding:18px 0 6px">
+              <div class="done-tag">✓ {ui['ready']}</div>
+              <p class="sub" style="margin-bottom:18px">{p2}</p>
+              <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
+            </div>
+            <div class="trust-row"><span>SSL 256-bit</span><span>•</span><span>{ui['verified']}</span></div>
           </div>
-          <div id="step2" class="qbox" style="display:none"><h3>02. {q2}</h3>
-            <button onclick="nextQ(3)"><span>{ui['a3']}</span><span class="arr">→</span></button>
-            <button onclick="nextQ(3)"><span>{ui['a4']}</span><span class="arr">→</span></button>
-          </div>
-          <div id="step3" class="qbox" style="display:none"><h3>03. {q3}</h3>
-            <button onclick="nextQ(4)"><span>{ui['a5']}</span><span class="arr">→</span></button>
-          </div>
-          <div id="step4" style="display:none;text-align:center;padding:12px 0">
-            <div class="done-tag">{ui['ready']}</div>
-            <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
-          </div>
-          <div class="foot">{ui['verified']}</div>
-        </div>
+        </main>
         <script>
         function nextQ(n){{
           [1,2,3,4].forEach(i=>document.getElementById('step'+i).style.display=(i===n?'block':'none'));
@@ -912,85 +924,123 @@ def generate_battle_presell_zip(
         }}
         </script>"""
     elif template == "wheel":
-        body_html = f"""
-        <div class="card" style="text-align:center">
-          <div class="badge" style="margin-bottom:14px">{badge}</div>
-          <h1>{h1}</h1><p class="sub">{sub}</p>
-          <div class="wheel-wrap">
-            <div class="wheel-ptr"></div>
-            <div id="wheel" class="wheel-ring"><div class="wheel-hub">50%</div></div>
+        body_html = f"""{top_header}
+        <main class="shell">
+          <div class="card" style="text-align:center">
+            <div class="badge" style="margin-bottom:14px">{badge}</div>
+            <h1>{h1}</h1><p class="sub">{sub}</p>
+            <div class="wheel-stage">
+              <div class="wheel-ptr"></div>
+              <div id="wheel" class="wheel-ring">
+                <span class="wl w1">-50%</span><span class="wl w2">VIP</span><span class="wl w3">-30%</span><span class="wl w4">GIFT</span>
+                <div class="wheel-hub">GO</div>
+              </div>
+            </div>
+            <button id="spinBtn" class="cta" onclick="spinIt()">{ui['spin']}</button>
+            <div id="winBox" style="display:none;margin-top:18px">
+              <div class="done-tag">★ {ui['won']}</div>
+              <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
+            </div>
+            <div class="trust-row"><span>SSL 256-bit</span><span>•</span><span>{ui['verified']}</span></div>
           </div>
-          <button id="spinBtn" class="cta" onclick="spinIt()">{ui['spin']}</button>
-          <div id="winBox" style="display:none;margin-top:18px">
-            <div class="done-tag">{ui['won']}</div>
-            <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
-          </div>
-          <div class="foot">{ui['verified']}</div>
-        </div>
-        <script>function spinIt(){{document.getElementById('spinBtn').style.display='none';document.getElementById('wheel').style.transform='rotate(1620deg)';setTimeout(()=>document.getElementById('winBox').style.display='block',3300);}}</script>"""
+        </main>
+        <script>function spinIt(){{document.getElementById('spinBtn').style.display='none';document.getElementById('wheel').style.transform='rotate(1665deg)';setTimeout(()=>document.getElementById('winBox').style.display='block',3350);}}</script>"""
     elif template == "news":
-        body_html = f"""
-        <div class="card" style="text-align:left;max-width:640px">
-          <div class="ed-top">{ui['editorial']}</div>
-          <h1>{h1}</h1>
-          <p class="sub">{p1}</p>
-          <div class="quote-box">{p2}</div>
-          <a class="cta js-offer-link" style="text-align:center" href="{clean_offer_url}">{cta} →</a>
-          <div class="comments">
-            <div class="comments-h">{ui['comments_title']}</div>
-            <div class="c-row"><b>{ui['c1_name']}</b><span>{ui['c1_txt']}</span></div>
-            <div class="c-row"><b>{ui['c2_name']}</b><span>{ui['c2_txt']}</span></div>
-          </div>
-          <div class="foot">{ui['verified']}</div>
-        </div>"""
+        c1_av = (ui['c1_name'][:1] or 'A').upper()
+        c2_av = (ui['c2_name'][:1] or 'M').upper()
+        body_html = f"""{top_header}
+        <main class="shell">
+          <article class="card article-card">
+            <div class="ed-meta"><span class="ed-top">{ui['editorial']}</span><span class="ed-read">3 min read</span></div>
+            <h1>{h1}</h1>
+            <p class="lead">{p1}</p>
+            <div class="quote-box"><p>{p2}</p></div>
+            <div class="cta-panel">
+              <a class="cta js-offer-link" style="text-align:center" href="{clean_offer_url}">{cta} →</a>
+            </div>
+            <div class="comments">
+              <div class="comments-h">{ui['comments_title']}</div>
+              <div class="c-row"><div class="c-av">{c1_av}</div><div><b>{ui['c1_name']}</b><span>{ui['c1_txt']}</span></div></div>
+              <div class="c-row"><div class="c-av alt">{c2_av}</div><div><b>{ui['c2_name']}</b><span>{ui['c2_txt']}</span></div></div>
+            </div>
+            <div class="trust-row"><span>{ui['verified']}</span></div>
+          </article>
+        </main>"""
     else:
-        body_html = f"""
-        <div class="card" style="text-align:center">
-          <div class="badge" style="margin-bottom:14px">{badge}</div>
-          <h1>{h1}</h1><p class="sub">{sub}</p>
-          <div class="timer-lbl">{ui['timer_lbl']}</div>
-          <div class="timer-val" id="tmr">09:59</div>
-          <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
-          <div class="foot">{ui['verified']}</div>
-        </div>
+        body_html = f"""{top_header}
+        <main class="shell">
+          <div class="card" style="text-align:center">
+            <div class="badge" style="margin-bottom:14px">{badge}</div>
+            <h1>{h1}</h1><p class="sub">{sub}</p>
+            <div class="offer-box">
+              <div class="timer-lbl">{ui['timer_lbl']}</div>
+              <div class="timer-val" id="tmr">09:59</div>
+              <div class="offer-pts"><span>✓ {p2[:90]}</span></div>
+            </div>
+            <a class="cta js-offer-link" href="{clean_offer_url}">{cta} →</a>
+            <div class="trust-row"><span>SSL 256-bit</span><span>•</span><span>{ui['verified']}</span></div>
+          </div>
+        </main>
         <script>let s=599;setInterval(()=>{{if(s>0)s--;document.getElementById('tmr').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}},1000);</script>"""
 
     full_html = f"""<!DOCTYPE html>
 <!-- MetaBreaker Presell ({template}) | Offer: {offer} | GEO: {geo} | UTM: ON | Pixel: {px or 'not set'} -->
 <html lang="{ui['lang']}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{h1}</title>{pixel_snippet}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-body{{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:#F4F3EE;color:#141413;font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}}
-.card{{max-width:520px;width:100%;background:#FFFFFF;border:1px solid #E2DFD6;border-radius:18px;padding:28px 24px;box-shadow:0 12px 32px rgba(20,20,19,.05)}}
-.meta-bar{{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}}
-.badge{{display:inline-block;padding:5px 10px;border-radius:6px;background:#FDF1ED;color:#D94826;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}}
-.step-ind{{font-size:12px;font-weight:600;color:#6E6C64;font-variant-numeric:tabular-nums}}
-.progress{{height:4px;background:#ECEAE3;border-radius:99px;overflow:hidden;margin-bottom:20px}}
-.progress-fill{{height:100%;background:#141413;transition:width .25s ease}}
-.ed-top{{font-size:11px;font-weight:700;color:#D94826;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}}
-h1{{margin:0 0 12px;font-size:26px;line-height:1.18;letter-spacing:-.03em;color:#141413}}
-.sub{{color:#5C5A54;font-size:15px;line-height:1.55;margin-bottom:22px}}
-.qbox h3{{font-size:16px;font-weight:700;margin-bottom:12px;color:#141413}}
-.qbox button{{display:flex;align-items:center;justify-content:space-between;width:100%;margin:10px 0;padding:15px 16px;border-radius:12px;border:1px solid #DDD9CE;background:#FAF9F5;color:#141413;font-size:15px;font-weight:600;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}}
-.qbox button:hover,.qbox button:active{{border-color:#141413;background:#FFFFFF}}
-.qbox button .arr{{color:#8A877E;font-weight:500}}
-.done-tag{{display:inline-block;padding:7px 14px;border-radius:99px;background:#ECFDF3;color:#15803D;font-size:13px;font-weight:700;margin-bottom:16px}}
-.cta{{display:block;width:100%;padding:16px 20px;border-radius:12px;border:none;background:#141413;color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;margin-top:8px;letter-spacing:-.01em}}
-.cta:active{{opacity:.88}}
-.quote-box{{background:#FAF9F5;padding:16px 18px;border-left:3px solid #141413;border-radius:8px;margin:18px 0 22px;font-size:14.5px;line-height:1.6;color:#2E2D2A}}
-.comments{{margin-top:24px;border-top:1px solid #ECEAE3;padding-top:16px}}
-.comments-h{{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6E6C64;margin-bottom:10px}}
-.c-row{{padding:10px 12px;background:#FAF9F5;border-radius:10px;margin-bottom:8px;font-size:13.5px;line-height:1.45}}
-.c-row b{{display:block;margin-bottom:2px;color:#141413}}
-.c-row span{{color:#5C5A54}}
-.wheel-wrap{{position:relative;width:210px;height:210px;margin:18px auto 22px}}
-.wheel-ptr{{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:16px solid #D94826;z-index:3}}
-.wheel-ring{{width:210px;height:210px;border-radius:50%;border:4px solid #141413;background:conic-gradient(#FFFFFF 0 60deg,#ECEAE3 60deg 120deg,#FFFFFF 120deg 180deg,#ECEAE3 180deg 240deg,#FFFFFF 240deg 300deg,#141413 300deg 360deg);display:flex;align-items:center;justify-content:center;transition:transform 3.2s cubic-bezier(.15,.85,.15,1)}}
-.wheel-hub{{width:54px;height:54px;border-radius:50%;background:#141413;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}}
-.timer-lbl{{font-size:12px;color:#6E6C64;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}}
-.timer-val{{font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;color:#D94826;margin-bottom:18px;letter-spacing:-.02em}}
-.foot{{margin-top:20px;padding-top:14px;border-top:1px solid #ECEAE3;font-size:11.5px;color:#8A877E;text-align:center}}
+body{{min-height:100vh;background:linear-gradient(180deg,#F7F6F2 0%,#EEECE5 100%);color:#141413;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}}
+.site-nav{{width:100%;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-bottom:1px solid #E5E2D9;position:sticky;top:0;z-index:10}}
+.nav-in{{max-width:720px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}}
+.nav-brand{{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14.5px;letter-spacing:-.02em;color:#141413}}
+.nav-mark{{width:28px;height:28px;border-radius:8px;background:#141413;color:#FFF;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}}
+.nav-pill{{font-size:11.5px;font-weight:600;color:#15803D;background:#ECFDF3;border:1px solid #BBF7D0;padding:4px 10px;border-radius:999px;white-space:nowrap}}
+.shell{{flex:1;display:flex;align-items:center;justify-content:center;padding:28px 16px 40px}}
+.card{{max-width:560px;width:100%;background:#FFFFFF;border:1px solid #E3E0D6;border-radius:22px;padding:32px 28px;box-shadow:0 20px 50px rgba(20,20,19,.07),0 1px 2px rgba(20,20,19,.04)}}
+.article-card{{max-width:680px;text-align:left;padding:34px 30px}}
+.meta-bar,.ed-meta{{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px}}
+.badge{{display:inline-block;padding:5px 11px;border-radius:999px;background:#FFF1EB;border:1px solid #FBD5C6;color:#C2410C;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}}
+.step-ind,.ed-read{{font-size:12px;font-weight:600;color:#78756C;font-variant-numeric:tabular-nums}}
+.progress{{height:5px;background:#EFECE4;border-radius:99px;overflow:hidden;margin-bottom:22px}}
+.progress-fill{{height:100%;background:linear-gradient(90deg,#141413,#D94826);transition:width .3s ease;border-radius:99px}}
+.ed-top{{font-size:11px;font-weight:800;color:#C2410C;letter-spacing:.07em;text-transform:uppercase}}
+h1{{margin:0 0 12px;font-size:28px;font-weight:800;line-height:1.16;letter-spacing:-.035em;color:#141413}}
+.sub,.lead{{color:#57554E;font-size:15.5px;line-height:1.6;margin-bottom:24px}}
+.qbox h3{{font-size:16px;font-weight:700;margin-bottom:14px;color:#141413;letter-spacing:-.015em}}
+.qbox button{{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0;padding:15px 16px;border-radius:14px;border:1.5px solid #E3E0D6;background:#FAF9F5;color:#141413;font-size:15px;font-weight:600;cursor:pointer;text-align:left;transition:all .16s ease}}
+.qbox button:hover,.qbox button:active{{border-color:#141413;background:#FFFFFF;transform:translateY(-1px);box-shadow:0 6px 16px rgba(20,20,19,.06)}}
+.opt-ic{{width:28px;height:28px;border-radius:8px;background:#FFFFFF;border:1px solid #DDD9CE;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#57554E;flex-shrink:0}}
+.opt-tx{{flex:1}}
+.qbox button .arr{{color:#8A877E;font-weight:600}}
+.done-tag{{display:inline-block;padding:8px 16px;border-radius:999px;background:#ECFDF3;border:1px solid #BBF7D0;color:#15803D;font-size:13.5px;font-weight:700;margin-bottom:16px}}
+.cta{{display:block;width:100%;padding:17px 22px;border-radius:14px;border:none;background:#141413;color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer;margin-top:8px;letter-spacing:-.01em;box-shadow:0 10px 24px rgba(20,20,19,.18);transition:transform .14s,opacity .14s}}
+.cta:hover{{opacity:.94;transform:translateY(-1px)}}
+.cta:active{{transform:translateY(0)}}
+.quote-box{{background:#FAF9F5;padding:18px 20px;border-left:3.5px solid #141413;border-radius:0 12px 12px 0;margin:20px 0 24px;font-size:15px;line-height:1.65;color:#2B2A27}}
+.offer-box{{background:#FAF9F5;border:1px solid #E6E3DA;border-radius:16px;padding:20px;margin-bottom:18px}}
+.offer-pts{{font-size:13.5px;color:#3F3E39;margin-top:8px;line-height:1.5}}
+.comments{{margin-top:26px;border-top:1px solid #ECEAE3;padding-top:18px}}
+.comments-h{{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#78756C;margin-bottom:12px}}
+.c-row{{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:#FAF9F5;border:1px solid #EEECE4;border-radius:12px;margin-bottom:10px;font-size:13.5px;line-height:1.48}}
+.c-av{{width:34px;height:34px;border-radius:50%;background:#141413;color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}}
+.c-av.alt{{background:#D94826}}
+.c-row b{{display:block;margin-bottom:3px;color:#141413;font-size:13.5px}}
+.c-row span{{color:#57554E}}
+.wheel-stage{{position:relative;width:236px;height:236px;margin:18px auto 24px}}
+.wheel-ptr{{position:absolute;top:-11px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:18px solid #D94826;z-index:4;filter:drop-shadow(0 2px 4px rgba(0,0,0,.2))}}
+.wheel-ring{{position:relative;width:236px;height:236px;border-radius:50%;border:6px solid #141413;box-shadow:0 14px 34px rgba(20,20,19,.16);background:conic-gradient(#141413 0 45deg,#FAF9F5 45deg 90deg,#D94826 90deg 135deg,#FAF9F5 135deg 180deg,#141413 180deg 225deg,#FAF9F5 225deg 270deg,#15803D 270deg 315deg,#FAF9F5 315deg 360deg);display:flex;align-items:center;justify-content:center;transition:transform 3.3s cubic-bezier(.14,.86,.16,1)}}
+.wl{{position:absolute;font-size:12px;font-weight:800;letter-spacing:.02em;color:#141413;background:rgba(255,255,255,.92);padding:3px 7px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.1)}}
+.w1{{top:22px;left:50%;transform:translateX(-50%)}}
+.w2{{right:18px;top:50%;transform:translateY(-50%)}}
+.w3{{bottom:22px;left:50%;transform:translateX(-50%)}}
+.w4{{left:18px;top:50%;transform:translateY(-50%)}}
+.wheel-hub{{width:58px;height:58px;border-radius:50%;background:#FFFFFF;border:4px solid #141413;color:#141413;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.16)}}
+.timer-lbl{{font-size:11.5px;font-weight:700;color:#78756C;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}}
+.timer-val{{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;color:#D94826;letter-spacing:-.03em;line-height:1.1}}
+.trust-row{{margin-top:22px;padding-top:15px;border-top:1px solid #EFECE4;font-size:11.5px;color:#8A877E;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}}
+@media(max-width:480px){{.card,.article-card{{padding:24px 18px;border-radius:18px}}h1{{font-size:23px}}}}
 </style></head><body>{body_html}{utm_js}</body></html>"""
 
     tag = uuid.uuid4().hex[:8]
@@ -1032,8 +1082,119 @@ def _ff_probe(video_path: str) -> tuple[int, int, float, bool]:
     return w, h, max(0.5, dur), has_audio
 
 
+def _extract_youtube_id(url: str) -> str:
+    u = (url or "").strip()
+    pats = [
+        r"(?:youtube\.com/shorts/|youtu\.be/|youtube\.com/embed/|youtube\.com/live/)([A-Za-z0-9_-]{11})",
+        r"[?&]v=([A-Za-z0-9_-]{11})",
+    ]
+    for p in pats:
+        m = re.search(p, u)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _fetch_youtube_innertube(vid: str) -> dict:
+    """Достаёт метаданные, субтитры и прямые потоки YouTube через Innertube ANDROID/IOS без кук и bot-check."""
+    import html as _html
+
+    out = {"title": "", "description": "", "transcript": "", "audio_url": "", "video_url": ""}
+    if not vid:
+        return out
+
+    clients = [
+        (
+            {"clientName": "ANDROID", "clientVersion": "20.10.38", "hl": "ru", "gl": "RU"},
+            "com.google.android.youtube/20.10.38 (Linux; U; Android 14)",
+        ),
+        (
+            {"clientName": "IOS", "clientVersion": "20.10.4", "hl": "ru", "gl": "RU"},
+            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3 like Mac OS X)",
+        ),
+        (
+            {"clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "clientVersion": "2.0", "hl": "ru", "gl": "RU"},
+            "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36",
+        ),
+    ]
+    for client_ctx, ua in clients:
+        try:
+            r = requests.post(
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                json={"context": {"client": client_ctx}, "videoId": vid},
+                headers={"User-Agent": ua, "Content-Type": "application/json"},
+                timeout=10,
+            )
+            if r.status_code != 200:
+                continue
+            j = r.json()
+            vd = j.get("videoDetails") or {}
+            if vd.get("title") and not out["title"]:
+                out["title"] = str(vd.get("title") or "").strip()
+            if vd.get("shortDescription") and not out["description"]:
+                out["description"] = str(vd.get("shortDescription") or "").strip()[:1200]
+
+            # Субтитры (XML timedtext — мгновенно и без скачивания видео!)
+            if not out["transcript"]:
+                caps = ((j.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get("captionTracks") or []
+                if caps:
+                    # Приоритет: русский -> английский -> любой
+                    caps_sorted = sorted(
+                        caps,
+                        key=lambda c: 0 if str(c.get("languageCode", "")).startswith("ru") else (1 if str(c.get("languageCode", "")).startswith("en") else 2),
+                    )
+                    for track in caps_sorted[:2]:
+                        burl = track.get("baseUrl")
+                        if not burl:
+                            continue
+                        try:
+                            tr = requests.get(burl, headers={"User-Agent": ua}, timeout=10)
+                            if tr.status_code == 200 and len(tr.text) > 40:
+                                raw_xml = re.sub(r"<[^>]+>", " ", tr.text)
+                                txt = _html.unescape(re.sub(r"\s+", " ", raw_xml)).strip()
+                                if len(txt) >= 12:
+                                    out["transcript"] = txt[:2500]
+                                    break
+                        except Exception:
+                            pass
+
+            # Прямые URL аудио/видео потоков (для Whisper или скачивания)
+            sd = j.get("streamingData") or {}
+            fmts = (sd.get("formats") or []) + (sd.get("adaptiveFormats") or [])
+            for f in fmts:
+                u = f.get("url")
+                mt = str(f.get("mimeType") or "").lower()
+                if not u:
+                    continue
+                if "audio/mp4" in mt or "audio/webm" in mt:
+                    if not out["audio_url"]:
+                        out["audio_url"] = u
+                elif "video/mp4" in mt and not out["video_url"]:
+                    out["video_url"] = u
+
+            if out["transcript"] or out["audio_url"] or out["video_url"]:
+                break
+        except Exception as e:
+            logger.warning("Innertube (%s) failed: %s", client_ctx.get("clientName"), str(e)[:90])
+
+    # Дополнительно oEmbed, если title ещё пустой
+    if not out["title"]:
+        try:
+            oe = requests.get(
+                "https://www.youtube.com/oembed",
+                params={"url": f"https://www.youtube.com/watch?v={vid}", "format": "json"},
+                timeout=7,
+            )
+            if oe.status_code == 200:
+                out["title"] = str(oe.json().get("title") or "").strip()
+        except Exception:
+            pass
+
+    return out
+
+
 def smart_download_video(url: str, base_out: str, audio_only: bool = False) -> str:
-    """Надёжно скачивает видео/аудио по ссылке с облачных IP: TikWM для TikTok + yt-dlp (tv_embedded/android_vr/mweb)."""
+    """Надёжно скачивает видео/аудио по ссылке с облачных IP: TikWM для TikTok + Innertube YouTube + yt-dlp."""
     clean_url = (url or "").strip()
     if not clean_url:
         raise ValueError("Укажи ссылку на видео")
@@ -1063,13 +1224,43 @@ def smart_download_video(url: str, base_out: str, audio_only: bool = False) -> s
         except Exception as e:
             logger.warning("TikWM fallback to yt-dlp: %s", e)
 
-    # 2. yt-dlp с обходом bot-check YouTube (tv_embedded / android_vr / mweb)
-    fmt = "bestaudio/best[height<=480]/best" if audio_only else "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best"
+    # 1.5. YouTube / Shorts прямой поток через Innertube ANDROID/IOS (обходит bot-check Render!)
     is_yt = ("youtube.com" in low_u) or ("youtu.be" in low_u)
+    if is_yt:
+        vid = _extract_youtube_id(clean_url)
+        if vid:
+            info = _fetch_youtube_innertube(vid)
+            stream_u = (info.get("audio_url") or info.get("video_url")) if audio_only else (info.get("video_url") or info.get("audio_url"))
+            if stream_u:
+                try:
+                    ext = "m4a" if (audio_only and info.get("audio_url")) else "mp4"
+                    out_f = f"{base_out}.{ext}"
+                    vr = requests.get(
+                        stream_u,
+                        timeout=30,
+                        stream=True,
+                        headers={"User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)"},
+                    )
+                    if vr.status_code == 200:
+                        total = 0
+                        with open(out_f, "wb") as f:
+                            for chunk in vr.iter_content(chunk_size=65536):
+                                if chunk:
+                                    total += len(chunk)
+                                    if total > 48 * 1024 * 1024:
+                                        break
+                                    f.write(chunk)
+                        if os.path.exists(out_f) and os.path.getsize(out_f) > 8192:
+                            return out_f
+                except Exception as e:
+                    logger.warning("Innertube stream download fallback: %s", str(e)[:100])
+
+    # 2. yt-dlp с обходом bot-check YouTube (tv_embedded / android_vr / ios / mweb)
+    fmt = "bestaudio/best[height<=480]/best" if audio_only else "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best"
     attempts = (
         [
-            {"youtube": {"player_client": ["tv_embedded", "android_vr"]}},
-            {"youtube": {"player_client": ["mweb", "android"]}},
+            {"youtube": {"player_client": ["ios", "android_vr"]}},
+            {"youtube": {"player_client": ["tv_embedded", "mweb"]}},
             {},
         ]
         if is_yt
@@ -1262,6 +1453,7 @@ def intercept_reels_url(
     build_video: bool = False,
     sub_style: str = "tiktok",
     gender: str = "male",
+    raw_video_bytes: bytes | None = None,
 ) -> dict:
     import gc, subprocess
 
@@ -1270,22 +1462,56 @@ def intercept_reels_url(
     aud_path = temp_path(f"mb_int_aud_{tag}.mp3")
     vid_file = None
     try:
-        vid_file = smart_download_video(url, base_out, audio_only=True)
-        target_audio = vid_file
-        if not vid_file.lower().endswith((".mp3", ".m4a", ".wav", ".ogg")):
-            r = subprocess.run(
-                [_ff_exe(), "-y", "-i", vid_file, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-threads", "1", aud_path],
-                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=35,
-            )
-            if r.returncode != 0 or not os.path.exists(aud_path) or os.path.getsize(aud_path) < 512:
-                raise ValueError("В скачанном ролике нет звуковой дорожки")
-            target_audio = aud_path
+        orig_text = ""
+        clean_url = (url or "").strip()
+        yt_meta = {}
 
-        with open(target_audio, "rb") as af:
-            tr = whisper_client.audio.transcriptions.create(model="whisper-large-v3", file=af, response_format="verbose_json")
-        orig_text = (getattr(tr, "text", "") or "").strip()
-        if not orig_text:
-            raise ValueError("Не удалось распознать речь в ролике")
+        if raw_video_bytes:
+            vid_file = f"{base_out}.mp4"
+            with open(vid_file, "wb") as f:
+                f.write(raw_video_bytes)
+        else:
+            # Для YouTube / Shorts сначала мгновенно пробуем Innertube субтитры (0 сек, обход IP-банов!)
+            vid = _extract_youtube_id(clean_url)
+            if vid:
+                yt_meta = _fetch_youtube_innertube(vid)
+                if yt_meta.get("transcript") and len(yt_meta["transcript"]) >= 18:
+                    orig_text = yt_meta["transcript"]
+
+            if not orig_text:
+                try:
+                    vid_file = smart_download_video(clean_url, base_out, audio_only=True)
+                except Exception as dl_err:
+                    # Если YouTube заблокировал скачивание видео, но мы достали заголовок + описание — работаем по ним!
+                    if yt_meta.get("title") or yt_meta.get("description"):
+                        orig_text = f"Заголовок ролика: {yt_meta.get('title', '')}\nОписание: {yt_meta.get('description', '')}".strip()
+                    else:
+                        raise ValueError(f"{dl_err}. Совет: ты также можешь просто загрузить MP4-файл ролика напрямую ниже!")
+
+        if not orig_text and vid_file:
+            target_audio = vid_file
+            if not vid_file.lower().endswith((".mp3", ".m4a", ".wav", ".ogg")):
+                r = subprocess.run(
+                    [_ff_exe(), "-y", "-i", vid_file, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", "-threads", "1", aud_path],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=35,
+                )
+                if r.returncode != 0 or not os.path.exists(aud_path) or os.path.getsize(aud_path) < 512:
+                    if yt_meta.get("title") or yt_meta.get("description"):
+                        orig_text = f"Заголовок: {yt_meta.get('title', '')}\nОписание: {yt_meta.get('description', '')}".strip()
+                    else:
+                        raise ValueError("В скачанном ролике нет звуковой дорожки")
+                else:
+                    target_audio = aud_path
+
+            if not orig_text:
+                with open(target_audio, "rb") as af:
+                    tr = whisper_client.audio.transcriptions.create(model="whisper-large-v3", file=af, response_format="verbose_json")
+                orig_text = (getattr(tr, "text", "") or "").strip()
+                if not orig_text:
+                    if yt_meta.get("title"):
+                        orig_text = f"Заголовок: {yt_meta['title']}\n{yt_meta.get('description', '')}".strip()
+                    else:
+                        raise ValueError("Не удалось распознать речь в ролике")
 
         lang_name = "Russian" if target_lang == "ru" else "English"
         prompt = (

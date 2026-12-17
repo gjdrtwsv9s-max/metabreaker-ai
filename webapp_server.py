@@ -508,6 +508,160 @@ def api_pay_cryptobot_check(
     return {"ok": True, "paid": True, "message": msg, "me": _build_me_payload(user)}
 
 
+# ---------- ПРЯМАЯ ОПЛАТА USDT (TRC20 / TON / BEP20) С РУЧНЫМ АПРУВОМ АДМИНА ----------
+
+MANUAL_USDT_PLANS = {
+    "pro_30": (14.99, "MetaBreaker PRO (30 дней)", "pro", 30, 750),
+    "pro_life": (59.00, "MetaBreaker PRO (Навсегда)", "pro", 0, 2950),
+    "pack_30": (2.99, "Пакет +30 кредитов", "credits", 30, 150),
+    "pack_100": (6.99, "Пакет +100 кредитов", "credits", 100, 350),
+    "cpa_parser_30": (6.99, "Парсер CPA-Чатов (30 дней + EXE)", "cpa_parser", 30, 350),
+    "cpa_parser_life": (19.99, "Парсер CPA-Чатов (Навсегда + EXE)", "cpa_parser", 0, 990),
+}
+
+
+def _get_manual_wallets() -> dict:
+    return {
+        "TRC20": database.get_setting("usdt_trc20", os.getenv("USDT_WALLET_TRC20", "")),
+        "TON": database.get_setting("usdt_ton", os.getenv("USDT_WALLET_TON", "")),
+        "BEP20": database.get_setting("usdt_bep20", os.getenv("USDT_WALLET_BEP20", "")),
+    }
+
+
+def _explorer_tx_url(network: str, txid: str) -> str:
+    tx = (txid or "").strip()
+    if len(tx) < 20 or " " in tx:
+        return ""
+    net = (network or "").upper()
+    if net == "TRC20":
+        return f"https://tronscan.org/#/transaction/{tx}"
+    if net == "TON":
+        return f"https://tonviewer.com/transaction/{tx}"
+    if net == "BEP20":
+        return f"https://bscscan.com/tx/{tx}"
+    return ""
+
+
+@app.get("/api/pay/manual-usdt/info")
+def api_pay_manual_usdt_info(request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    uid = user["id"]
+    wallets = _get_manual_wallets()
+    tail = (uid % 89) + 11 if uid else 42
+    plans = {}
+    for k, (usd, title, kind, val, _) in MANUAL_USDT_PLANS.items():
+        plans[k] = {
+            "key": k,
+            "title": title,
+            "usd": usd,
+            "exact_amount": f"{usd:.2f}{tail:02d}",
+            "kind": kind,
+            "val": val,
+        }
+    my_reqs = database.list_manual_payments(user_id=uid, limit=8) if uid else []
+    return {
+        "ok": True,
+        "wallets": wallets,
+        "plans": plans,
+        "requests": my_reqs,
+        "is_admin": uid == ADMIN_ID,
+    }
+
+
+class ManualUsdtSubmitReq(BaseModel):
+    plan: str = "pro_30"
+    network: str = "TRC20"
+    txid: str = ""
+    exact_amount: str = ""
+
+
+@app.post("/api/pay/manual-usdt/submit")
+def api_pay_manual_usdt_submit(body: ManualUsdtSubmitReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    uid = user["id"]
+    if uid == 0:
+        raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
+    plan_key = (body.plan or "pro_30").strip()
+    if plan_key not in MANUAL_USDT_PLANS:
+        plan_key = "pro_30"
+    usd, title, _, _, _ = MANUAL_USDT_PLANS[plan_key]
+    net = (body.network or "TRC20").strip().upper()
+    if net not in ("TRC20", "TON", "BEP20"):
+        net = "TRC20"
+    txid = (body.txid or "").strip()
+    if len(txid) < 4:
+        raise HTTPException(status_code=400, detail="Укажи TXID (хеш транзакции) или последние символы/комментарий перевода")
+
+    wallets = _get_manual_wallets()
+    wallet = wallets.get(net, "") or "По договорённости в личке"
+    tail = (uid % 89) + 11
+    exact = (body.exact_amount or "").strip() or f"{usd:.2f}{tail:02d}"
+    uname = user.get("username") or user.get("first_name") or str(uid)
+
+    pid = database.create_manual_payment(
+        user_id=uid,
+        username=uname,
+        plan_key=plan_key,
+        plan_title=title,
+        network=net,
+        amount_usdt=usd,
+        exact_amount=exact,
+        wallet=wallet,
+        txid=txid,
+    )
+
+    # Уведомляем админа в Telegram с кнопками ручного апрува
+    try:
+        from telebot import types as _tbtypes
+        mk = _tbtypes.InlineKeyboardMarkup(row_width=2)
+        mk.add(
+            _tbtypes.InlineKeyboardButton("✅ Подтвердить и выдать", callback_data=f"mpay_ok:{pid}"),
+            _tbtypes.InlineKeyboardButton("❌ Отклонить", callback_data=f"mpay_no:{pid}"),
+        )
+        exp_url = _explorer_tx_url(net, txid)
+        if exp_url:
+            mk.add(_tbtypes.InlineKeyboardButton("🔎 Открыть TX в блокчейне", url=exp_url))
+        u_tag = f"@{uname}" if user.get("username") else uname
+        bot.send_message(
+            ADMIN_ID,
+            f"💳 <b>НОВАЯ ЗАЯВКА НА ОПЛАТУ USDT (#{pid})</b>\n\n"
+            f"👤 Юзер: <b>{html.escape(u_tag)}</b> (ID: <code>{uid}</code>)\n"
+            f"📦 Тариф: <b>{html.escape(title)}</b>\n"
+            f"🌐 Сеть: <b>USDT ({net})</b>\n"
+            f"💵 Сумма: <code>{html.escape(exact)} USDT</code> (база ${usd:.2f})\n"
+            f"🔑 TXID / Хэш:\n<code>{html.escape(txid)}</code>\n\n"
+            f"<i>Проверь поступление на кошелёк и нажми кнопку ниже:</i>",
+            parse_mode="HTML",
+            reply_markup=mk,
+        )
+    except Exception as e:
+        logger.warning("Failed to notify admin about manual USDT #%s: %s", pid, e)
+
+    return {
+        "ok": True,
+        "payment_id": pid,
+        "message": f"Заявка #{pid} отправлена админу! Обычно подтверждение занимает 2–10 минут — уведомление придёт в чат.",
+        "requests": database.list_manual_payments(user_id=uid, limit=8),
+    }
+
+
+class AdminWalletsReq(BaseModel):
+    trc20: str = ""
+    ton: str = ""
+    bep20: str = ""
+
+
+@app.post("/api/admin/wallets")
+def api_admin_wallets(body: AdminWalletsReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    if user["id"] != ADMIN_ID:
+        raise HTTPException(status_code=403, detail="Только для администратора")
+    database.set_setting("usdt_trc20", body.trc20.strip())
+    database.set_setting("usdt_ton", body.ton.strip())
+    database.set_setting("usdt_bep20", body.bep20.strip())
+    return {"ok": True, "wallets": _get_manual_wallets()}
+
+
 # ---------- ИИ-СТУДИЯ (ВСЕ ФУНКЦИИ + ИИ-АУДИТОР КРЕАТИВОВ) ----------
 
 class AiChatReq(BaseModel):
@@ -596,6 +750,8 @@ def api_ai_ad_text(body: TopicReq, request: Request, x_tg_init_data: str | None 
 class TtsReq(BaseModel):
     text: str
     gender: str = "male"
+    voice_preset: str = ""
+    style: str = "natural"
 
 
 @app.post("/api/ai/tts")
@@ -608,7 +764,14 @@ def api_ai_tts(body: TtsReq, request: Request, x_tg_init_data: str | None = Head
     lang_code = "ru" if re.search(r"[а-яА-ЯёЁ]", clean) else "en"
     out = temp_path(f"wa_tts_{uuid.uuid4().hex[:8]}.mp3")
     try:
-        engine = video_gen.synthesize_speech(clean, lang_code, out, gender=body.gender)
+        engine = video_gen.synthesize_speech(
+            clean,
+            lang_code,
+            out,
+            gender=body.gender,
+            style=body.style or "natural",
+            voice_preset=body.voice_preset or "",
+        )
         with open(out, "rb") as f:
             b64 = base64.b64encode(f.read()).decode("utf-8")
         database.spend_credit(user["id"], "ai")
@@ -2121,6 +2284,41 @@ def api_mb_reels_intercept(body: InterceptReq, request: Request, x_tg_init_data:
     }
 
 
+@app.post("/api/mb/reels-intercept-file")
+def api_mb_reels_intercept_file(
+    request: Request,
+    file: UploadFile = File(...),
+    offer: str = Form(""),
+    lang: str = Form("ru"),
+    build_video: bool = Form(False),
+    style: str = Form("tiktok"),
+    gender: str = Form("male"),
+    x_tg_init_data: str | None = Header(default=None),
+):
+    """🔄 Перехватчик Reels/TikTok из загруженного MP4 файла (если ролик приватный или без ссылки)."""
+    user = _resolve_user(request, x_tg_init_data)
+    _ensure_credits(user["id"], "video")
+    raw = file.file.read()
+    if not raw or len(raw) > 45 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Загрузи видео до 45 МБ")
+    try:
+        res = mediabuyer_module.intercept_reels_url(
+            "", offer, lang, build_video, style, gender, raw_video_bytes=raw
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Ошибка разбора файла: {e}")
+    vid_url = _register_download(res["out_mp4"], "intercepted_reels.mp4", "video/mp4") if res.get("out_mp4") else None
+    database.spend_credit(user["id"], "video")
+    return {
+        "ok": True,
+        "orig_transcript": res["orig_transcript"],
+        "hook_analysis": res["hook_analysis"],
+        "rewritten_script": res["rewritten_script"],
+        "video_url": vid_url,
+        "me": _build_me_payload(user),
+    }
+
+
 # ---------- ПРОКСИ PRO, ГЕО-ПУЛЬТ, НЕЙМИНГ & UTM ----------
 
 class ProxyProReq(BaseModel):
@@ -2893,6 +3091,79 @@ def api_v9_monitors_check_now(request: Request, x_tg_init_data: str | None = Hea
     user = _resolve_user(request, x_tg_init_data)
     res = autopilot_module.run_domain_monitor_cycle(force_user_id=user["id"])
     return {"ok": True, **res, "monitors": database.list_domain_monitors(user["id"])}
+
+
+class KtCheckReq(BaseModel):
+    domain: str
+
+
+@app.post("/api/v9/kt-check")
+def api_v9_kt_check(body: KtCheckReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+    """🛡️ Мгновенная проверка домена на КТ (Google Safe Browsing + MetaMask + Cloudflare)."""
+    _resolve_user(request, x_tg_init_data)
+    dom = (body.domain or "").strip()
+    if not dom:
+        raise HTTPException(status_code=400, detail="Введи домен для проверки на КТ")
+    try:
+        kt = empire_module.check_domain_kt(dom)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Ошибка проверки: {e}")
+    return {"ok": True, "kt": kt}
+
+
+@app.get("/api/v9/servers")
+def api_v9_servers_list(request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    return {"ok": True, "servers": database.list_server_monitors(user["id"])}
+
+
+class ServerMonAddReq(BaseModel):
+    host: str
+    port: int = 443
+    label: str = ""
+
+
+@app.post("/api/v9/servers")
+def api_v9_servers_add(body: ServerMonAddReq, request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    if user["id"] == 0:
+        raise HTTPException(status_code=401, detail="Открой Mini App через Telegram.")
+    raw_host = (body.host or "").strip()
+    port_val = int(body.port or 443)
+    if ":" in raw_host and raw_host.count(":") == 1:
+        h_part, p_part = raw_host.split(":", 1)
+        raw_host = h_part.strip()
+        if p_part.strip().isdigit():
+            port_val = int(p_part.strip())
+    # Проверим сразу валидность/публичность IP
+    try:
+        chk = empire_module.check_server_port(raw_host, port_val, timeout=3.5)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    ok, msg = database.add_server_monitor(user["id"], raw_host, port_val, body.label)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    # Сохраним сразу первый результат проверки
+    srvs = database.list_server_monitors(user["id"])
+    for s in srvs:
+        if s["host"].lower() == raw_host.lower() and int(s["port"]) == port_val:
+            database.update_server_monitor_state(s["id"], chk["status"], chk["ping_ms"])
+            break
+    return {"ok": True, "message": msg, "servers": database.list_server_monitors(user["id"])}
+
+
+@app.delete("/api/v9/servers/{sid}")
+def api_v9_servers_del(sid: int, request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    database.delete_server_monitor(user["id"], sid)
+    return {"ok": True, "servers": database.list_server_monitors(user["id"])}
+
+
+@app.post("/api/v9/servers/check-now")
+def api_v9_servers_check_now(request: Request, x_tg_init_data: str | None = Header(default=None)):
+    user = _resolve_user(request, x_tg_init_data)
+    res = autopilot_module.run_server_monitor_cycle(force_user_id=user["id"])
+    return {"ok": True, **res, "servers": database.list_server_monitors(user["id"])}
 
 
 class BreakEvenReq(BaseModel):

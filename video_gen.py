@@ -74,7 +74,126 @@ EDGE_FEMALE_VOICE_MAP = {
     "fr": "fr-FR-DeniseNeural",
     "de": "de-DE-KatjaNeural",
     "tr": "tr-TR-EmelNeural",
+    "pl": "pl-PL-ZofiaNeural",
+    "it": "it-IT-ElsaNeural",
+    "pt": "pt-BR-FranciscaNeural",
+    "uk": "uk-UA-PolinaNeural",
 }
+
+HUMAN_AI_VOICES = {
+    "male": "ash",
+    "female": "coral",
+    "ash": "ash",
+    "onyx": "onyx",
+    "verse": "verse",
+    "coral": "coral",
+    "nova": "nova",
+    "sage": "sage",
+    "alloy": "alloy",
+    "ballad": "ballad",
+}
+
+HUMAN_AI_STYLE_PROMPTS = {
+    "natural": (
+        "Voice Affect: Authentic, warm, conversational real human speaker. "
+        "Tone: Natural, relaxed, genuine, zero robotic cadence. "
+        "Pacing: Natural human rhythm with subtle micro-pauses and realistic breathing. "
+        "Delivery: Speak as a real person recording a voice message or UGC video on an iPhone."
+    ),
+    "promo": (
+        "Voice Affect: Confident, charismatic commercial voiceover artist. "
+        "Tone: Engaging, trustworthy, persuasive, crisp articulation. "
+        "Pacing: Dynamic and clear, emphasizing key benefits naturally."
+    ),
+    "energy": (
+        "Voice Affect: Energetic, upbeat short-form creator for TikTok and Reels. "
+        "Tone: Enthusiastic, lively, punchy hooks with genuine excitement. "
+        "Pacing: Brisk, engaging, conversational."
+    ),
+    "calm": (
+        "Voice Affect: Calm, composed, empathetic expert narrator. "
+        "Tone: Reassuring, clear, warm and authoritative. "
+        "Pacing: Measured, smooth, easy to listen to."
+    ),
+}
+
+_LANG_NAME_FOR_TTS = {
+    "ru": "Russian", "en": "English", "es": "Spanish", "fr": "French",
+    "de": "German", "it": "Italian", "pt": "Portuguese", "tr": "Turkish",
+    "uk": "Ukrainian", "pl": "Polish", "ar": "Arabic", "zh-CN": "Chinese",
+    "ja": "Japanese", "ko": "Korean",
+}
+
+
+def _split_tts_chunks(text: str, max_chars: int = 720) -> list[str]:
+    import re as _re
+    if len(text) <= max_chars:
+        return [text]
+    parts = _re.split(r"(?<=[.!?…\n])\s+", text)
+    chunks: list[str] = []
+    cur = ""
+    for p in parts:
+        p = p.strip()
+        if not p:
+            continue
+        if len(cur) + len(p) + 1 <= max_chars:
+            cur = f"{cur} {p}".strip() if cur else p
+        else:
+            if cur:
+                chunks.append(cur)
+            if len(p) > max_chars:
+                for i in range(0, len(p), max_chars):
+                    chunks.append(p[i:i + max_chars].strip())
+                cur = ""
+            else:
+                cur = p
+    if cur:
+        chunks.append(cur)
+    return chunks or [text[:max_chars]]
+
+
+def _generate_speech_human_ai(
+    text: str,
+    lang_code: str,
+    output_file: str,
+    gender: str = "male",
+    style: str = "natural",
+    voice_preset: str = "",
+) -> bool:
+    """Бесплатная человеческая ИИ-озвучка (OpenAI GPT-4o-mini-TTS через openai.fm) с живой интонацией."""
+    import requests as _req
+
+    vkey = (voice_preset or "").strip().lower()
+    voice = HUMAN_AI_VOICES.get(vkey) or HUMAN_AI_VOICES.get(gender, "ash")
+    lang_en = _LANG_NAME_FOR_TTS.get(lang_code, "Russian")
+    base_prompt = HUMAN_AI_STYLE_PROMPTS.get((style or "natural").strip().lower(), HUMAN_AI_STYLE_PROMPTS["natural"])
+    full_prompt = f"Language: Native {lang_en} pronunciation without foreign accent. {base_prompt}"
+    vibe_map = {"natural": "Friendly", "promo": "Confident", "energy": "Enthusiastic", "calm": "Calm"}
+    vibe = vibe_map.get((style or "natural").strip().lower(), "Friendly")
+
+    chunks = _split_tts_chunks(text, max_chars=720)[:6]
+    audio_parts: list[bytes] = []
+    for ch in chunks:
+        r = _req.post(
+            "https://www.openai.fm/api/generate",
+            data={"input": ch, "prompt": full_prompt, "voice": voice, "vibe": vibe},
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+                "Origin": "https://www.openai.fm",
+                "Referer": "https://www.openai.fm/",
+            },
+            timeout=18,
+        )
+        ct = (r.headers.get("content-type") or "").lower()
+        if r.status_code != 200 or len(r.content) < 1500 or ("audio" not in ct and "octet-stream" not in ct):
+            logger.warning("Human AI TTS (openai.fm) rejected: status=%s ct=%s len=%d", r.status_code, ct, len(r.content))
+            return False
+        audio_parts.append(r.content)
+
+    with open(output_file, "wb") as f:
+        for part in audio_parts:
+            f.write(part)
+    return True
 
 
 def _resolve_tts_lang(target_lang: str) -> str:
@@ -87,7 +206,7 @@ def _resolve_tts_lang(target_lang: str) -> str:
     return "en"
 
 
-async def _generate_speech_edge(text: str, voice: str, output_file: str, rate: str = "+0%", timeout: float = 10.0):
+async def _generate_speech_edge(text: str, voice: str, output_file: str, rate: str = "+0%", timeout: float = 18.0):
     communicate = edge_tts.Communicate(text, voice, rate=rate)
     await asyncio.wait_for(communicate.save(output_file), timeout=timeout)
 
@@ -99,40 +218,66 @@ def synthesize_speech(
     gender: str = "male",
     rate: str = "+0%",
     voice_override: str | None = None,
+    style: str = "natural",
+    voice_preset: str = "",
 ) -> str:
-    """Генерирует нейросетевую озвучку (Edge-TTS с таймаутом 10с и автофолбэком на gTTS)."""
-    if voice_override:
-        voice = voice_override
-    elif gender == "female":
-        voice = EDGE_FEMALE_VOICE_MAP.get(lang_code, EDGE_VOICE_MAP.get(lang_code, "en-US-AriaNeural"))
-    else:
-        voice = EDGE_VOICE_MAP.get(lang_code, "en-US-ChristopherNeural")
-
+    """Генерирует живую человеческую ИИ-озвучку: 1) OpenAI GPT-4o Human TTS -> 2) Edge MultilingualNeural HD -> 3) Edge Neural -> 4) gTTS."""
     import re as _re
     clean_text = _re.sub(r"[\U00010000-\U0010ffff]", "", (text or "")).strip()[:5000]
     if not _re.search(r"[A-Za-zА-Яа-яЁё0-9]", clean_text):
         raise ValueError("Недостаточно распознаваемого текста для озвучки")
-    try:
-        def _run_edge():
-            asyncio.run(_generate_speech_edge(clean_text, voice, output_file, rate=rate))
 
+    # 1. Приоритет: живой человеческий ИИ-голос (OpenAI GPT-4o-mini-TTS через openai.fm)
+    if not voice_override:
         try:
-            asyncio.get_running_loop()
-            in_running_loop = True
-        except RuntimeError:
-            in_running_loop = False
+            if _generate_speech_human_ai(
+                clean_text,
+                lang_code,
+                output_file,
+                gender=gender,
+                style=style,
+                voice_preset=voice_preset,
+            ):
+                return "ai_human"
+        except Exception as e:
+            logger.warning("Human AI TTS failed (%s: %s), falling back to Edge Multilingual HD", type(e).__name__, e)
 
-        if in_running_loop:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-                ex.submit(_run_edge).result(timeout=15)
-        else:
-            _run_edge()
-        return "edge"
-    except Exception as e:
-        logger.warning("Edge-TTS failed (%s: %s), falling back to gTTS", type(e).__name__, e)
-        tts = gtts.gTTS(text=clean_text, lang=lang_code)
-        tts.save(output_file)
-        return "gtts"
+    # 2. Резерв #1: Edge MultilingualNeural HD (звучит намного естественнее обычных голосов и стабильно отвечает)
+    if voice_override:
+        edge_candidates = [voice_override]
+    else:
+        hd_multi = "en-US-AvaMultilingualNeural" if gender == "female" else "en-US-AndrewMultilingualNeural"
+        native = (
+            EDGE_FEMALE_VOICE_MAP.get(lang_code, EDGE_VOICE_MAP.get(lang_code, "en-US-AriaNeural"))
+            if gender == "female"
+            else EDGE_VOICE_MAP.get(lang_code, "en-US-ChristopherNeural")
+        )
+        edge_candidates = [hd_multi, native] if native != hd_multi else [hd_multi]
+
+    for v in edge_candidates:
+        try:
+            def _run_edge(v_name=v):
+                asyncio.run(_generate_speech_edge(clean_text, v_name, output_file, rate=rate, timeout=18.0))
+
+            try:
+                asyncio.get_running_loop()
+                in_running_loop = True
+            except RuntimeError:
+                in_running_loop = False
+
+            if in_running_loop:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+                    ex.submit(_run_edge).result(timeout=22)
+            else:
+                _run_edge()
+            return "edge_hd" if "Multilingual" in v else "edge"
+        except Exception as e:
+            logger.warning("Edge-TTS (%s) failed (%s: %s)", v, type(e).__name__, e)
+
+    # 3. Аварийный фолбэк: gTTS
+    tts = gtts.gTTS(text=clean_text, lang=lang_code)
+    tts.save(output_file)
+    return "gtts"
 
 
 def _seg(seg, key, default=0):
